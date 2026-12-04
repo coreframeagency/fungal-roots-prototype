@@ -3,6 +3,9 @@
   const { ic, esc, $, $$ } = FR;
   const V = FR.views;
 
+  /* organic seam between colour bands: a soft curve plus a thin mycelium thread that draws in */
+  FR.seam = (from, to, flip, over) => `<div class="seam${flip ? ' flip' : ''}${over ? ' over' : ''}" style="--from:${from};--to:${to}" aria-hidden="true"><svg viewBox="0 0 1440 110" preserveAspectRatio="none"><path class="fill" d="M0 64C180 30 360 92 560 70S900 18 1100 44 1340 86 1440 58V110H0Z"/><path class="thread" pathLength="1" d="M0 52C180 18 360 80 560 58S900 6 1100 32 1340 74 1440 46"/></svg><span class="nodes"><i style="left:12%;top:38%"></i><i style="left:39%;top:56%"></i><i style="left:63%;top:22%"></i><i style="left:88%;top:52%"></i></span></div>`;
+  FR.seamWatch = root => { try { const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('drawn'); io.unobserve(e.target); } }), { threshold: .4 }); root.querySelectorAll('.seam').forEach(x => io.observe(x)); FR.cleanup.push(() => io.disconnect()); } catch (e) { root.querySelectorAll('.seam').forEach(x => x.classList.add('drawn')); } };
   FR.footer = () => `<footer class="ft"><div class="wrap"><div class="cols">
     <div><img src="img/logo-ivory.png" alt="Fungal Roots Sri Lanka" style="height:120px;width:auto;margin-bottom:18px"><p style="max-width:34ch;font-size:14.5px">A shared field record of the fungi of Sri Lanka, built by the people who find them.</p></div>
     <div><h4>Explore</h4><a href="#explore">Sightings map</a><a href="#species">Species library</a><a href="#stories">Stories</a></div>
@@ -14,7 +17,7 @@
   V.home = (app) => {
     const all = FR.allObs(); const dists = new Set(all.map(o => o.district)); const ver = all.filter(o => o.status === 'verified').length;
     const latest = all.slice(0, 10);
-    const st = FR.STORIES;
+    const stAll = FR.allStories(); const sid = k => stAll.find(x => x.id === k) || stAll[0]; const st = [sid('monsoon'), sid('slime'), sid('safety'), sid('underside'), sid('moss')];
     app.innerHTML = `
     <section class="hero" id="hero">
       <picture><img src="img/hero.jpg" alt="Fungal Roots Sri Lanka logo over moss-covered rocks" fetchpriority="high"></picture>
@@ -33,6 +36,7 @@
         </a>
       </div>
       <div class="scrollcue" aria-hidden="true"></div>
+      ${FR.seam('transparent', 'var(--ivory)', false, true)}
     </section>
 
     <section class="band">
@@ -52,7 +56,8 @@
       </div>
     </div></section>
 
-    <section class="band on-dark grain" style="margin-top:clamp(40px,6vw,80px)"><div class="wrap mapband">
+    <div style="height:clamp(24px,4vw,56px)"></div>${FR.seam('var(--ivory)', 'var(--forest)')}
+    <section class="band on-dark grain" style="padding-top:clamp(24px,3vw,48px)"><div class="wrap mapband">
       <div>
         <h2>Sightings by district</h2>
         <div class="stats"><div><b class="num">${all.length}</b><span>sightings</span></div><div><b class="num">${dists.size}<small style="font-size:.45em;opacity:.6">/25</small></b><span>districts</span></div><div><b class="num">${Math.round(ver / all.length * 100)}%</b><span>expert verified</span></div></div>
@@ -61,6 +66,7 @@
       </div>
       <div class="fig" id="bandMap"></div>
     </div></section>
+    ${FR.seam('var(--ivory)', 'var(--forest)', true)}
 
     <section class="band"><div class="wrap">
       <div class="between" style="margin-bottom:28px"><h2>Stories</h2><a class="btn btn-line btn-sm" href="#stories">All stories ${ic('ar')}</a></div>
@@ -71,7 +77,8 @@
     </div></section>
 
     <section class="band tight"><div class="wrap"><div class="warn" style="padding:22px 24px">${ic('alert', 1.8)}<div><b style="font-size:18px;display:block;margin-bottom:4px">Look, photograph, never taste.</b>Photo identification, AI or expert, cannot tell you a wild mushroom is safe to eat.</div></div></div></section>
-    ${FR.footer()}`;
+    ${FR.seam('var(--ivory)', '#0a1d13')}${FR.footer()}`;
+    FR.seamWatch(app);
     FR.heroEl = $('#hero');
     FR.svgMap($('#heroMap'), { obs: all, theme: 'dark', pad: 4 });
     FR.svgMap($('#bandMap'), { obs: all, theme: 'dark', counts: count(all, 'district') });
@@ -83,7 +90,7 @@
   };
   function count(list, k) { const c = {}; list.forEach(o => c[o[k]] = (c[o[k]] || 0) + 1); return c; }
   FR.count = count;
-  function storyCard(s, cls) { return `<a class="story ${cls.replace('big', '').trim()} ${cls.includes('big') ? 'big' : ''}" href="#story-${s.id}"><img src="img/${s.img}.jpg" alt="" loading="lazy"><div class="in"><span class="cat">${esc(s.cat)}</span><h3>${esc(s.title)}</h3>${cls.includes('big') ? `<p>${esc(s.dek)}</p>` : ''}</div></a>`; }
+  function storyCard(s, cls) { return `<a class="story ${cls.replace('big', '').trim()} ${cls.includes('big') ? 'big' : ''}" href="#story-${s.id}"><img src="${esc(FR.coverOf(s))}" alt="" loading="lazy"><div class="in"><span class="cat">${esc(s.cat)}</span><h3>${esc(s.title)}</h3>${cls.includes('big') ? `<p>${esc(s.dek)}</p>` : ''}</div></a>`; }
 
   /* ---------------- EXPLORE ---------------- */
   V.explore = (app) => {
@@ -93,7 +100,7 @@
     const opt = (v, l) => `<option value="${esc(v)}">${esc(l)}</option>`;
     app.innerHTML = `<section class="explore" id="ex">
       <aside class="ex-panel" id="exPanel" aria-label="Sightings">
-        <button class="sheet-handle" id="sheetH" aria-label="Expand or collapse results"></button>
+        <button class="sheet-handle" id="sheetH" aria-label="Show or hide the list of sightings"><span class="sh-cue">${ic('cr', 2.4)}<span id="shTxt">Pull up for the list</span></span></button>
         <h1>Explore sightings</h1>
         <div class="search">${ic('search')}<input id="q" type="search" placeholder="Species, place or district" aria-label="Search sightings" autocomplete="off"></div>
         <div class="row ex-seg" style="margin-top:12px;justify-content:space-between"><div class="seg" role="group" aria-label="View"><button aria-pressed="true" data-v="map">${ic('map')}Map</button><button aria-pressed="false" data-v="list">${ic('grid')}Gallery</button></div><a class="btn btn-line btn-sm" href="#compare">${ic('vs')}Compare</a></div>
@@ -113,7 +120,7 @@
         <div class="ex-mobile-top"><div class="search">${ic('search')}<input id="q2" type="search" placeholder="Search sightings" aria-label="Search sightings" autocomplete="off"></div><button class="ibtn" id="fBtn" aria-label="Filters" aria-expanded="false">${ic('filter')}<span class="fcount" id="fc"></span></button><button class="ibtn" id="lBtn" aria-label="Map layers" aria-expanded="false" aria-controls="layers">${ic('layers')}</button><button class="ibtn" id="gBtn" aria-label="Photo gallery" aria-pressed="false">${ic('grid')}</button></div>
         <div class="mctl tr">
           <div class="lcard glass-f" id="layers">
-            <div class="lc-head"><b>Map layers</b><div class="stylesw" role="group" aria-label="Map style"><button aria-pressed="true" data-th="night">${ic('moon')}Night</button><button aria-pressed="false" data-th="paper">${ic('sun')}Paper</button></div></div>
+            <div class="lc-head"><b>Map layers</b><div class="stylesw" role="group" aria-label="Map style"><button aria-pressed="true" data-th="paper">${ic('sun')}Paper</button><button aria-pressed="false" data-th="night">${ic('moon')}Night</button></div></div>
             <div class="ltiles">
               <button class="ltile" aria-pressed="true" data-l="districts"><span class="pv" data-pv="districts"></span><span class="lt"><b>Districts</b><small>Boundaries, labels</small></span><i class="ck">${ic('check', 3)}</i></button>
               <button class="ltile" aria-pressed="false" data-l="density"><span class="pv" data-pv="density"></span><span class="lt"><b>Density</b><small>Where finds cluster</small></span><i class="ck">${ic('check', 3)}</i></button>
@@ -178,7 +185,9 @@
     const setGallery = on => { listMode = on; el('ex').classList.toggle('gmode', on); el('gBtn').setAttribute('aria-pressed', on); el('gBtn').innerHTML = ic(on ? 'map' : 'grid'); el('gBtn').setAttribute('aria-label', on ? 'Back to map' : 'Photo gallery'); $$('.ex-seg .seg button').forEach(x => x.setAttribute('aria-pressed', (x.dataset.v === 'list') === on)); if (on) { layersOpen(false); el('gview').scrollTop = 0; } renderList(); };
     FR.gallery.mount(el('gview'));
     el('gBtn').onclick = () => setGallery(!listMode);
-    const sheet = open => { panel.classList.toggle('max', open); panel.classList.toggle('min', !open); el('shB').querySelector('span').textContent = open ? 'Map' : 'List'; };
+    const sheet = open => { panel.classList.toggle('max', open); panel.classList.toggle('min', !open); el('shB').querySelector('span').textContent = open ? 'Map' : 'List'; el('shTxt').textContent = open ? 'Pull down for the map' : 'Pull up for the list'; };
+    panel.querySelector('.ex-head').addEventListener('click', e => { if (mob() && panel.classList.contains('min') && !e.target.closest('button')) sheet(true); });
+    { let y0 = null; el('sheetH').addEventListener('pointerdown', e => y0 = e.clientY); el('sheetH').addEventListener('pointerup', e => { if (y0 == null) return; const dy = e.clientY - y0; y0 = null; if (Math.abs(dy) > 30) { sheet(dy < 0); e.preventDefault(); } }); }
     el('sheetH').onclick = () => sheet(!panel.classList.contains('max'));
     el('shB').onclick = () => sheet(!panel.classList.contains('max'));
     document.body.appendChild(el('fsheet')); FR.cleanup.push(() => { const x = document.getElementById('fsheet'); if (x) x.remove(); });
@@ -227,7 +236,8 @@
     el('tX').onclick = () => tlShow(false);
     FR.cleanup.push(tStop);
     renderList(); tlLabel();
-    FR.glMap(el('mapc'), { theme: 'night', pad: matchMedia('(max-width:860px)').matches ? 20 : 60 }).then(m => {
+    el('mapc').classList.add('paper-map');
+    FR.glMap(el('mapc'), { theme: 'paper', pad: matchMedia('(max-width:860px)').matches ? 20 : 60 }).then(m => {
       el('mload').remove();
       if (!m) { el('mapc').style.cssText += ';display:grid;padding:110px 20px 20px'; drawSvg(); note('Showing the offline map. Interactive 3D needs WebGL.'); el('zi').onclick = () => el('mapc').zoom && el('mapc').zoom(.8); el('zo').onclick = () => el('mapc').zoom && el('mapc').zoom(1.25); el('zr').onclick = drawSvg; const nogl = () => note('This view needs WebGL, which this browser has turned off.', 3000); $$('#layers .ltile, #tourB, #zme').forEach(b => b.onclick = nogl); return; }
       map = m; FR.cleanup.push(() => { try { map.remove(); } catch (e) { } });
@@ -362,7 +372,23 @@
     const all = FR.allObs(); const ver = all.filter(o => o.sp === key && o.status === 'verified'); const sug = all.filter(o => o.status !== 'verified' && o.ai && o.ai[0] === key);
     const recs = ver.concat(sug);
     const months = Array(12).fill(0); recs.forEach(o => months[FR.parseD(o.date).getMonth()]++); const mx = Math.max(1, ...months);
-    app.innerHTML = `<section class="art-hero sp-hero" id="hero"><img class="bg" src="${FR.spImg(s)}" alt=""><img class="fg" src="${FR.spImg(s)}" alt="${esc(s.name)}"><div class="in"><span class="cat story" style="all:unset"><span class="chip st-ai" style="background:rgba(255,255,255,.14);color:#fff">${esc(s.group)} fungus</span></span><h1 class="taxon" style="margin-top:14px">${esc(s.name)}</h1><p class="dek">${esc(s.common)}</p></div></section>
+    const peak = months.indexOf(Math.max(...months));
+    const nd = new Set(recs.map(o => o.district)).size;
+    app.innerHTML = `<section class="sph grain" id="hero"><span class="sph-ghost" aria-hidden="true">${esc(s.name.split(' ')[0])}</span>
+      <div class="sph-txt">
+        <span class="chip" style="background:rgba(246,241,230,.12);color:#eef2e6">${ic('mush', 2)}${esc(s.group)} fungus</span>
+        <h1 class="taxon">${esc(s.name)}</h1>
+        <p class="dek">${esc(s.common)}</p>
+        <dl class="sph-facts">
+          <div><dt>Verified records</dt><dd class="num">${ver.length}</dd></div>
+          <div><dt>Districts</dt><dd class="num">${nd}</dd></div>
+          <div><dt>Grows on</dt><dd>${esc(s.substrate)}</dd></div>
+          <div><dt>${recs.length ? 'Most seen' : 'Underside'}</dt><dd>${recs.length ? FR.MON[peak] : esc(s.under)}</dd></div>
+        </dl>
+        <div class="row"><a class="btn btn-ochre" href="#record">${ic('plus', 2)}Record one</a><a class="btn btn-glass" href="#explore">${ic('map')}See on the map</a></div>
+      </div>
+      <figure class="sph-fig"><img src="${FR.spImg(s)}" alt="${esc(s.name)}"><figcaption>${s.ref ? 'Library reference photo' : 'Photo from a sample sighting'}</figcaption></figure>
+    </section>
     <section class="band tight"><div class="wrap detail">
       <div>
         <p class="lede" style="max-width:56ch">${esc(s.note)}</p>
@@ -395,7 +421,7 @@
   /* ---------------- STORIES ---------------- */
   V.stories = (app) => {
     FR.title = 'Stories';
-    const S = FR.STORIES; const cats = ['All'].concat([...new Set(S.map(s => s.cat))]);
+    const S = FR.allStories(); const cats = ['All'].concat([...new Set(S.map(s => s.cat).filter(Boolean))]);
     app.innerHTML = `<section class="page-top grain paper" style="padding-bottom:36px"><div class="wrap">
       <h1 class="masthead" style="margin:0 0 12px">Stories</h1>
       <p class="lede" style="margin-bottom:24px">Field notes, safety and how-tos. <span class="demo">Example stories</span></p>
@@ -411,13 +437,13 @@
     draw('All');
   };
   V.story = (app, id) => {
-    const s = FR.STORIES.find(x => x.id === id); if (!s) { location.hash = 'stories'; return; }
+    const s = FR.getStory(id); if (!s || (s.status === 'draft' && FR.st.role !== 'staff')) { location.hash = 'stories'; return; }
     FR.title = s.title;
-    const next = FR.STORIES.filter(x => x.id !== id).slice(0, 3);
-    const body = s.body.map((p, i) => p.startsWith('## ') ? `<h2>${esc(p.slice(3))}</h2>` : p.startsWith('>') ? `<blockquote class="pull">${esc(p.slice(1))}</blockquote>` : `<p>${esc(p)}</p>`);
-    app.innerHTML = `<section class="art-hero" id="hero"><img src="img/${s.img}.jpg" alt=""><div class="in"><span class="story" style="all:unset"><span class="chip" style="background:var(--ochre);color:var(--ochre-ink)">${esc(s.cat)}</span></span><h1 style="margin-top:16px">${esc(s.title)}</h1><p class="dek">${esc(s.dek)}</p></div></section>
+    const next = FR.allStories().filter(x => x.id !== id).slice(0, 3);
+    const body = [FR.renderBlocks(FR.storyBlocks(s))];
+    app.innerHTML = `<section class="art-hero" id="hero"><img src="${esc(FR.coverOf(s))}" alt=""><div class="in"><span class="story" style="all:unset"><span class="chip" style="background:var(--ochre);color:var(--ochre-ink)">${esc(s.cat)}</span></span><h1 style="margin-top:16px">${esc(s.title)}</h1><p class="dek">${esc(s.dek)}</p></div></section>
     <article class="band tight grain"><div class="wrap"><div class="prose">
-      <div class="byline"><span class="demo">Example story</span><span>Placeholder text</span><span>${s.mins} min read</span><button class="btn btn-line btn-sm" id="shs" style="margin-left:auto">${ic('share')}Share</button></div>
+      <div class="byline"><span class="demo">Example story</span><span>Placeholder text</span><span>${s.mins || Math.max(1, Math.round(FR.storyBlocks(s).map(b => b.text || '').join(' ').split(/\s+/).length / 200))} min read</span>${FR.st.role === 'staff' ? `<a class="btn btn-line btn-sm" href="#cmse-${s.id}">${ic('edit')}Edit</a>` : ''}<button class="btn btn-line btn-sm" id="shs" style="margin-left:auto">${ic('share')}Share</button></div>
       ${body.join('')}
       <div class="warn" style="margin-top:40px">${ic('alert', 1.8)}<div>Never eat a wild mushroom based on a photo, an app or an AI suggestion.</div></div>
     </div></div></article>

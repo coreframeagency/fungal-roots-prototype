@@ -72,6 +72,18 @@
     $('#gg').onclick = () => go(null);
   };
 
+  /* ---------- live camera (real site only; the Claude preview blocks cameras) ---------- */
+  FR.camStream = null; FR.camState = ''; FR.camFacing = 'environment';
+  FR.startCam = async () => {
+    if (FR.camStream) return true;
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('none');
+      FR.camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: FR.camFacing }, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
+      FR.camState = 'on'; return true;
+    } catch (e) { FR.camState = 'blocked'; FR.camStream = null; FR.toast('Camera isn’t available here. Use your gallery instead.', 'camera'); return false; }
+  };
+  FR.stopCam = () => { FR.camVideo = null; if (FR.camStream) { FR.camStream.getTracks().forEach(t => t.stop()); FR.camStream = null; } if (FR.camState === 'on') FR.camState = ''; };
+
   /* ---------------- RECORD ---------------- */
   const newDraft = () => ({ id: 'FR-U' + String(Math.floor(Math.random() * 9000) + 1000), photos: [null, null, null], lat: null, lon: null, acc: null, hide: true, consentLoc: true, date: FR.today(), substrate: '', habitat: 'Moist forest', notes: '', consent: true, step: 1, by: ME });
   const SLOTS = [['Top', 'mush'], ['Underside', 'gills'], ['Habitat', 'mount']];
@@ -84,7 +96,7 @@
     document.body.classList.add('flow');
     let pickerMap = null, marker = null;
     const cleanMap = () => { if (pickerMap) { try { pickerMap.remove(); } catch (e) { } pickerMap = null; } };
-    FR.cleanup.push(cleanMap);
+    FR.cleanup.push(cleanMap); FR.cleanup.push(() => FR.stopCam());
 
     const shell = inner => `<div class="flow-wrap"><div>
         <div class="row" style="justify-content:space-between"><button class="ibtn" id="back" aria-label="Back">${ic('al')}</button><span class="small">${d.step === 1 ? 'Step 1 of 3' : d.step === 2 ? 'Step 2 of 3' : 'Step 3 of 3'}</span><button class="btn btn-line btn-sm" id="sd">${ic('save')}Save draft</button></div>
@@ -106,15 +118,20 @@
 
     const render = () => { cleanMap(); app.innerHTML = shell(d.step === 1 ? step1() : d.step === 2 ? step2() : step3()); bind(); };
     const step1 = () => {
-      const cur = d.photos.findIndex(p => !p); const ci = cur < 0 ? 0 : cur;
+      const empty = d.photos.findIndex(p => !p);
+      const ci = d.target != null ? d.target : (empty < 0 ? 0 : empty);
+      const live = !!FR.camStream && (empty >= 0 || d.target != null);
       const main = d.photos[ci] || d.photos.find(Boolean);
-      return `<div class="viewfinder">${main ? `<img src="${esc(main.src)}" alt="">` : `<img src="img/forest-floor.jpg" alt="" style="opacity:.55">`}<div class="brk"><i></i><i></i><i></i><i></i></div>
-        <div class="hint"><span class="glass-d">${cur < 0 ? 'All three photos added' : 'Now: ' + SLOTS[ci][0].toLowerCase()}</span><span class="glass-d">${d.photos.filter(Boolean).length}/3</span></div>
-        <div class="vf-ui"><button class="ibtn" id="gal" aria-label="Choose from gallery" style="background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.3)">${ic('image')}</button><button class="shutter" id="shot" aria-label="Take photo">${ic('camera', 2)}</button><button class="ibtn" id="samp" aria-label="Use sample photos" title="Use sample photos (demo)" style="background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.3)">${ic('spark')}</button></div></div>
-        <div class="slots">${SLOTS.map((s, i) => `<button class="slot${i === ci && cur >= 0 ? ' cur' : ''}" data-i="${i}" aria-label="${s[0]} photo${d.photos[i] ? ', added' : ''}">${d.photos[i] ? `<img src="${esc(d.photos[i].src)}" alt=""><span class="ok">${ic('check', 2.6)}</span><span class="x" role="button" data-x="${i}" aria-label="Remove">${ic('x', 2)}</span>` : `<span class="add">${ic('add', 1.8)}</span>`}<span class="lb">${ic(s[1])}${s[0]}</span></button>`).join('')}</div>
-        <p class="small" style="display:flex;gap:8px;align-items:center">${ic('info')}Clear photos help identification. Don’t pick rare finds — photos are enough.</p>
+      const camOff = !FR.camStream && (empty >= 0 || d.target != null) && FR.camState !== 'blocked';
+      return `<div class="viewfinder${live ? ' live' : ''}">${live ? '<div id="camSlot" class="camslot"></div>' : main ? `<img src="${esc(main.src)}" alt="">` : `<img src="img/forest-floor.jpg" alt="" style="opacity:.45">`}<div class="brk"><i></i><i></i><i></i><i></i></div>
+        <div class="hint"><span class="glass-d">${empty < 0 && d.target == null ? 'All three photos added' : 'Now: ' + SLOTS[ci][0].toLowerCase()}</span><span class="glass-d num">${d.photos.filter(Boolean).length}/3</span></div>
+        ${camOff ? `<button class="cam-on" id="camOn">${ic('camera', 2)}<span>Turn on camera</span></button>` : ''}
+        ${FR.camState === 'blocked' && empty >= 0 ? `<p class="cam-note glass-d">Camera isn’t available here. Use your gallery or the sample photos.</p>` : ''}
+        <div class="vf-ui"><button class="ibtn vfb" id="gal" aria-label="Choose from gallery">${ic('image')}</button><button class="shutter" id="shot" aria-label="${live ? 'Take photo' : 'Add photo'}">${ic('camera', 2)}</button>${live ? `<button class="ibtn vfb" id="flip" aria-label="Switch camera">${ic('refresh')}</button>` : `<button class="ibtn vfb" id="samp" aria-label="Use sample photos" title="Use sample photos (demo)">${ic('spark')}</button>`}</div></div>
+        <div class="slots">${SLOTS.map((sl, i) => `<button class="slot${i === ci && (empty >= 0 || d.target != null) ? ' cur' : ''}" data-i="${i}" aria-label="${sl[0]} photo${d.photos[i] ? ', added. Tap to retake' : ''}">${d.photos[i] ? `<img src="${esc(d.photos[i].src)}" alt=""><span class="ok">${ic('check', 2.6)}</span><span class="x" role="button" data-x="${i}" aria-label="Remove">${ic('x', 2)}</span>` : `<span class="add">${ic('add', 1.8)}</span>`}<span class="lb">${ic(sl[1])}${sl[0]}</span></button>`).join('')}</div>
+        <p class="small" style="display:flex;gap:8px;align-items:center">${ic('info')}All three are needed: the top, the underside (gills or pores), and where it grows.</p>
         <button class="btn btn-line btn-sm" id="samp2" style="margin:6px 0 4px">${ic('spark')}Use sample photos (demo)</button>
-        <div class="flow-bar"><button class="btn btn-ochre" id="next" ${d.photos.some(Boolean) ? '' : 'disabled'}>Continue to location ${ic('ar', 2)}</button></div>`;
+        <div class="flow-bar"><button class="btn btn-ochre" id="next" ${d.photos.every(Boolean) ? '' : 'disabled'}>${d.photos.every(Boolean) ? 'Continue to location ' + ic('ar', 2) : 'Add ' + (3 - d.photos.filter(Boolean).length) + ' more photo' + (3 - d.photos.filter(Boolean).length > 1 ? 's' : '') + ' to continue'}</button></div>`;
     };
     const step2 = () => `<div class="picker"><div class="mapc" id="pk"></div>
         <div class="mctl tr" style="top:14px;right:14px"><div class="zoom glass-d"><button id="pzi" aria-label="Zoom in">${ic('add', 2)}</button><button id="pzo" aria-label="Zoom out">${ic('minus', 2)}</button></div></div>
@@ -190,23 +207,46 @@
     const readFile = (file, i) => {
       if (!file || !/^image\//.test(file.type)) { FR.toast('That file isn’t an image. Try a JPG or PNG.', 'alert'); return; }
       const img = new Image(); const url = URL.createObjectURL(file);
-      img.onload = () => { const m = 1280, k = Math.min(1, m / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); d.photos[i] = { src: c.toDataURL('image/jpeg', .8), label: SLOTS[i][0] }; URL.revokeObjectURL(url); d.sampleSp = d.sampleSp && i > 0 ? d.sampleSp : null; render(); };
+      img.onload = () => { const m = 1280, k = Math.min(1, m / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); d.photos[i] = { src: c.toDataURL('image/jpeg', .8), label: SLOTS[i][0] }; d.target = null; URL.revokeObjectURL(url); d.sampleSp = d.sampleSp && i > 0 ? d.sampleSp : null; render(); };
       img.onerror = () => FR.toast('Could not read that photo. Try another.', 'alert');
       img.src = url;
     };
     const pick = i => { const fi = $('#fileIn'); fi.value = ''; fi.onchange = () => readFile(fi.files[0], i); fi.click(); };
-    const sample = () => { d.sampleSp = 'pleurotus'; d.substrate = 'Living tree'; d.photos = [{ src: 'img/stack-dark.jpg', label: 'Top' }, { src: 'img/gills-v.jpg', label: 'Underside' }, { src: 'img/moss.jpg', label: 'Habitat' }]; FR.toast('Sample photos added (demo)', 'spark'); render(); };
+    const sample = () => { d.sampleSp = 'pleurotus'; d.substrate = 'Living tree'; FR.stopCam(); d.target = null; d.photos = [{ src: 'img/stack-dark.jpg', label: 'Top' }, { src: 'img/gills-v.jpg', label: 'Underside' }, { src: 'img/moss.jpg', label: 'Habitat' }]; FR.toast('Sample photos added (demo)', 'spark'); render(); };
     const saveDraft = (silent) => { const copy = JSON.parse(JSON.stringify(d)); copy.status = 'draft'; const i = FR.st.mine.findIndex(x => x.id === d.id); if (i >= 0) FR.st.mine[i] = copy; else FR.st.mine.unshift(copy); FR.save(); if (!silent) FR.toast('Draft saved to My finds', 'save'); };
     const bind = () => {
       $('#back').onclick = () => { if (d.step > 1) { d.step--; render(); } else { history.length > 1 ? history.back() : (location.hash = 'home'); } };
       $('#sd').onclick = () => saveDraft();
       $('#fieldSw').onclick = () => { FR.setField(!FR.st.fieldMode); render(); };
+      if (d.step !== 1) FR.stopCam();
       if (d.step === 1) {
-        const cur = () => { const c = d.photos.findIndex(p => !p); return c < 0 ? 0 : c; };
-        $('#shot').onclick = () => pick(cur()); $('#gal').onclick = () => pick(cur());
-        $('#samp').onclick = sample; $('#samp2').onclick = sample;
-        $$('.slot').forEach(s => s.onclick = e => { const x = e.target.closest('[data-x]'); if (x) { e.stopPropagation(); d.photos[+x.dataset.x] = null; render(); return; } pick(+s.dataset.i); });
-        $('#next').onclick = () => { d.step = 2; render(); };
+        const cur = () => { if (d.target != null) return d.target; const c = d.photos.findIndex(p => !p); return c < 0 ? 0 : c; };
+        FR._snapping = false;
+        if ($('#camSlot') && FR.camStream) {
+          if (!FR.camVideo || FR.camVideo.srcObject !== FR.camStream) { FR.camVideo = document.createElement('video'); FR.camVideo.id = 'cam'; FR.camVideo.setAttribute('playsinline', ''); FR.camVideo.muted = true; FR.camVideo.autoplay = true; FR.camVideo.srcObject = FR.camStream; }
+          $('#camSlot').appendChild(FR.camVideo); FR.camVideo.play().catch(() => { });
+        }
+        const snap = async () => {
+          if (FR._snapping) return; FR._snapping = true;
+          const vv = $('#cam'); if (!vv) return pick(cur());
+          for (let t = 0; !vv.videoWidth && t < 30; t++) await new Promise(r => setTimeout(r, 50));
+          if (!vv.videoWidth) { FR._snapping = false; return pick(cur()); }
+          const k = Math.min(1, 1600 / Math.max(vv.videoWidth, vv.videoHeight)); const c = document.createElement('canvas'); c.width = Math.round(vv.videoWidth * k); c.height = Math.round(vv.videoHeight * k);
+          c.getContext('2d').drawImage(vv, 0, 0, c.width, c.height); const at = cur();
+          d.photos[at] = { src: c.toDataURL('image/jpeg', .82), label: SLOTS[at][0] }; d.sampleSp = null; d.target = null;
+          const vfe = $('.viewfinder'); if (vfe) vfe.classList.add('flash');
+          if (d.photos.every(Boolean)) FR.stopCam();
+          setTimeout(render, 160);
+        };
+        $('#shot').onclick = () => FR.camStream ? snap() : pick(cur());
+        $('#gal').onclick = () => pick(cur());
+        if ($('#samp')) $('#samp').onclick = sample; $('#samp2').onclick = sample;
+        if ($('#flip')) $('#flip').onclick = () => { FR.camFacing = FR.camFacing === 'user' ? 'environment' : 'user'; FR.stopCam(); FR.startCam().then(render); };
+        if ($('#camOn')) $('#camOn').onclick = () => FR.startCam().then(render);
+        $$('.slot').forEach(sl => sl.onclick = e => { const x = e.target.closest('[data-x]'); if (x) { e.stopPropagation(); d.photos[+x.dataset.x] = null; d.target = null; render(); return; } const i = +sl.dataset.i;
+          if (FR.camStream || FR.camState === 'on') { d.target = i; render(); } else if (FR.camState !== 'blocked' && navigator.mediaDevices) { d.target = i; FR.startCam().then(render); } else pick(i); });
+        $('#next').onclick = () => { d.target = null; FR.stopCam(); d.step = 2; render(); };
+        if (!FR.camStream && FR.camState !== 'blocked' && d.photos.some(p => !p)) { try { navigator.permissions.query({ name: 'camera' }).then(p => { if (p.state === 'granted' && !FR.camStream && $('#camOn')) FR.startCam().then(render); }).catch(() => { }); } catch (e) { } }
       }
       if (d.step === 2) bindStep2();
       if (d.step === 3) {

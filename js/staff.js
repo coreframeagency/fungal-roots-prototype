@@ -178,7 +178,7 @@
       <div class="notice" style="margin-top:16px">${ic('info')}Filters update every chart and map layer. Exports live in the report builder.</div>`;
       drawMonthly($('#ch1'), L);
       if (map) { try { map.remove(); } catch (e) { } map = null; }
-      FR.glMap($('#dmap'), { theme: 'night', pad: 20 }).then(m => {
+      FR.glMap($('#dmap'), { theme: 'paper', pad: 20 }).then(m => {
         if (!$('#dmap')) { if (m) m.remove(); return; }
         if (!m) { FR.svgMap($('#dmap'), { obs: L, theme: 'dark', counts: FR.count(L, 'district') }); return; }
         map = m; FR.cleanup.push(() => { try { m.remove(); } catch (e) { } });

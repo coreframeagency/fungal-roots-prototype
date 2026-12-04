@@ -256,14 +256,14 @@ window.FR = (function () {
   const TABS = {
     visitor: [['explore', 'Explore', 'map'], ['species', 'Species', 'mush'], ['stories', 'Stories', 'book'], ['about', 'About', 'info'], ['brand', 'Brand', 'grid']],
     contributor: [['explore', 'Explore', 'map'], ['species', 'Species', 'mush'], ['stories', 'Stories', 'book'], ['about', 'About', 'info'], '|', ['mine', 'My finds', 'list'], ['profile', 'Profile', 'user']],
-    staff: [['explore', 'Explore', 'map'], ['species', 'Species', 'mush'], ['stories', 'Stories', 'book'], '|', ['review', 'Review', 'shield'], ['dashboard', 'Research', 'chart'], ['reports', 'Reports', 'file']]
+    staff: [['explore', 'Explore', 'map'], ['species', 'Species', 'mush'], ['stories', 'Stories', 'book'], '|', ['review', 'Review', 'shield'], ['dashboard', 'Research', 'chart'], ['reports', 'Reports', 'file'], ['cms', 'Blog', 'edit']]
   };
   const MTABS = {
     visitor: [['home', 'Home', 'home'], ['explore', 'Explore', 'map'], 'rec', ['stories', 'Stories', 'book'], ['signin', 'Sign in', 'user']],
     contributor: [['home', 'Home', 'home'], ['explore', 'Explore', 'map'], 'rec', ['mine', 'My finds', 'list'], ['profile', 'Profile', 'user']],
     staff: [['explore', 'Explore', 'map'], ['review', 'Review', 'shield'], 'rec', ['dashboard', 'Research', 'chart'], ['reports', 'Reports', 'file']]
   };
-  const ALIAS = { compare: 'explore', obs: 'explore', sp: 'species', story: 'stories', rv: 'review', ai: 'mine', sent: 'mine', record: 'record' };
+  const ALIAS = { cmse: 'cms', compare: 'explore', obs: 'explore', sp: 'species', story: 'stories', rv: 'review', ai: 'mine', sent: 'mine', record: 'record' };
   FR.renderNav = (route) => {
     const r = FR.st.role, cur = ALIAS[route] || route;
     FR.$('#tabs').innerHTML = '<span class="ind" id="ind"></span>' + TABS[r].map(t => t === '|' ? '<span class="sep"></span>' : `<a href="#${t[0]}"${cur === t[0] ? ' aria-current="page"' : ''}>${FR.ic(t[2])}<span>${t[1]}</span></a>`).join('');
@@ -279,8 +279,8 @@ window.FR = (function () {
     FR.netPill();
   };
   const DESC = { home: 'Start here', explore: 'Map of sightings', species: 'Fungi profiles', stories: 'Field notes and how-tos', about: 'Who we are', brand: 'Logo, colour and type', mine: 'Your record of finds', profile: 'Account and privacy', review: 'Verify sightings', dashboard: 'Charts and coverage', reports: 'Build and export reports', signin: 'Record and follow your finds' };
-  DESC.compare = 'Two districts side by side';
-  const MMENU = { visitor: ['home', 'explore', 'compare', 'species', 'stories', 'about', 'signin'], contributor: ['home', 'explore', 'mine', 'profile', 'compare', 'species', 'stories'], staff: ['review', 'dashboard', 'reports', 'explore', 'compare', 'species'] };
+  DESC.compare = 'Two districts side by side'; DESC.cms = 'Write and edit stories';
+  const MMENU = { visitor: ['home', 'explore', 'compare', 'species', 'stories', 'about', 'signin'], contributor: ['home', 'explore', 'mine', 'profile', 'compare', 'species', 'stories'], staff: ['review', 'dashboard', 'reports', 'cms', 'explore', 'compare', 'species'] };
   const LBL = { home: ['Home', 'home'], signin: ['Sign in', 'user'], compare: ['Compare districts', 'vs'] };
   Object.values(TABS).flat().forEach(t => { if (Array.isArray(t)) LBL[t[0]] = [t[1], t[2]]; });
   FR.renderMenu = (cur) => {
