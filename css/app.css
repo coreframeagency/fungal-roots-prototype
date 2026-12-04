@@ -249,6 +249,8 @@ p,li{text-wrap:pretty}
 .s-stack{grid-column:span 5;display:grid;gap:18px}
 @media (max-width:860px){.ed-grid>*{grid-column:span 12!important}.s-1{min-height:440px}}
 .masthead{font-family:var(--serif);font-weight:300;font-variation-settings:"SOFT" 100,"opsz" 144;font-size:clamp(56px,11vw,178px);line-height:.9;letter-spacing:-.04em;margin:0}
+.species-index .masthead{font-size:clamp(58px,9vw,142px);line-height:1.08;letter-spacing:-.045em;margin-bottom:20px!important}
+@media(max-width:860px){.species-index .masthead{font-size:clamp(52px,11vw,82px);line-height:1.08;margin-bottom:14px!important}}
 .masthead em{font-weight:500;color:var(--moss)}
 
 /* article */
@@ -298,6 +300,8 @@ select{appearance:none;-webkit-appearance:none;background-image:url("data:image/
 .oc>svg{width:18px;height:18px;color:var(--muted)}
 .ex-map{position:relative;min-height:0}
 .ex-map .mapc{position:absolute;inset:0}
+.ex-map .mapc.offline-map{display:grid;place-items:center;padding:112px 24px 30px;box-sizing:border-box;overflow:hidden}
+.ex-map .offline-map>.svgmap{display:block;width:100%;height:100%;min-width:0;min-height:0;max-width:100%;max-height:100%}
 .mctl{position:absolute;z-index:4;display:flex;flex-direction:column;gap:10px}
 .mctl.tr{top:calc(var(--navh) + 22px);right:16px;align-items:flex-end}
 .mctl.br{right:16px;bottom:24px}
@@ -333,6 +337,7 @@ select{appearance:none;-webkit-appearance:none;background-image:url("data:image/
   .ex-panel.max{height:calc(100svh - 96px)}
   .ex-panel h1,.ex-panel .search,.ex-panel .filters,.ex-panel .ex-seg{display:none}
   .ex-panel.max .filters{display:grid}
+  .ex-map .mapc.offline-map{padding:146px 18px calc(148px + var(--tabh))}
   .sheet-handle{display:block;width:100%;height:26px;border:0;background:transparent;position:relative}
   .sheet-handle::after{content:"";position:absolute;left:50%;top:10px;width:44px;height:5px;margin-left:-22px;border-radius:3px;background:var(--line-2)}
   .ex-mobile-top{display:flex;gap:8px;position:absolute;z-index:5;left:12px;right:12px;top:78px}

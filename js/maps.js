@@ -3,6 +3,16 @@
   const B = { w: 79.5, e: 82.0, s: 5.85, n: 9.9 };
   const K = Math.cos(7.8 * Math.PI / 180);
   FR.BOUNDS = [[B.w, B.s], [B.e, B.n]];
+  /* Reserve the fixed navigation, layer controls and mobile sheet when framing the island. */
+  FR.countryPadding = (map) => {
+    const w = map.getContainer().clientWidth, h = map.getContainer().clientHeight;
+    const mobile = window.innerWidth <= 860;
+    const layers = document.getElementById('layers');
+    const right = !mobile && layers && layers.getBoundingClientRect().width ? Math.min(390, Math.round(layers.getBoundingClientRect().width + 34)) : 28;
+    return mobile ? { top: 146, bottom: Math.min(178, Math.round(h * .25)), left: 22, right: 22 }
+      : { top: 114, bottom: 112, left: 34, right };
+  };
+  FR.fitCountry = (map, duration = 0) => map.fitBounds(FR.BOUNDS, { padding: FR.countryPadding(map), duration, pitch: 0, bearing: 0 });
   const px = (lon, lat) => [(lon - B.w) * K * 100, (B.n - lat) * 100];
   FR.px = px;
   const VBW = (B.e - B.w) * K * 100, VBH = (B.n - B.s) * 100;
@@ -80,7 +90,7 @@
     const fail = () => { if (done) return; done = true; try { map && map.remove(); } catch (e) { } resolve(null); };
     try {
       map = new maplibregl.Map({
-        container: el, attributionControl: false, bounds: opt.center ? undefined : FR.BOUNDS, center: opt.center, zoom: opt.zoom, fitBoundsOptions: { padding: opt.pad || 40 }, maxBounds: [[77.5, 4.5], [84, 11.2]], minZoom: 6.2, maxZoom: 15.5, dragRotate: true, pitchWithRotate: true, maxPitch: 70,
+        container: el, attributionControl: false, bounds: opt.center ? undefined : FR.BOUNDS, center: opt.center, zoom: opt.zoom, fitBoundsOptions: { padding: opt.pad || 40 }, maxBounds: [[77.5, 4.5], [84, 11.2]], minZoom: 4.5, maxZoom: 15.5, dragRotate: true, pitchWithRotate: true, maxPitch: 70,
         style: { version: 8, sources: {}, layers: [{ id: 'sea', type: 'background', paint: { 'background-color': T.sea } }] }
       });
     } catch (e) { return fail(); }
@@ -156,7 +166,7 @@
       density(on) { map.setLayoutProperty('heat', 'visibility', on ? 'visible' : 'none'); },
       hide(h) { hidden = h; sched(); },
       highlight(id, on) { const m = markers[id]; if (m) m.getElement().classList.toggle('hl', on); },
-      focus(o) { const ll = FR.pubLL(o); map.flyTo({ center: [ll[1], ll[0]], zoom: Math.max(map.getZoom(), 10.5), duration: 900 }); setTimeout(() => FR.openPop(map, o, [ll[1], ll[0]]), 950); }
+      focus(o) { const ll = FR.pubLL(o); if (FR._pop) FR._pop.remove(); FR.fitCountry(map, 650); setTimeout(() => FR.openPop(map, o, [ll[1], ll[0]]), 700); }
     };
   };
   FR.openPop = (map, o, coords) => {

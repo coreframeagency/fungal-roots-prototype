@@ -176,7 +176,7 @@
       if (layer) { layer.set(filtered); FR.setCounts(map, count(filtered, 'district')); map.setFilter('hl', ['==', ['get', 'name'], f.d || '']); if (f.d) { const c = FR.centroids()[f.d]; if (c) map.flyTo({ center: c, zoom: 8.6, duration: 900 }); } }
       else if (svgEl) drawSvg();
     };
-    const clear = () => { Object.keys(f).forEach(k => f[k] = ''); if (el('tRange')) { el('tRange').value = el('tRange').max; tlLabel(); } ['fD', 'fT', 'fS', 'fH', 'fP'].forEach(i => el(i).value = ''); el('q').value = el('q2').value = ''; apply(); if (map) map.fitBounds(FR.BOUNDS, { padding: 40 }); };
+    const clear = () => { Object.keys(f).forEach(k => f[k] = ''); if (el('tRange')) { el('tRange').value = el('tRange').max; tlLabel(); } ['fD', 'fT', 'fS', 'fH', 'fP'].forEach(i => el(i).value = ''); el('q').value = el('q2').value = ''; apply(); if (map) FR.fitCountry(map, 500); };
     el('clr').onclick = clear;
     [['fD', 'd'], ['fT', 't'], ['fS', 's'], ['fH', 'h'], ['fP', 'p']].forEach(([i, k]) => el(i).onchange = e => { f[k] = e.target.value; apply(); });
     let qt; const onQ = e => { clearTimeout(qt); qt = setTimeout(() => { f.q = e.target.value.trim().toLowerCase(); el('q').value = el('q2').value = e.target.value; apply(); if (f.q && panel.classList.contains('min')) panel.classList.remove('min'); }, 160); };
@@ -239,15 +239,20 @@
     el('mapc').classList.add('paper-map');
     FR.glMap(el('mapc'), { theme: 'paper', pad: matchMedia('(max-width:860px)').matches ? 20 : 60 }).then(m => {
       el('mload').remove();
-      if (!m) { el('mapc').style.cssText += ';display:grid;padding:110px 20px 20px'; drawSvg(); note('Showing the offline map. Interactive 3D needs WebGL.'); el('zi').onclick = () => el('mapc').zoom && el('mapc').zoom(.8); el('zo').onclick = () => el('mapc').zoom && el('mapc').zoom(1.25); el('zr').onclick = drawSvg; const nogl = () => note('This view needs WebGL, which this browser has turned off.', 3000); $$('#layers .ltile, #tourB, #zme').forEach(b => b.onclick = nogl); return; }
+      if (!m) { el('mapc').classList.add('offline-map'); drawSvg(); note('Showing the offline map. Interactive 3D needs WebGL.'); el('zi').onclick = () => el('mapc').zoom && el('mapc').zoom(.8); el('zo').onclick = () => el('mapc').zoom && el('mapc').zoom(1.25); el('zr').onclick = drawSvg; const nogl = () => note('This view needs WebGL, which this browser has turned off.', 3000); $$('#layers .ltile, #tourB, #zme').forEach(b => b.onclick = nogl); return; }
       map = m; FR.cleanup.push(() => { try { map.remove(); } catch (e) { } });
+      FR.fitCountry(map);
+      let fitTimer;
+      const fitOnResize = () => { clearTimeout(fitTimer); fitTimer = setTimeout(() => { map.resize(); FR.fitCountry(map); }, 100); };
+      window.addEventListener('resize', fitOnResize);
+      FR.cleanup.push(() => { window.removeEventListener('resize', fitOnResize); clearTimeout(fitTimer); });
       map.addControl(new maplibregl.ScaleControl({ maxWidth: 110 }), 'bottom-right');
       rings = FR.ringLayer(map);
       layer = FR.obsLayer(map, { onHover: (id, on) => { const c = el('list').querySelector(`[data-id="${id}"]`); if (c) c.classList.toggle('hl', on); } });
       FR.distLabels(map, true);
       apply();
       el('zi').onclick = () => map.zoomIn(); el('zo').onclick = () => map.zoomOut();
-      el('zr').onclick = () => { stopTour(); map.easeTo({ pitch: 0, bearing: 0, duration: 500 }); map.fitBounds(FR.BOUNDS, { padding: 40 }); };
+      el('zr').onclick = () => { stopTour(); if (FR._pop) FR._pop.remove(); FR.fitCountry(map, 500); };
       let meMk = null;
       el('zme').onclick = () => {
         const show = (la, lo, demo) => { if (meMk) meMk.remove(); const e = document.createElement('div'); e.innerHTML = '<span style="display:block;width:18px;height:18px;border-radius:50%;background:#e7ad4b;border:3px solid #fff;box-shadow:0 0 0 8px rgba(231,173,75,.3)"></span>'; meMk = new maplibregl.Marker({ element: e }).setLngLat([lo, la]).addTo(map); map.flyTo({ center: [lo, la], zoom: 10.5, duration: 1200 }); note(demo ? 'Location is blocked here, so this is a demo position near Kandy.' : 'Showing sightings near you.', 3000); };
@@ -262,7 +267,7 @@
         touring = true; const b = el('tourB'); b.setAttribute('aria-pressed', 'true'); b.querySelector('span').textContent = 'Stop tour';
         if (mob()) { layersOpen(false); sheet(false); }
         let k = 0;
-        const next = () => { if (!touring) return; if (k >= stops.length) { stopTour(); map.flyTo({ center: [80.7, 7.8], zoom: 6.9, pitch: 0, bearing: 0, duration: 2200 }); if (FR._pop) FR._pop.remove(); return; }
+        const next = () => { if (!touring) return; if (k >= stops.length) { stopTour(); if (FR._pop) FR._pop.remove(); FR.fitCountry(map, 1200); return; }
           const o = stops[k++]; const ll = FR.pubLL(o); if (FR._pop) FR._pop.remove();
           map.flyTo({ center: [ll[1], ll[0]], zoom: 11.2, pitch: 62, bearing: -40 + k * 28, speed: .7, curve: 1.6, essential: true });
           map.once('moveend', () => { if (!touring) return; FR.openPop(map, o, [ll[1], ll[0]]); tourT = setTimeout(next, 2800); }); };
@@ -366,7 +371,7 @@
     FR.title = 'Species';
     const all = FR.allObs();
     const groups = ['All', 'Bracket', 'Gilled', 'Cup', 'Jelly', 'Flask'];
-    app.innerHTML = `<section class="page-top grain paper" style="padding-bottom:40px"><div class="wrap">
+    app.innerHTML = `<section class="page-top grain paper species-index" style="padding-bottom:40px"><div class="wrap">
       <h1 class="masthead" style="margin:0 0 12px">Species library</h1>
       <p class="lede" style="margin-bottom:24px">Twelve sample profiles of fungi found in Sri Lankan habitats.</p>
       <div class="between"><div class="search" style="flex:1;max-width:520px">${ic('search')}<input id="sq" type="search" placeholder="Search by name, habitat or feature" aria-label="Search species"></div>
