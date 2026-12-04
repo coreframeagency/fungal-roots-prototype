@@ -110,7 +110,7 @@
       <div class="ex-map">
         <div class="mapc" id="mapc"></div>
         <div class="loading" id="mload"><div style="display:grid;gap:12px;justify-items:center;color:rgba(255,255,255,.7);font-size:14px"><div class="spin"></div>Loading map</div></div>
-        <div class="ex-mobile-top"><div class="search">${ic('search')}<input id="q2" type="search" placeholder="Search sightings" aria-label="Search sightings" autocomplete="off"></div><button class="ibtn" id="fBtn" aria-label="Filters" aria-expanded="false">${ic('filter')}<span class="fcount" id="fc"></span></button><button class="ibtn" id="lBtn" aria-label="Map layers" aria-expanded="false" aria-controls="layers">${ic('layers')}</button></div>
+        <div class="ex-mobile-top"><div class="search">${ic('search')}<input id="q2" type="search" placeholder="Search sightings" aria-label="Search sightings" autocomplete="off"></div><button class="ibtn" id="fBtn" aria-label="Filters" aria-expanded="false">${ic('filter')}<span class="fcount" id="fc"></span></button><button class="ibtn" id="lBtn" aria-label="Map layers" aria-expanded="false" aria-controls="layers">${ic('layers')}</button><button class="ibtn" id="gBtn" aria-label="Photo gallery" aria-pressed="false">${ic('grid')}</button></div>
         <div class="mctl tr">
           <div class="lcard glass-f" id="layers">
             <div class="lc-head"><b>Map layers</b><div class="stylesw" role="group" aria-label="Map style"><button aria-pressed="true" data-th="night">${ic('moon')}Night</button><button aria-pressed="false" data-th="paper">${ic('sun')}Paper</button></div></div>
@@ -127,6 +127,7 @@
         <div class="mctl br"><div class="zoom glass-f"><button id="zi" aria-label="Zoom in">${ic('add', 2)}</button><button id="zo" aria-label="Zoom out">${ic('minus', 2)}</button><button id="zr" aria-label="Reset view">${ic('target')}</button><button id="zme" aria-label="Near me">${ic('gps')}</button></div></div>
         <div class="mctl bl"><div class="legend glass-f">${['verified', 'ai', 'review', 'evidence'].map(k => `<span><i style="background:${FR.STATUS[k].col}"></i>${FR.STATUS[k].t}</span>`).join('')}<span style="opacity:.6;font-size:13px;margin-top:4px">Boundaries: geoBoundaries, CC BY 4.0</span></div></div>
         <div class="map-note glass-d" id="mnote"></div>
+        <section class="gview" id="gview" aria-label="Photo gallery"></section>
         <div class="tline glass-f" id="tline" hidden><button class="tplay" id="tPlay" aria-label="Play timeline">${ic('play', 2)}</button><div class="tmid"><div class="trow"><b id="tLbl">All dates</b><span id="tCnt" class="num"></span></div><div class="ttrack"><div class="bands" id="tBands"></div><input type="range" id="tRange" aria-label="Show sightings up to month"></div><div class="tlegend"><span><i class="sw1"></i>SW monsoon</span><span><i class="sw2"></i>NE monsoon</span></div></div><button class="ibtn tx" id="tX" aria-label="Close timeline">${ic('x', 2)}</button></div>
       </div>
       <div class="fsheet" id="fsheet" role="dialog" aria-modal="true" aria-label="Filters"><div class="fs-box"><div class="fs-head"><h3>Filters</h3><button class="ibtn" id="fsX" aria-label="Close filters">${ic('x')}</button></div><div id="fslot"></div><div class="fs-foot"><button class="btn btn-line" id="fsClr">Clear all</button><button class="btn btn-ochre" id="fsGo">Show <span id="fsN" class="num">${all.length}</span> sightings</button></div></div></div>
@@ -154,9 +155,9 @@
     };
     const renderList = () => {
       const L = el('list');
-      L.style.gridTemplateColumns = listMode ? 'repeat(auto-fill,minmax(240px,1fr))' : '';
+      if (listMode) FR.gallery.render(filtered);
       if (!filtered.length) { L.innerHTML = `<div class="empty">${ic('search')}<b>No sightings match</b>Try another district or clear the filters.<div style="margin-top:14px"><button class="btn btn-line btn-sm" id="clr2">Clear filters</button></div></div>`; el('clr2').onclick = clear; return; }
-      L.innerHTML = listMode ? filtered.map(FR.findCard).join('').replace(/class="find"/g, 'class="find" style="width:auto"') : filtered.map(o => FR.obsCard(o)).join('');
+      L.innerHTML = filtered.map(o => FR.obsCard(o)).join('');
     };
     const apply = () => {
       filtered = all.filter(match);
@@ -173,7 +174,10 @@
     [['fD', 'd'], ['fT', 't'], ['fS', 's'], ['fH', 'h'], ['fP', 'p']].forEach(([i, k]) => el(i).onchange = e => { f[k] = e.target.value; apply(); });
     let qt; const onQ = e => { clearTimeout(qt); qt = setTimeout(() => { f.q = e.target.value.trim().toLowerCase(); el('q').value = el('q2').value = e.target.value; apply(); if (f.q && panel.classList.contains('min')) panel.classList.remove('min'); }, 160); };
     el('q').oninput = onQ; el('q2').oninput = onQ;
-    $$('.ex-seg .seg button').forEach(b => b.onclick = () => { listMode = b.dataset.v === 'list'; $$('.ex-seg .seg button').forEach(x => x.setAttribute('aria-pressed', x === b)); el('ex').style.gridTemplateColumns = listMode ? '1fr' : ''; el('ex').querySelector('.ex-map').style.display = listMode ? 'none' : ''; renderList(); });
+    $$('.ex-seg .seg button').forEach(b => b.onclick = () => { listMode = b.dataset.v === 'list'; $$('.ex-seg .seg button').forEach(x => x.setAttribute('aria-pressed', x === b)); setGallery(listMode); });
+    const setGallery = on => { listMode = on; el('ex').classList.toggle('gmode', on); el('gBtn').setAttribute('aria-pressed', on); el('gBtn').innerHTML = ic(on ? 'map' : 'grid'); el('gBtn').setAttribute('aria-label', on ? 'Back to map' : 'Photo gallery'); $$('.ex-seg .seg button').forEach(x => x.setAttribute('aria-pressed', (x.dataset.v === 'list') === on)); if (on) { layersOpen(false); el('gview').scrollTop = 0; } renderList(); };
+    FR.gallery.mount(el('gview'));
+    el('gBtn').onclick = () => setGallery(!listMode);
     const sheet = open => { panel.classList.toggle('max', open); panel.classList.toggle('min', !open); el('shB').querySelector('span').textContent = open ? 'Map' : 'List'; };
     el('sheetH').onclick = () => sheet(!panel.classList.contains('max'));
     el('shB').onclick = () => sheet(!panel.classList.contains('max'));

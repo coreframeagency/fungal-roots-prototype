@@ -103,7 +103,8 @@ window.FR = (function () {
     evidence: { t: 'More photos needed', i: 'camera', c: 'st-evidence', col: '#c46a43' },
     draft: { t: 'Draft', i: 'edit', c: 'st-draft', col: '#bbb' },
     duplicate: { t: 'Flagged duplicate', i: 'dup', c: 'st-duplicate', col: '#8b72a6' },
-    queued: { t: 'Waiting to upload', i: 'refresh', c: 'st-queued', col: '#7d93a0' }
+    queued: { t: 'Waiting to upload', i: 'refresh', c: 'st-queued', col: '#7d93a0' },
+    rejected: { t: 'Not a fungus', i: 'x', c: 'st-rejected', col: '#9a8f86' }
   };
   FR.chip = st => { const s = FR.STATUS[st] || FR.STATUS.review; return `<span class="chip ${s.c}">${FR.ic(s.i, 2)}${s.t}</span>`; };
   FR.CONF = { high: 'Strong match', moderate: 'Possible match', low: 'Weak match' };
@@ -181,7 +182,7 @@ window.FR = (function () {
   FR.allObs = () => {
     const ov = FR.st.ov;
     const arr = FR.BASE.concat(FR.st.mine.filter(o => o.status !== 'draft' && o.status !== 'queued')).map(o => ov[o.id] ? Object.assign({}, o, ov[o.id]) : o);
-    return arr.sort((a, b) => b.date.localeCompare(a.date));
+    return arr.filter(o => o.status !== 'rejected' || FR.st.role === 'staff').sort((a, b) => b.date.localeCompare(a.date));
   };
   FR.get = id => { const o = FR.BASE.find(x => x.id === id) || FR.st.mine.find(x => x.id === id); if (!o) return null; return FR.st.ov[id] ? Object.assign({}, o, FR.st.ov[id]) : o; };
   FR.photos = o => {
@@ -336,6 +337,7 @@ window.FR = (function () {
     const view = FR.views[key] ? key : 'home';
     FR.cleanup.forEach(f => { try { f(); } catch (e) { } }); FR.cleanup = [];
     if (document.body.classList.contains('menu-open')) FR.menu(false);
+    const lb = document.getElementById('lbx'); if (lb) { lb.remove(); document.body.classList.remove('lbx-open'); }
     FR.heroEl = null; FR.forceTone = null;
     document.body.classList.remove('flow');
     const app = FR.$('#app');
