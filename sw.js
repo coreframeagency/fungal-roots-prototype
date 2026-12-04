@@ -1,0 +1,18 @@
+/* Fungal Roots — offline cache for field use.
+   App shell is cached on install; photos and map data are cached as they are viewed. */
+const V = 'fr-v1';
+const SHELL = ['./', 'index.html', 'css/app.css', 'css/map.css', 'js/core.js', 'js/maps.js', 'js/public.js', 'js/contrib.js', 'js/staff.js', 'js/boot.js', 'data/obs.json', 'data/districts.json', 'img/mark-white.png', 'img/mark-green.png', 'img/hero.jpg', 'favicon.ico', 'manifest.webmanifest'];
+self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
+self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener('fetch', e => {
+  const r = e.request; if (r.method !== 'GET') return;
+  const u = new URL(r.url);
+  const cdn = u.hostname === 'cdn.jsdelivr.net' || u.hostname.endsWith('fonts.googleapis.com') || u.hostname.endsWith('fonts.gstatic.com');
+  if (u.origin !== location.origin && !cdn) return;
+  // images and libraries: cache first; everything else: network first, cache as fallback
+  if (cdn || /\.(jpg|png|webp|woff2?)$/.test(u.pathname)) {
+    e.respondWith(caches.match(r).then(hit => hit || fetch(r).then(res => { const cp = res.clone(); caches.open(V).then(c => c.put(r, cp)); return res; })));
+  } else {
+    e.respondWith(fetch(r).then(res => { const cp = res.clone(); caches.open(V).then(c => c.put(r, cp)); return res; }).catch(() => caches.match(r).then(hit => hit || caches.match('index.html'))));
+  }
+});

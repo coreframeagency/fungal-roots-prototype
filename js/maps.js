@@ -42,7 +42,7 @@
     let vb = [-o.pad, -o.pad, VBW + o.pad * 2, VBH + o.pad * 2];
     if (o.focus) { const [x, y] = px(o.focus[1], o.focus[0]); const s = o.focusSpan || 70; vb = [x - s / 2, y - s * .62, s, s * 1.24]; }
     const max = o.counts ? Math.max(1, ...Object.values(o.counts)) : 1;
-    const fill = n => { if (!o.counts) return T.land; const c = o.counts[n] || 0; if (!c) return o.theme === 'dark' ? '#23493a' : '#efe9da'; const t = c / max; return o.theme === 'dark' ? `rgb(${Math.round(42 + t * 166)},${Math.round(86 + t * 62)},${Math.round(64 - t * 17)})` : `rgb(${Math.round(197 - t * 150)},${Math.round(207 - t * 120)},${Math.round(174 - t * 110)})`; };
+    const fill = n => { if (o.hl) return n === o.hl ? '#e7ad4b' : (o.theme === 'dark' ? '#23493a' : '#e9e2d0'); if (!o.counts) return T.land; const c = o.counts[n] || 0; if (!c) return o.theme === 'dark' ? '#23493a' : '#efe9da'; const t = c / max; return o.theme === 'dark' ? `rgb(${Math.round(42 + t * 166)},${Math.round(86 + t * 62)},${Math.round(64 - t * 17)})` : `rgb(${Math.round(197 - t * 150)},${Math.round(207 - t * 120)},${Math.round(174 - t * 110)})`; };
     const paths = FR.districtPaths().map(p => `<path class="d" d="${p.d}" style="fill:${fill(p.name)};stroke:${T.edge}"><title>${FR.esc(p.name)}${o.counts ? ' · ' + (o.counts[p.name] || 0) + ' records' : ''}</title></path>`).join('');
     const r = (vb[2] / 120);
     const pins = o.pins ? o.obs.map(ob => { const ll = FR.pubLL(ob); const [x, y] = px(ll[1], ll[0]); const c = (FR.STATUS[ob.status] || FR.STATUS.review).col; return `<g class="p" data-id="${ob.id}" tabindex="${o.interactive ? 0 : -1}" role="${o.interactive ? 'button' : 'img'}" aria-label="${FR.esc(FR.dispName(ob) + ', ' + ob.place)}"><circle r="${r * 2.4}" cx="${x}" cy="${y}" fill="${c}" opacity=".25"/><circle r="${r * 1.15}" cx="${x}" cy="${y}" fill="${c}" stroke="#fff" stroke-width="${r * .45}"/></g>`; }).join('') : '';
@@ -165,6 +165,24 @@
     const html = `<div class="pop"><div class="ph"><img src="${FR.esc(FR.thumb(o))}" alt=""></div><div class="in"><b>${FR.esc(FR.dispName(o))}</b><div class="small">${FR.esc(o.place)} · ${FR.fmtD(o.date)}${o.sensitive ? ' · approx. location' : ''}</div><div class="row">${FR.chip(o.status)}<a class="btn btn-forest btn-sm" href="#obs-${o.id}">View ${FR.ic('ar')}</a></div></div></div>`;
     const open = () => { FR._pop = new maplibregl.Popup({ offset: 34, maxWidth: '300px', closeButton: true }).setLngLat(coords).setHTML(html).addTo(map); };
     if (window.innerWidth < 861) { map.easeTo({ center: coords, offset: [0, 120], duration: 450 }); setTimeout(open, 470); } else open();
+  };
+  /* review rings: pulsing rings where unreviewed finds pile up */
+  FR.ringLayer = (map) => {
+    let mk = [];
+    return {
+      set(list, show) {
+        mk.forEach(m => m.remove()); mk = [];
+        if (!show) return;
+        const c = {}; list.filter(o => ['ai', 'review', 'evidence'].includes(o.status)).forEach(o => c[o.district] = (c[o.district] || 0) + 1);
+        const cen = FR.centroids();
+        Object.entries(c).forEach(([d, n]) => {
+          const e = document.createElement('button'); e.className = 'ring'; e.style.setProperty('--s', (44 + n * 16) + 'px'); e.setAttribute('aria-label', n + ' unreviewed in ' + d + '. Open review queue');
+          e.innerHTML = `<i></i><i></i><i></i><b>${n}</b><span>${FR.esc(d)}</span>`;
+          e.addEventListener('click', ev => { ev.stopPropagation(); FR.qDistrict = d; FR.qTab = 'need'; if (FR.st.role !== 'staff') FR.st.role = 'staff'; location.hash = 'review'; });
+          mk.push(new maplibregl.Marker({ element: e }).setLngLat(cen[d]).addTo(map));
+        });
+      }
+    };
   };
   FR.distLabels = (map, show) => {
     if (!map.__labels) { const c = FR.centroids(); map.__labels = Object.keys(c).map(n => { const el = document.createElement('div'); el.className = 'dlabel'; el.textContent = n; return new maplibregl.Marker({ element: el }).setLngLat(c[n]); }); }

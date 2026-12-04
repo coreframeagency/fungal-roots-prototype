@@ -90,6 +90,7 @@
         <div class="row" style="justify-content:space-between"><button class="ibtn" id="back" aria-label="Back">${ic('al')}</button><span class="small">${d.step === 1 ? 'Step 1 of 3' : d.step === 2 ? 'Step 2 of 3' : 'Step 3 of 3'}</span><button class="btn btn-line btn-sm" id="sd">${ic('save')}Save draft</button></div>
         <h1 style="font-size:clamp(34px,4vw,52px);margin-top:18px">${['Add photos', 'Where did you find it?', 'A few details'][d.step - 1]}</h1>
         <div class="steps">${['Photos', 'Location', 'Details'].map((t, i) => `<div class="${i + 1 === d.step ? 'on' : i + 1 < d.step ? 'done' : ''}"><i></i>${t}</div>`).join('')}</div>
+        <button type="button" class="fieldsw${FR.offline() ? ' on' : ''}" id="fieldSw" role="switch" aria-checked="${!!FR.st.fieldMode}"><span class="fi">${ic(FR.offline() ? 'wifioff' : 'globe', 2)}</span><span class="t"><b>${FR.offline() ? 'Field mode: saving to this phone' : 'Online'}</b><small>${FR.offline() ? 'Finds upload automatically when you’re back online.' : 'No signal in the forest? Turn on field mode.'}</small></span><span class="sw"></span></button>
         ${inner}
       </div>
       <aside class="preview"><div class="card"><div class="ph">${d.photos[0] ? `<img src="${esc(d.photos[0].src)}" alt="">` : `<div style="position:absolute;inset:0;display:grid;place-items:center;color:var(--muted)">${ic('image')}</div>`}</div><div class="in">
@@ -199,6 +200,7 @@
     const bind = () => {
       $('#back').onclick = () => { if (d.step > 1) { d.step--; render(); } else { history.length > 1 ? history.back() : (location.hash = 'home'); } };
       $('#sd').onclick = () => saveDraft();
+      $('#fieldSw').onclick = () => { FR.setField(!FR.st.fieldMode); render(); };
       if (d.step === 1) {
         const cur = () => { const c = d.photos.findIndex(p => !p); return c < 0 ? 0 : c; };
         $('#shot').onclick = () => pick(cur()); $('#gal').onclick = () => pick(cur());
@@ -214,9 +216,9 @@
         $('#nt').oninput = e => d.notes = e.target.value;
         $('#cs').onchange = e => { d.consent = e.target.checked; $('#sub').disabled = !(d.substrate && d.consent); };
         $('#sub').onclick = () => {
-          const o = JSON.parse(JSON.stringify(d)); o.status = 'ai'; o.aiPending = true; o.sensitive = o.hide; o.sp = null; o.submitted = FR.nowStamp(); delete o.step;
+          const off = FR.offline(); const o = JSON.parse(JSON.stringify(d)); o.status = off ? 'queued' : 'ai'; o.aiPending = true; o.sensitive = o.hide; o.sp = null; o.submitted = FR.nowStamp(); delete o.step;
           const i = FR.st.mine.findIndex(x => x.id === o.id); if (i >= 0) FR.st.mine.splice(i, 1);
-          FR.st.mine.unshift(o); FR.save(); FR.cur = null; location.hash = 'ai-' + o.id;
+          FR.st.mine.unshift(o); FR.save(); FR.cur = null; location.hash = (off ? 'sent-' : 'ai-') + o.id;
         };
       }
     };
@@ -291,13 +293,13 @@ Give 2-3 candidates at genus level unless species is very clear. Be honest about
   V.sent = (app, id) => {
     const o = FR.st.mine.find(x => x.id === id); if (!o) { location.hash = 'mine'; return; }
     FR.title = 'Sent for review';
-    const top = FR.SPECIES[(o.ai || [])[0]] || {};
+    const top = FR.SPECIES[(o.ai || [])[0]] || {}; const q = o.status === 'queued';
     app.innerHTML = `<section class="sent"><div class="sent-in">
-      <div class="burst" aria-hidden="true"><i>${ic('check', 2.6)}</i></div>
-      <h1>Sent to the review team</h1>
-      <p class="lede" style="margin:12px auto 0;text-align:center">Your find from ${esc(o.district || 'Sri Lanka')} District is in the queue. You’ll see the expert result in My finds.</p>
-      <div class="card sent-card"><div class="ph"><img src="${esc(FR.thumb(o))}" alt=""></div><div><b class="num">${esc(o.id)}</b><div class="small">${FR.fmtD(o.date)} · ${o.photos.filter(Boolean).length} photos · ${o.hide ? 'exact location hidden' : 'exact location public'}</div><div style="margin-top:8px">${FR.chip('review')}</div>${top.name ? `<div class="small" style="margin-top:8px">AI suggestion: <i>${esc(top.name)}</i> (not verified)</div>` : ''}</div></div>
-      <ol class="timeline" style="max-width:420px;margin:24px auto 0"><li class="done"><i>${ic('check', 2.4)}</i><div>Submitted</div></li><li class="ai"><i>${ic('spark', 2)}</i><div>AI suggestion added</div></li><li><i>${ic('clock', 2)}</i><div>Expert review next</div></li></ol>
+      <div class="burst${q ? ' q' : ''}" aria-hidden="true"><i>${ic(q ? 'save' : 'check', 2.6)}</i></div>
+      <h1>${q ? 'Saved on this phone' : 'Sent to the review team'}</h1>
+      <p class="lede" style="margin:12px auto 0;text-align:center">${q ? 'You’re in field mode. Your find from ' + esc(o.district || 'Sri Lanka') + ' District uploads by itself when you’re back online.' : 'Your find from ' + esc(o.district || 'Sri Lanka') + ' District is in the queue. You’ll see the expert result in My finds.'}</p>
+      <div class="card sent-card"><div class="ph"><img src="${esc(FR.thumb(o))}" alt=""></div><div><b class="num">${esc(o.id)}</b><div class="small">${FR.fmtD(o.date)} · ${o.photos.filter(Boolean).length} photos · ${o.hide ? 'exact location hidden' : 'exact location public'}</div><div style="margin-top:8px">${FR.chip(q ? 'queued' : 'review')}</div>${!q && top.name ? `<div class="small" style="margin-top:8px">AI suggestion: <i>${esc(top.name)}</i> (not verified)</div>` : ''}</div></div>
+      <ol class="timeline" style="max-width:420px;margin:24px auto 0">${q ? `<li class="done"><i>${ic('check', 2.4)}</i><div>Saved on this phone</div></li><li><i>${ic('refresh', 2)}</i><div>Uploads when back online</div></li><li><i>${ic('spark', 2)}</i><div>AI suggestion, then expert review</div></li>` : `<li class="done"><i>${ic('check', 2.4)}</i><div>Submitted</div></li><li class="ai"><i>${ic('spark', 2)}</i><div>AI suggestion added</div></li><li><i>${ic('clock', 2)}</i><div>Expert review next</div></li>`}</ol>
       <div class="row" style="justify-content:center;margin-top:28px"><a class="btn btn-ochre" href="#record">${ic('plus', 2)}Record another find</a><a class="btn btn-line" href="#mine">View my finds</a></div>
     </div></section>`;
   };
@@ -309,14 +311,14 @@ Give 2-3 candidates at genus level unless species is very clear. Be honest about
     FR.title = 'My finds';
     const mine = FR.myObs(); const saved = FR.st.saved.map(FR.get).filter(Boolean);
     const tabs = [['all', 'All'], ['draft', 'Drafts'], ['rev', 'In review'], ['verified', 'Verified'], ['saved', 'Saved']];
-    const sel = { all: mine.filter(o => o.status !== 'draft'), draft: mine.filter(o => o.status === 'draft'), rev: mine.filter(o => ['ai', 'review', 'evidence'].includes(o.status)), verified: mine.filter(o => o.status === 'verified'), saved };
+    const sel = { all: mine.filter(o => o.status !== 'draft'), draft: mine.filter(o => o.status === 'draft'), rev: mine.filter(o => ['ai', 'review', 'evidence', 'queued'].includes(o.status)), verified: mine.filter(o => o.status === 'verified'), saved };
     let tab = FR.mineTab || 'all';
     app.innerHTML = `<section class="page-top grain paper" style="padding-bottom:28px"><div class="wrap">
       <div class="between"><h1 style="font-size:clamp(40px,5vw,72px)">My finds</h1><a class="btn btn-ochre" href="#record">${ic('plus', 2)}Record a find</a></div>
       <div class="kpis" style="margin-top:26px"><div class="kpi"><span>Submitted</span><b class="num">${sel.all.length}</b></div><div class="kpi"><span>Expert verified</span><b class="num">${sel.verified.length}</b></div><div class="kpi"><span>In review</span><b class="num">${sel.rev.length}</b></div><div class="kpi"><span>Drafts</span><b class="num">${sel.draft.length}</b></div></div>
     </div></section>
     <section class="band tight"><div class="wrap mine-grid">
-      <div><div class="pills" id="mt" style="margin-bottom:16px">${tabs.map(t => `<button class="pill${t[0] === tab ? ' on' : ''}" data-t="${t[0]}">${t[1]} <span class="small num" style="color:inherit;opacity:.7">${sel[t[0]].length}</span></button>`).join('')}</div><div class="mine-list" id="ml"></div></div>
+      <div>${(() => { const qn = mine.filter(o => o.status === 'queued').length; return qn ? `<div class="outbox glass-f"><span class="ob-i">${ic(FR.offline() ? 'wifioff' : 'refresh', 2)}</span><span><b>${qn} find${qn > 1 ? 's' : ''} waiting to upload</b><small>${FR.offline() ? (FR.st.fieldMode ? 'Field mode is on. Turn it off when you have signal.' : 'No connection right now. They’ll upload by themselves.') : 'Ready to upload.'}</small></span><button class="btn btn-ochre btn-sm" id="obGo">${FR.st.fieldMode ? 'Go online & upload' : 'Upload now'}</button></div>` : ''; })()}<div class="pills" id="mt" style="margin-bottom:16px">${tabs.map(t => `<button class="pill${t[0] === tab ? ' on' : ''}" data-t="${t[0]}">${t[1]} <span class="small num" style="color:inherit;opacity:.7">${sel[t[0]].length}</span></button>`).join('')}</div><div class="mine-list" id="ml"></div></div>
       <aside class="side-card"><div class="row" style="justify-content:space-between;margin-bottom:10px"><b style="font-family:var(--serif);font-size:20px;font-weight:450">My map</b><span class="small">${new Set(sel.all.map(o => o.district)).size} districts</span></div><div class="fig" id="mm"></div></aside>
     </div></section>${FR.footer()}`;
     const draw = () => {
@@ -329,9 +331,10 @@ Give 2-3 candidates at genus level unless species is very clear. Be honest about
       }).join('') : `<div class="empty">${ic(tab === 'saved' ? 'save' : 'mush')}<b>${tab === 'saved' ? 'Nothing saved yet' : tab === 'draft' ? 'No drafts' : 'No finds here yet'}</b>${tab === 'saved' ? 'Tap Save on any sighting to keep it here.' : 'Your next walk could change that.'}<div style="margin-top:14px"><a class="btn btn-ochre btn-sm" href="${tab === 'saved' ? '#explore' : '#record'}">${tab === 'saved' ? 'Explore sightings' : 'Record a find'}</a></div></div>`;
       $$('[data-del]').forEach(b => b.onclick = () => { FR.dialog(`<h3>Delete this draft?</h3><p class="small">Photos and details in this draft will be removed.</p><div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn btn-line" data-close>Cancel</button><button class="btn btn-forest" id="dd">${ic('trash')}Delete</button></div>`, box => { box.querySelector('#dd').onclick = () => { FR.st.mine = FR.st.mine.filter(x => x.id !== b.dataset.del); FR.save(); FR.closeDlg(); FR.toast('Draft deleted', 'trash'); FR.route(); }; }); });
     };
+    if ($('#obGo')) $('#obGo').onclick = () => { if (FR.st.fieldMode) FR.setField(false); else if (!FR.syncOutbox()) FR.toast('Still offline. Finds will upload when you reconnect.', 'wifioff'); };
     $$('#mt .pill').forEach(b => b.onclick = () => { tab = FR.mineTab = b.dataset.t; $$('#mt .pill').forEach(x => x.classList.toggle('on', x === b)); draw(); });
     draw();
-    FR.svgMap($('#mm'), { obs: sel.all.filter(o => o.lat != null), theme: 'dark', onPin: id => location.hash = 'obs-' + id });
+    FR.svgMap($('#mm'), { obs: sel.all.filter(o => o.lat != null && o.status !== 'queued'), theme: 'dark', onPin: id => location.hash = 'obs-' + id });
   };
 
   /* ---------------- PROFILE ---------------- */
@@ -358,11 +361,13 @@ Give 2-3 candidates at genus level unless species is very clear. Be honest about
           ${sw('contact', 'Let the research team contact me', 'About my records only.', 'mail')}
           ${sw('notify', 'Email me when a find is reviewed', 'One message per review.', 'shield')}
         </div>
+        <div class="panel"><h3>Field mode</h3><button class="switch-row light-sw" role="switch" aria-checked="${!!FR.st.fieldMode}" id="pfField" style="border-top:0;padding-top:0"><span style="display:flex;gap:14px;align-items:center">${ic('wifioff')}<span class="t"><b>Work offline</b><span>Record with no signal. Finds stay on this phone and upload when you reconnect.</span></span></span><span class="sw"></span></button></div>
         <div class="panel"><h3>Your data</h3><p class="small">A copy of everything you have submitted.</p><button class="btn btn-line btn-sm" id="dl">${ic('down')}Download my data</button></div>
         <div class="panel" style="border-color:rgba(162,79,44,.3)"><h3 style="color:var(--rust)">Delete account</h3><p class="small">Removes your profile. This can’t be undone.</p><button class="btn btn-line btn-sm" id="del" style="color:var(--rust);border-color:rgba(162,79,44,.45)">${ic('trash')}Delete my account</button></div>
       </aside>
     </div></section>${FR.footer()}`;
     $$('[data-k]').forEach(b => b.onclick = () => { p[b.dataset.k] = !p[b.dataset.k]; b.setAttribute('aria-checked', p[b.dataset.k]); FR.save(); FR.toast('Privacy setting saved', 'lock'); });
+    $('#pfField').onclick = e => { FR.setField(!FR.st.fieldMode); e.currentTarget.setAttribute('aria-checked', !!FR.st.fieldMode); };
     $('#dl').onclick = () => FR.download('fungal-roots-my-data.json', JSON.stringify({ user: ME, note: 'Sample prototype export', observations: mine.map(o => ({ id: o.id, date: o.date, district: o.district, place: o.place, lat: o.lat, lon: o.lon, status: o.status, habitat: o.habitat, substrate: o.substrate })) }, null, 2), 'application/json');
     $('#del').onclick = () => FR.dialog(`<h3>Delete your account?</h3><p class="small">In production this removes your profile and asks whether to keep anonymised records for research. In this prototype it clears your demo data and signs you out.</p><div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn btn-line" data-close>Cancel</button><button class="btn btn-forest" id="dx">Delete demo data</button></div>`, box => box.querySelector('#dx').onclick = () => { FR.st.mine = []; FR.st.saved = []; FR.save(); FR.closeDlg(); FR.setRole('visitor', true); });
   };

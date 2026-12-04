@@ -63,7 +63,8 @@ window.FR = (function () {
     moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4 6.5 6.5 0 0 0 20 14.5Z"/>',
     heat: '<circle cx="12" cy="12" r="2"/><circle cx="12" cy="12" r="5.5" opacity=".6"/><circle cx="12" cy="12" r="9" opacity=".3"/>',
     logout: '<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>',
-    target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>'
+    target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+    play: '<path d="M8 5.5v13l11-6.5-11-6.5Z"/>', pause: '<path d="M8.5 5v14M15.5 5v14"/>', wifioff: '<path d="M3 3l18 18M8.5 16.4a5 5 0 0 1 7 0M5 12.9a10 10 0 0 1 4-2.4M12 9a10 10 0 0 1 7 3.9M2 9.2A15 15 0 0 1 6.2 6.6M10.6 5.1A15 15 0 0 1 22 9.2"/><circle cx="12" cy="19.5" r=".8"/>', cards: '<rect x="6" y="3" width="13" height="17" rx="2"/><path d="M3 7v12a2 2 0 0 0 2 2h10"/>', vs: '<path d="M4 6l4 12 4-12M20 7.5c-.6-1.2-2-1.8-3.4-1.5-1.5.3-2.3 1.6-1.9 2.8.5 1.5 4.6 1.5 5.2 3.6.5 1.6-.7 3.3-2.7 3.6-1.5.2-2.9-.4-3.6-1.6"/>'
   };
   FR.ic = (n, sw) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw || 1.6}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || ''}</svg>`;
 
@@ -101,7 +102,8 @@ window.FR = (function () {
     review: { t: 'Awaiting review', i: 'clock', c: 'st-review', col: '#c9cfba' },
     evidence: { t: 'More photos needed', i: 'camera', c: 'st-evidence', col: '#c46a43' },
     draft: { t: 'Draft', i: 'edit', c: 'st-draft', col: '#bbb' },
-    duplicate: { t: 'Flagged duplicate', i: 'dup', c: 'st-duplicate', col: '#8b72a6' }
+    duplicate: { t: 'Flagged duplicate', i: 'dup', c: 'st-duplicate', col: '#8b72a6' },
+    queued: { t: 'Waiting to upload', i: 'refresh', c: 'st-queued', col: '#7d93a0' }
   };
   FR.chip = st => { const s = FR.STATUS[st] || FR.STATUS.review; return `<span class="chip ${s.c}">${FR.ic(s.i, 2)}${s.t}</span>`; };
   FR.CONF = { high: 'Strong match', moderate: 'Possible match', low: 'Weak match' };
@@ -171,14 +173,14 @@ window.FR = (function () {
   const KEY = 'fr-demo-v2';
   let store = {};
   try { store = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { store = {}; }
-  FR.st = Object.assign({ role: 'visitor', user: null, mine: [], saved: [], ov: {}, prefs: { hide: true, showName: true, contact: false } }, store);
+  FR.st = Object.assign({ fieldMode: false, role: 'visitor', user: null, mine: [], saved: [], ov: {}, prefs: { hide: true, showName: true, contact: false } }, store);
   FR.save = () => { try { localStorage.setItem(KEY, JSON.stringify(FR.st)); } catch (e) { /* quota or blocked: keep in memory */ } };
   FR.BASE = [];
   FR.districts = null;
 
   FR.allObs = () => {
     const ov = FR.st.ov;
-    const arr = FR.BASE.concat(FR.st.mine.filter(o => o.status !== 'draft')).map(o => ov[o.id] ? Object.assign({}, o, ov[o.id]) : o);
+    const arr = FR.BASE.concat(FR.st.mine.filter(o => o.status !== 'draft' && o.status !== 'queued')).map(o => ov[o.id] ? Object.assign({}, o, ov[o.id]) : o);
     return arr.sort((a, b) => b.date.localeCompare(a.date));
   };
   FR.get = id => { const o = FR.BASE.find(x => x.id === id) || FR.st.mine.find(x => x.id === id); if (!o) return null; return FR.st.ov[id] ? Object.assign({}, o, FR.st.ov[id]) : o; };
@@ -198,6 +200,20 @@ window.FR = (function () {
   FR.aiName = o => o.ai && o.ai[0] ? (FR.SPECIES[o.ai[0]] || {}).name : 'No suggestion';
   FR.dispName = o => o.status === 'verified' ? FR.idName(o) : (o.ai && o.ai[0] ? FR.aiName(o) : 'Unidentified');
   FR.pubLL = o => o.sensitive || o.hide ? [Math.round(o.lat * 20) / 20, Math.round(o.lon * 20) / 20] : [o.lat, o.lon];
+
+  /* ---------- offline field mode ---------- */
+  FR.offline = () => !!FR.st.fieldMode || (typeof navigator.onLine === 'boolean' && !navigator.onLine);
+  FR.netPill = () => { const p = FR.$('#net'); if (!p) return; const off = FR.offline(); p.hidden = !off; p.title = FR.st.fieldMode ? 'Field mode is on: finds save to this device' : 'No connection: finds save to this device'; };
+  FR.setField = on => { FR.st.fieldMode = on; FR.save(); FR.netPill(); if (!on) FR.syncOutbox(); else FR.toast('Field mode on: finds save to this phone', 'refresh'); };
+  FR.syncOutbox = () => {
+    if (FR.offline()) return 0;
+    const q = FR.st.mine.filter(o => o.status === 'queued'); if (!q.length) return 0;
+    FR.toast('Uploading ' + q.length + ' saved find' + (q.length > 1 ? 's' : '') + '…', 'refresh');
+    q.forEach((o, i) => setTimeout(() => { o.status = 'ai'; o.aiPending = true; o.submitted = FR.nowStamp(); FR.save(); if (i === q.length - 1) { FR.toast(q.length + ' find' + (q.length > 1 ? 's' : '') + ' uploaded. AI suggestions are ready.', 'check'); if (/^#(mine|profile)/.test(location.hash)) { FR.keepScroll = true; FR.route(); } } }, 700 * (i + 1)));
+    return q.length;
+  };
+  window.addEventListener('online', () => { FR.netPill(); FR.syncOutbox(); });
+  window.addEventListener('offline', FR.netPill);
 
   /* ---------- UI bits ---------- */
   let tt;
@@ -222,9 +238,9 @@ window.FR = (function () {
   FR.download = async (filename, data, mime) => {
     try {
       const dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null;
-      if (dl) { await dl.save({ filename, data: new Blob([data], { type: mime }) }); FR.toast('Saved ' + filename, 'down'); return true; }
+      if (dl) { await dl.save({ filename, data: data instanceof Blob ? data : new Blob([data], { type: mime }) }); FR.toast('Saved ' + filename, 'down'); return true; }
     } catch (e) { if (e && e.code === 'declined') { FR.toast('Download cancelled', 'info'); return false; } }
-    try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: mime })); a.download = filename; document.body.appendChild(a); a.click(); a.remove(); FR.toast('Download started', 'down'); return true; } catch (e) { }
+    try { const a = document.createElement('a'); a.href = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type: mime })); a.download = filename; document.body.appendChild(a); a.click(); a.remove(); FR.toast('Download started', 'down'); return true; } catch (e) { }
     FR.toast('Downloads are blocked here. Use Copy instead.', 'alert'); return false;
   };
   FR.copy = async (text, label) => { try { await navigator.clipboard.writeText(text); FR.toast((label || 'Copied') + ' to clipboard', 'copy'); } catch (e) { FR.toast('Copy blocked by the browser', 'alert'); } };
@@ -246,7 +262,7 @@ window.FR = (function () {
     contributor: [['home', 'Home', 'home'], ['explore', 'Explore', 'map'], 'rec', ['mine', 'My finds', 'list'], ['profile', 'Profile', 'user']],
     staff: [['explore', 'Explore', 'map'], ['review', 'Review', 'shield'], 'rec', ['dashboard', 'Research', 'chart'], ['reports', 'Reports', 'file']]
   };
-  const ALIAS = { obs: 'explore', sp: 'species', story: 'stories', rv: 'review', ai: 'mine', sent: 'mine', record: 'record' };
+  const ALIAS = { compare: 'explore', obs: 'explore', sp: 'species', story: 'stories', rv: 'review', ai: 'mine', sent: 'mine', record: 'record' };
   FR.renderNav = (route) => {
     const r = FR.st.role, cur = ALIAS[route] || route;
     FR.$('#tabs').innerHTML = '<span class="ind" id="ind"></span>' + TABS[r].map(t => t === '|' ? '<span class="sep"></span>' : `<a href="#${t[0]}"${cur === t[0] ? ' aria-current="page"' : ''}>${FR.ic(t[2])}<span>${t[1]}</span></a>`).join('');
@@ -259,10 +275,12 @@ window.FR = (function () {
       (r !== 'visitor' ? '<button data-role="visitor" data-out="1">' + FR.ic('logout') + 'Sign out</button>' : '');
     requestAnimationFrame(moveInd);
     FR.renderMenu(cur);
+    FR.netPill();
   };
   const DESC = { home: 'Start here', explore: 'Map of sightings', species: 'Fungi profiles', stories: 'Field notes and how-tos', about: 'Who we are', brand: 'Logo, colour and type', mine: 'Your record of finds', profile: 'Account and privacy', review: 'Verify sightings', dashboard: 'Charts and coverage', reports: 'Build and export reports', signin: 'Record and follow your finds' };
-  const MMENU = { visitor: ['home', 'explore', 'species', 'stories', 'about', 'signin'], contributor: ['home', 'explore', 'mine', 'profile', 'species', 'stories'], staff: ['review', 'dashboard', 'reports', 'explore', 'species', 'stories'] };
-  const LBL = { home: ['Home', 'home'], signin: ['Sign in', 'user'] };
+  DESC.compare = 'Two districts side by side';
+  const MMENU = { visitor: ['home', 'explore', 'compare', 'species', 'stories', 'about', 'signin'], contributor: ['home', 'explore', 'mine', 'profile', 'compare', 'species', 'stories'], staff: ['review', 'dashboard', 'reports', 'explore', 'compare', 'species'] };
+  const LBL = { home: ['Home', 'home'], signin: ['Sign in', 'user'], compare: ['Compare districts', 'vs'] };
   Object.values(TABS).flat().forEach(t => { if (Array.isArray(t)) LBL[t[0]] = [t[1], t[2]]; });
   FR.renderMenu = (cur) => {
     const r = FR.st.role;

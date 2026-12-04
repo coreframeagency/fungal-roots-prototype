@@ -96,7 +96,7 @@
         <button class="sheet-handle" id="sheetH" aria-label="Expand or collapse results"></button>
         <h1>Explore sightings</h1>
         <div class="search">${ic('search')}<input id="q" type="search" placeholder="Species, place or district" aria-label="Search sightings" autocomplete="off"></div>
-        <div class="seg ex-seg" style="margin-top:12px" role="group" aria-label="View"><button aria-pressed="true" data-v="map">${ic('map')}Map</button><button aria-pressed="false" data-v="list">${ic('grid')}Gallery</button></div>
+        <div class="row ex-seg" style="margin-top:12px;justify-content:space-between"><div class="seg" role="group" aria-label="View"><button aria-pressed="true" data-v="map">${ic('map')}Map</button><button aria-pressed="false" data-v="list">${ic('grid')}Gallery</button></div><a class="btn btn-line btn-sm" href="#compare">${ic('vs')}Compare</a></div>
         <div class="filters" id="filters">
           <div class="f-row"><label for="fD">${ic('pin')}District</label><select id="fD">${opt('', 'All districts')}${dnames.map(n => opt(n, n)).join('')}</select></div>
           <div class="f-row"><label for="fT">${ic('cal')}Date</label><select id="fT">${opt('', 'Any time')}${opt('90', 'Last 90 days')}${opt('2026', '2026')}${opt('2025', '2025')}${opt('sw', 'SW monsoon (May–Sep)')}${opt('ne', 'NE monsoon (Dec–Feb)')}</select></div>
@@ -120,12 +120,14 @@
               <button class="ltile" aria-pressed="false" data-l="relief"><span class="pv" data-pv="relief"></span><span class="lt"><b>3D relief</b><small>Height = sightings</small></span><i class="ck">${ic('check', 3)}</i></button>
               <button class="ltile" aria-pressed="false" data-l="sat"><span class="pv pv-sat"></span><span class="lock">Needs key</span><span class="lt"><b>Satellite</b><small>Production only</small></span></button>
             </div>
-            <button class="tourb" id="tourB" aria-pressed="false">${ic('nav', 2)}<span>Fly-through tour</span></button>
+            ${FR.st.role === 'staff' ? `<button class="ltile wide" aria-pressed="false" data-l="rings"><span class="pv pv-rings"><i></i><i></i><i></i></span><span class="lt"><b>Review rings</b><small>Where unreviewed finds pile up</small></span><i class="ck">${ic('check', 3)}</i></button>` : ''}
+            <div class="lacts"><button class="tourb" id="tourB" aria-pressed="false">${ic('nav', 2)}<span>Fly-through</span></button><button class="tourb" id="tlB" aria-pressed="false">${ic('clock', 2)}<span>Timeline</span></button></div>
           </div>
         </div>
         <div class="mctl br"><div class="zoom glass-f"><button id="zi" aria-label="Zoom in">${ic('add', 2)}</button><button id="zo" aria-label="Zoom out">${ic('minus', 2)}</button><button id="zr" aria-label="Reset view">${ic('target')}</button><button id="zme" aria-label="Near me">${ic('gps')}</button></div></div>
         <div class="mctl bl"><div class="legend glass-f">${['verified', 'ai', 'review', 'evidence'].map(k => `<span><i style="background:${FR.STATUS[k].col}"></i>${FR.STATUS[k].t}</span>`).join('')}<span style="opacity:.6;font-size:13px;margin-top:4px">Boundaries: geoBoundaries, CC BY 4.0</span></div></div>
         <div class="map-note glass-d" id="mnote"></div>
+        <div class="tline glass-f" id="tline" hidden><button class="tplay" id="tPlay" aria-label="Play timeline">${ic('play', 2)}</button><div class="tmid"><div class="trow"><b id="tLbl">All dates</b><span id="tCnt" class="num"></span></div><div class="ttrack"><div class="bands" id="tBands"></div><input type="range" id="tRange" aria-label="Show sightings up to month"></div><div class="tlegend"><span><i class="sw1"></i>SW monsoon</span><span><i class="sw2"></i>NE monsoon</span></div></div><button class="ibtn tx" id="tX" aria-label="Close timeline">${ic('x', 2)}</button></div>
       </div>
       <div class="fsheet" id="fsheet" role="dialog" aria-modal="true" aria-label="Filters"><div class="fs-box"><div class="fs-head"><h3>Filters</h3><button class="ibtn" id="fsX" aria-label="Close filters">${ic('x')}</button></div><div id="fslot"></div><div class="fs-foot"><button class="btn btn-line" id="fsClr">Clear all</button><button class="btn btn-ochre" id="fsGo">Show <span id="fsN" class="num">${all.length}</span> sightings</button></div></div></div>
     </section>`;
@@ -137,12 +139,14 @@
     const mob = () => matchMedia('(max-width:860px)').matches;
     if (mob()) panel.classList.add('min');
     let filtered = all, map = null, layer = null, svgEl = null, listMode = false;
-    const f = { q: '', d: '', t: '', s: '', h: '', p: '' };
+    const f = { q: '', d: '', t: '', s: '', h: '', p: '', u: '' };
+    let rings = null, ringsOn = false;
     const today = FR.parseD(FR.today());
     const match = o => {
       if (f.d && o.district !== f.d) return false;
       if (f.s && o.status !== f.s) return false;
       if (f.h && o.habitat !== f.h) return false;
+      if (f.u && o.date.slice(0, 7) > f.u) return false;
       if (f.p && o.sp !== f.p && !(o.status !== 'verified' && o.ai && o.ai[0] === f.p)) return false;
       if (f.t) { const d = FR.parseD(o.date), m = d.getMonth() + 1; if (f.t === '90' && (today - d) / 864e5 > 90) return false; if (f.t === '2026' || f.t === '2025') { if (o.date.slice(0, 4) !== f.t) return false; } if (f.t === 'sw' && !(m >= 5 && m <= 9)) return false; if (f.t === 'ne' && !(m === 12 || m <= 2)) return false; }
       if (f.q) { const s = FR.SPECIES[o.sp] || {}; const hay = [FR.dispName(o), s.common, o.place, o.district, o.id, o.habitat].join(' ').toLowerCase(); if (!hay.includes(f.q)) return false; }
@@ -160,15 +164,16 @@
       const nf = ['d', 't', 's', 'h', 'p'].filter(k => f[k]).length; el('fc').textContent = nf || '';
       el('clr').hidden = !Object.values(f).some(Boolean);
       renderList();
+      if (rings) rings.set(filtered, ringsOn);
       if (layer) { layer.set(filtered); FR.setCounts(map, count(filtered, 'district')); map.setFilter('hl', ['==', ['get', 'name'], f.d || '']); if (f.d) { const c = FR.centroids()[f.d]; if (c) map.flyTo({ center: c, zoom: 8.6, duration: 900 }); } }
       else if (svgEl) drawSvg();
     };
-    const clear = () => { Object.keys(f).forEach(k => f[k] = ''); ['fD', 'fT', 'fS', 'fH', 'fP'].forEach(i => el(i).value = ''); el('q').value = el('q2').value = ''; apply(); if (map) map.fitBounds(FR.BOUNDS, { padding: 40 }); };
+    const clear = () => { Object.keys(f).forEach(k => f[k] = ''); if (el('tRange')) { el('tRange').value = el('tRange').max; tlLabel(); } ['fD', 'fT', 'fS', 'fH', 'fP'].forEach(i => el(i).value = ''); el('q').value = el('q2').value = ''; apply(); if (map) map.fitBounds(FR.BOUNDS, { padding: 40 }); };
     el('clr').onclick = clear;
     [['fD', 'd'], ['fT', 't'], ['fS', 's'], ['fH', 'h'], ['fP', 'p']].forEach(([i, k]) => el(i).onchange = e => { f[k] = e.target.value; apply(); });
     let qt; const onQ = e => { clearTimeout(qt); qt = setTimeout(() => { f.q = e.target.value.trim().toLowerCase(); el('q').value = el('q2').value = e.target.value; apply(); if (f.q && panel.classList.contains('min')) panel.classList.remove('min'); }, 160); };
     el('q').oninput = onQ; el('q2').oninput = onQ;
-    $$('.ex-seg button').forEach(b => b.onclick = () => { listMode = b.dataset.v === 'list'; $$('.ex-seg button').forEach(x => x.setAttribute('aria-pressed', x === b)); el('ex').style.gridTemplateColumns = listMode ? '1fr' : ''; el('ex').querySelector('.ex-map').style.display = listMode ? 'none' : ''; renderList(); });
+    $$('.ex-seg .seg button').forEach(b => b.onclick = () => { listMode = b.dataset.v === 'list'; $$('.ex-seg .seg button').forEach(x => x.setAttribute('aria-pressed', x === b)); el('ex').style.gridTemplateColumns = listMode ? '1fr' : ''; el('ex').querySelector('.ex-map').style.display = listMode ? 'none' : ''; renderList(); });
     const sheet = open => { panel.classList.toggle('max', open); panel.classList.toggle('min', !open); el('shB').querySelector('span').textContent = open ? 'Map' : 'List'; };
     el('sheetH').onclick = () => sheet(!panel.classList.contains('max'));
     el('shB').onclick = () => sheet(!panel.classList.contains('max'));
@@ -198,12 +203,32 @@
     el('list').addEventListener('mouseout', e => { const a = e.target.closest('.oc'); if (a && layer) layer.highlight(a.dataset.id, false); });
     const note = (t, ms) => { const n = el('mnote'); n.innerHTML = ic('info') + '<span>' + esc(t) + '</span>'; n.classList.add('show'); clearTimeout(n._t); if (ms) n._t = setTimeout(() => n.classList.remove('show'), ms); };
     const drawSvg = () => { svgEl = FR.svgMap(el('mapc'), { obs: filtered, theme: 'dark', counts: count(filtered, 'district'), interactive: true, onPin: id => { location.hash = 'obs-' + id; } }); };
-    renderList();
+    /* timeline */
+    const TM = []; { const now = FR.today().slice(0, 7); const first = all.reduce((m, o) => o.date < m ? o.date : m, now + '-31').slice(0, 7); for (let y = +first.slice(0, 4), m = +first.slice(5, 7); (y + '-' + String(m).padStart(2, '0')) <= now; m = m === 12 ? (y++, 1) : m + 1) TM.push(y + '-' + String(m).padStart(2, '0')); }
+    const tr = el('tRange'); tr.min = 0; tr.max = TM.length - 1; tr.value = TM.length - 1;
+    el('tBands').innerHTML = TM.map((k, i) => { const m = +k.slice(5); const c = m >= 5 && m <= 9 ? 'b1' : (m === 12 || m <= 2) ? 'b2' : ''; return c ? `<i class="${c}" style="left:${i / TM.length * 100}%;width:${100 / TM.length}%"></i>` : ''; }).join('');
+    const tlLabel = () => { const k = TM[+tr.value]; const all = +tr.value === TM.length - 1 && !f.u; el('tLbl').textContent = all ? 'All dates' : 'Up to ' + FR.MON[+k.slice(5) - 1] + ' ' + k.slice(0, 4); el('tCnt').textContent = filtered.length + ' sightings'; tr.style.setProperty('--p', (+tr.value / (TM.length - 1) * 100) + '%'); };
+    let tTimer = null;
+    const tStop = () => { clearInterval(tTimer); tTimer = null; el('tPlay').innerHTML = ic('play', 2); el('tPlay').setAttribute('aria-label', 'Play timeline'); };
+    tr.oninput = () => { tStop(); f.u = TM[+tr.value]; apply(); tlLabel(); };
+    el('tPlay').onclick = () => {
+      if (tTimer) return tStop();
+      if (+tr.value >= TM.length - 1) tr.value = 0;
+      el('tPlay').innerHTML = ic('pause', 2); el('tPlay').setAttribute('aria-label', 'Pause timeline');
+      const step = () => { f.u = TM[+tr.value]; apply(); tlLabel(); if (+tr.value >= TM.length - 1) { tStop(); return; } tr.value = +tr.value + 1; };
+      step(); tTimer = setInterval(step, 650);
+    };
+    const tlShow = on => { el('tline').hidden = !on; el('tlB').setAttribute('aria-pressed', on); if (!on) { tStop(); f.u = ''; tr.value = TM.length - 1; apply(); } tlLabel(); if (on && mob()) { layersOpen(false); sheet(false); } };
+    el('tlB').onclick = () => tlShow(el('tline').hidden);
+    el('tX').onclick = () => tlShow(false);
+    FR.cleanup.push(tStop);
+    renderList(); tlLabel();
     FR.glMap(el('mapc'), { theme: 'night', pad: matchMedia('(max-width:860px)').matches ? 20 : 60 }).then(m => {
       el('mload').remove();
       if (!m) { el('mapc').style.cssText += ';display:grid;padding:110px 20px 20px'; drawSvg(); note('Showing the offline map. Interactive 3D needs WebGL.'); el('zi').onclick = () => el('mapc').zoom && el('mapc').zoom(.8); el('zo').onclick = () => el('mapc').zoom && el('mapc').zoom(1.25); el('zr').onclick = drawSvg; const nogl = () => note('This view needs WebGL, which this browser has turned off.', 3000); $$('#layers .ltile, #tourB, #zme').forEach(b => b.onclick = nogl); return; }
       map = m; FR.cleanup.push(() => { try { map.remove(); } catch (e) { } });
       map.addControl(new maplibregl.ScaleControl({ maxWidth: 110 }), 'bottom-right');
+      rings = FR.ringLayer(map);
       layer = FR.obsLayer(map, { onHover: (id, on) => { const c = el('list').querySelector(`[data-id="${id}"]`); if (c) c.classList.toggle('hl', on); } });
       FR.distLabels(map, true);
       apply();
@@ -234,6 +259,7 @@
         const on = b.getAttribute('aria-pressed') !== 'true', l = b.dataset.l;
         if (l === 'sat') { b.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'translateX(0)' }], { duration: 300 }); note('Satellite and terrain imagery switch on once a map tile service (e.g. MapTiler) is connected.', 4200); return; }
         b.setAttribute('aria-pressed', on);
+        if (l === 'rings') { ringsOn = on; rings.set(filtered, on); if (on) note('Rings show where unreviewed finds pile up. Tap one to open the queue.', 3600); }
         if (l === 'districts') { map.setLayoutProperty('edge', 'visibility', on ? 'visible' : 'none'); FR.distLabels(map, on); }
         if (l === 'density') { layer.density(on); layer.hide(on); if (on) note('Density view: brighter areas hold more sightings.', 3000); }
         if (l === 'relief') { stopTour(); map.setLayoutProperty('ext', 'visibility', on ? 'visible' : 'none'); map.easeTo({ pitch: on ? 58 : 0, bearing: on ? -18 : 0, zoom: on ? Math.max(map.getZoom(), 7.1) : map.getZoom(), duration: 1200 }); if (on) note(mob() ? '3D on: height shows sightings. Twist with two fingers to tilt.' : '3D on: district height shows sightings. Right-drag to tilt and turn.', 3600); }
@@ -274,7 +300,7 @@
           <div>${ic('user')}<dt>Observed by</dt><dd>${esc(o.by)} <span class="small">(sample person)</span></dd></div>
         </dl>
         ${o.notes ? `<p><b>Notes:</b> ${esc(o.notes)}</p>` : ''}
-        <div class="row"><button class="btn btn-line" id="sv" aria-pressed="${saved}">${ic('save')}${saved ? 'Saved' : 'Save'}</button><button class="btn btn-line" id="sh">${ic('share')}Share</button><a class="btn btn-ochre" href="#record">${ic('plus', 2)}Record your own find</a></div>
+        <div class="row"><button class="btn btn-line" id="sv" aria-pressed="${saved}">${ic('save')}${saved ? 'Saved' : 'Save'}</button><button class="btn btn-line" id="sh">${ic('share')}Copy link</button><button class="btn btn-line" id="scard">${ic('cards')}Share card</button><a class="btn btn-ochre" href="#record">${ic('plus', 2)}Record your own find</a></div>
         ${s.toxic || sAI.toxic ? `<div class="warn" style="margin-top:22px">${ic('alert', 1.8)}<div>This group includes toxic species. Never handle or eat based on a photo.</div></div>` : ''}
         <h3 style="margin:40px 0 4px">Record history</h3>
         <ol class="timeline">
@@ -300,6 +326,7 @@
     $$('.thumbs button').forEach(b => b.onclick = () => go(+b.dataset.i));
     $('#sv').onclick = e => { const i = FR.st.saved.indexOf(o.id); if (i >= 0) FR.st.saved.splice(i, 1); else FR.st.saved.push(o.id); FR.save(); const on = i < 0; e.currentTarget.innerHTML = ic('save') + (on ? 'Saved' : 'Save'); FR.toast(on ? 'Saved to My finds' : 'Removed from saved', 'save'); };
     $('#sh').onclick = () => FR.copy(location.href, 'Link copied');
+    $('#scard').onclick = () => FR.openShare(o);
   };
 
   /* ---------------- SPECIES ---------------- */
@@ -474,5 +501,85 @@
     </div></section>
     ${FR.footer()}`;
     FR.heroEl = $('#hero');
+  };
+})(window.FR);
+
+/* ---------- Compare districts + share cards ---------- */
+(function (FR) {
+  const { ic, esc, $, $$ } = FR;
+  FR.cmp = FR.cmp || { a: 'Kandy', b: 'Galle' };
+  FR.views.compare = (app) => {
+    FR.title = 'Compare districts';
+    const all = FR.allObs(); const dn = FR.districts.features.map(x => x.properties.name).sort();
+    const opts = sel => dn.map(n => `<option${n === sel ? ' selected' : ''}>${esc(n)}</option>`).join('');
+    app.innerHTML = `<section class="page-top grain paper" style="padding-bottom:32px"><div class="wrap">
+      <h1 class="masthead" style="margin:0 0 10px">Compare districts</h1>
+      <p class="lede" style="margin-bottom:24px">Two districts side by side: what’s been found, when, and where the gaps are. <span class="demo">Sample data</span></p>
+      <div class="cmp-pick"><select id="ca" aria-label="First district">${opts(FR.cmp.a)}</select><button class="vsb" id="cswap" aria-label="Swap districts"><b>vs</b>${ic('refresh', 2)}</button><select id="cb" aria-label="Second district">${opts(FR.cmp.b)}</select></div>
+    </div></section>
+    <section class="band tight"><div class="wrap"><div class="cmp-grid" id="cg"></div><div id="cv"></div></div></section>${FR.footer()}`;
+    const side = (d, key) => {
+      const L = all.filter(o => o.district === d); const v = L.filter(o => o.status === 'verified');
+      const sp = [...new Set(L.map(o => o.status === 'verified' ? o.sp : (o.ai || [])[0]).filter(Boolean))];
+      const months = Array(12).fill(0); L.forEach(o => months[FR.parseD(o.date).getMonth()]++); const mx = Math.max(1, ...months);
+      const hab = FR.count(L, 'habitat'); const hm = Math.max(1, ...Object.values(hab));
+      return `<article class="cmp-card fade-in" style="--d:${key === 'a' ? 0 : 1}">
+        <div class="fig cmp-map" id="cm-${key}"></div>
+        <div class="cmp-in">
+          <h2>${esc(d)}</h2><p class="small">${esc(FR.PROVINCE[d] || '')} Province</p>
+          ${L.length ? `<div class="cmp-k"><div><b class="num">${L.length}</b><span>sightings</span></div><div><b class="num">${v.length}</b><span>verified</span></div><div><b class="num">${sp.length}</b><span>genera</span></div></div>
+          <h4>Found here</h4><div class="pills">${sp.map(k => { const isV = v.some(o => o.sp === k); return `<a class="pill" href="#sp-${k}" style="text-decoration:none"><i class="dot ${isV ? 'v' : 'a'}"></i><i class="taxon" style="font-style:italic">${esc(FR.SPECIES[k].name)}</i></a>`; }).join('')}</div>
+          <h4>When</h4><div class="months" style="height:64px">${months.map((n, i) => `<div><i style="height:${n / mx * 46}px;opacity:${n ? 1 : .25}"></i>${FR.MON[i][0]}</div>`).join('')}</div>
+          <h4>Habitats</h4><div class="bars">${Object.entries(hab).map(([h, n]) => `<div class="bar" style="grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) 28px"><span>${esc(h)}</span><span class="tr"><i class="v" style="width:${n / hm * 100}%"></i></span><b>${n}</b></div>`).join('')}</div>
+          <h4>Latest find</h4>${FR.obsCard(L[0])}`
+          : `<div class="empty" style="padding:28px 8px">${ic('map')}<b>No sightings yet</b>${esc(d)} is a coverage gap in the sample data.<div style="margin-top:14px"><a class="btn btn-ochre btn-sm" href="#record">${ic('plus', 2)}Record the first find</a></div></div>`}
+        </div></article>`;
+    };
+    const draw = () => {
+      const { a, b } = FR.cmp;
+      $('#cg').innerHTML = side(a, 'a') + side(b, 'b');
+      FR.svgMap($('#cm-a'), { obs: all.filter(o => o.district === a), theme: 'dark', hl: a, pad: 6 });
+      FR.svgMap($('#cm-b'), { obs: all.filter(o => o.district === b), theme: 'dark', hl: b, pad: 6 });
+      const sa = new Set(all.filter(o => o.district === a).map(o => o.status === 'verified' ? o.sp : (o.ai || [])[0]).filter(Boolean));
+      const sb = new Set(all.filter(o => o.district === b).map(o => o.status === 'verified' ? o.sp : (o.ai || [])[0]).filter(Boolean));
+      const col = (t, set) => `<div><h4>${t}</h4>${set.length ? set.map(k => `<a class="vrow" href="#sp-${k}"><i class="taxon">${esc(FR.SPECIES[k].name)}</i>${ic('cr')}</a>`).join('') : '<p class="small">None</p>'}</div>`;
+      $('#cv').innerHTML = a === b ? '' : `<div class="venn"><h3>Overlap</h3><div class="venn-g">${col('Only in ' + esc(a), [...sa].filter(k => !sb.has(k)))}${col('In both', [...sa].filter(k => sb.has(k)))}${col('Only in ' + esc(b), [...sb].filter(k => !sa.has(k)))}</div></div>`;
+    };
+    $('#ca').onchange = e => { FR.cmp.a = e.target.value; draw(); };
+    $('#cb').onchange = e => { FR.cmp.b = e.target.value; draw(); };
+    $('#cswap').onclick = e => { const t = FR.cmp.a; FR.cmp.a = FR.cmp.b; FR.cmp.b = t; $('#ca').value = FR.cmp.a; $('#cb').value = FR.cmp.b; e.currentTarget.classList.remove('spin1'); void e.currentTarget.offsetWidth; e.currentTarget.classList.add('spin1'); draw(); };
+    draw();
+  };
+
+  /* share card: a 1080×1350 branded image of a sighting, drawn on canvas */
+  const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+  FR.shareCard = async (o) => {
+    const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+    try { await Promise.all([document.fonts.load('italic 400 96px Fraunces'), document.fonts.load('600 32px Inter'), document.fonts.load('400 34px Inter')]); } catch (e) { }
+    const ph = await loadImg(FR.thumb(o)); const mk = await loadImg('img/mark-white.png');
+    const s = Math.max(W / ph.width, H / ph.height); x.drawImage(ph, (W - ph.width * s) / 2, (H - ph.height * s) / 2, ph.width * s, ph.height * s);
+    let g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(8,22,14,.55)'); g.addColorStop(.22, 'rgba(8,22,14,0)'); g.addColorStop(.5, 'rgba(8,22,14,.05)'); g.addColorStop(1, 'rgba(8,22,14,.94)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    const mh = 96, mw = mk.width * mh / mk.height; x.drawImage(mk, 64, 56, mw, mh);
+    x.fillStyle = '#f6f1e6'; x.font = '700 30px Inter, sans-serif'; x.fillText('FUNGAL ROOTS', 64 + mw + 22, 100); x.font = '500 20px Inter, sans-serif'; x.fillStyle = 'rgba(246,241,230,.8)'; x.fillText('S R I   L A N K A', 66 + mw + 22, 132);
+    const st = FR.STATUS[o.status] || FR.STATUS.review; const label = o.status === 'verified' ? 'Expert verified' : o.status === 'ai' ? 'AI suggestion · not verified' : st.t;
+    x.font = '600 30px Inter, sans-serif'; const tw = x.measureText(label).width; const py = H - 430;
+    x.fillStyle = o.status === 'verified' ? '#dcebdc' : o.status === 'ai' ? '#fbeccd' : '#dfe3d1'; rr(x, 64, py, tw + 56, 58, 29); x.fill();
+    x.fillStyle = o.status === 'verified' ? '#1f5435' : o.status === 'ai' ? '#7a5210' : '#3e4b3a'; x.fillText(label, 92, py + 39);
+    x.fillStyle = '#ffffff'; let fs = 104; x.font = `italic 400 ${fs}px Fraunces, Georgia, serif`; const nm = FR.dispName(o); while (x.measureText(nm).width > W - 128 && fs > 60) { fs -= 4; x.font = `italic 400 ${fs}px Fraunces, Georgia, serif`; } x.fillText(nm, 60, H - 250);
+    const sp = FR.SPECIES[o.status === 'verified' ? o.sp : (o.ai || [])[0]]; x.font = '400 36px Inter, sans-serif'; x.fillStyle = 'rgba(246,241,230,.85)'; if (sp) x.fillText(sp.common, 64, H - 190);
+    x.font = '600 32px Inter, sans-serif'; x.fillStyle = '#e7ad4b'; x.fillText(o.place + ', ' + o.district + '  ·  ' + FR.fmtD(o.date), 64, H - 120);
+    x.font = '400 24px Inter, sans-serif'; x.fillStyle = 'rgba(246,241,230,.6)'; x.fillText('Sample record ' + o.id + '  ·  Never eat wild mushrooms based on a photo', 64, H - 64);
+    return c;
+  };
+  function rr(x, a, b, w, h, r) { x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); }
+  FR.openShare = async (o) => {
+    FR.dialog(`<div class="share-dlg"><div class="row" style="justify-content:space-between;margin-bottom:12px"><h3 style="margin:0">Share card</h3><button class="ibtn" data-close aria-label="Close">${ic('x')}</button></div><div class="share-prev" id="spv"><div class="shimmer" style="position:absolute;inset:0"></div></div><p class="small" style="margin:12px 0 14px">Sized for Instagram and WhatsApp status (1080 × 1350).</p><div class="row"><button class="btn btn-ochre" id="sdl" disabled>${ic('down', 2)}Download image</button><button class="btn btn-line" id="slk">${ic('copy')}Copy link</button></div></div>`);
+    $('#slk').onclick = () => FR.copy(location.href.split('#')[0] + '#obs-' + o.id, 'Link copied');
+    try {
+      const c = await FR.shareCard(o); const url = c.toDataURL('image/png');
+      $('#spv').innerHTML = `<img src="${url}" alt="Share card for ${esc(FR.dispName(o))}">`;
+      const b = $('#sdl'); b.disabled = false;
+      b.onclick = () => c.toBlob(bl => FR.download('fungal-roots-' + o.id.toLowerCase() + '.png', bl, 'image/png'), 'image/png');
+    } catch (e) { $('#spv').innerHTML = `<div class="empty">${ic('alert')}<b>Couldn’t build the card</b>Try again in a moment.</div>`; }
   };
 })(window.FR);

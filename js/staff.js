@@ -15,7 +15,7 @@
     FR.title = 'Review queue';
     const all = FR.allObs();
     const groups = { need: all.filter(o => o.status === 'ai' || o.status === 'review'), evidence: all.filter(o => o.status === 'evidence'), duplicate: all.filter(o => o.status === 'duplicate' || (QSTATES.includes(o.status) && dupsOf(o, all).length)), verified: all.filter(o => o.status === 'verified') };
-    let g = FR.qTab || 'need', q = '', sort = 'new';
+    let g = FR.qTab || 'need', q = (FR.qDistrict || '').toLowerCase(), sort = 'new'; const qd = FR.qDistrict; FR.qDistrict = null;
     app.innerHTML = `<section class="page-top grain paper" style="min-height:100vh;padding-bottom:60px"><div class="wrap">
       ${staffHead('Review queue', 'Review desk')}
       <div class="kpis" style="margin-bottom:22px"><div class="kpi"><span>Needs review</span><b class="num">${groups.need.length}</b><small>${groups.need.filter(o => o.status === 'ai').length} with AI only</small></div><div class="kpi"><span>Evidence requested</span><b class="num">${groups.evidence.length}</b></div><div class="kpi"><span>Possible duplicates</span><b class="num">${groups.duplicate.length}</b></div><div class="kpi"><span>Verified</span><b class="num">${groups.verified.length}</b></div></div>
@@ -31,6 +31,7 @@
     $('#qb').addEventListener('click', e => { const tr = e.target.closest('tr[data-id]'); if (tr) location.hash = 'rv-' + tr.dataset.id; });
     $('#qb').addEventListener('keydown', e => { const tr = e.target.closest('tr[data-id]'); if (tr && e.key === 'Enter') location.hash = 'rv-' + tr.dataset.id; });
     $$('#qg .pill').forEach(b => b.onclick = () => { g = FR.qTab = b.dataset.g; $$('#qg .pill').forEach(x => x.classList.toggle('on', x === b)); draw(); });
+    if (qd) { $('#qq').value = qd; FR.toast('Showing ' + qd + ' District', 'pin'); }
     $('#qq').oninput = e => { q = e.target.value.trim().toLowerCase(); draw(); };
     $('#qs').onchange = e => { sort = e.target.value; draw(); };
     draw();
@@ -165,7 +166,7 @@
           <div style="display:flex;height:20px;border-radius:10px;overflow:hidden;margin:18px 0 16px">${['verified', 'review', 'ai', 'evidence', 'duplicate'].map(k => { const n = stc(k); return n ? `<i title="${FR.STATUS[k].t}: ${n}" style="flex:${n};background:${FR.STATUS[k].col}"></i>` : ''; }).join('')}</div>
           <div class="bars">${['verified', 'review', 'ai', 'evidence', 'duplicate'].map(k => `<div class="bar" style="grid-template-columns:minmax(0,1fr) 40px"><span style="display:flex;gap:8px;align-items:center"><i style="width:10px;height:10px;border-radius:50%;background:${FR.STATUS[k].col}"></i>${FR.STATUS[k].t}</span><b>${stc(k)}</b></div>`).join('')}</div></div>
         <div class="dcard e"><div class="row" style="justify-content:space-between"><div><h3>Geographic coverage</h3><div class="sub" style="margin:0">District height = records. Drag to tilt.</div></div>
-          <div class="pills" id="ml"><button class="pill on" data-m="ext">${ic('cube')}3D</button><button class="pill on" data-m="pts">${ic('pin')}Points</button><button class="pill" data-m="heat">${ic('heat')}Density</button></div></div>
+          <div class="pills" id="ml"><button class="pill on" data-m="ext">${ic('cube')}3D</button><button class="pill on" data-m="pts">${ic('pin')}Points</button><button class="pill" data-m="heat">${ic('heat')}Density</button><button class="pill" data-m="rings">${ic('target')}Review rings</button></div></div>
           <div class="fig tall" id="dmap" style="margin-top:14px"></div></div>
         <div class="dcard t"><h3>By district</h3><div class="sub">Records per district, verified first.</div><div class="bars" style="max-height:420px;overflow:auto">${barRows(split(L, 'district'))}</div>
           <div style="margin-top:14px"><b style="font-size:14px">Coverage gaps</b><div class="gap-list">${gaps.map(g => `<span>${esc(g)}</span>`).join('') || '<span style="background:#dcebdc;color:#1f5435">None</span>'}</div></div></div>
@@ -181,9 +182,9 @@
         if (!$('#dmap')) { if (m) m.remove(); return; }
         if (!m) { FR.svgMap($('#dmap'), { obs: L, theme: 'dark', counts: FR.count(L, 'district') }); return; }
         map = m; FR.cleanup.push(() => { try { m.remove(); } catch (e) { } });
-        layer = FR.obsLayer(m, {}); layer.set(L); FR.setCounts(m, FR.count(L, 'district'));
+        layer = FR.obsLayer(m, {}); layer.set(L); const rg = FR.ringLayer(m); FR.setCounts(m, FR.count(L, 'district'));
         m.setLayoutProperty('ext', 'visibility', 'visible'); m.easeTo({ pitch: 52, bearing: -16, duration: 1400 });
-        $$('#ml .pill').forEach(b => b.onclick = () => { const on = !b.classList.contains('on'); b.classList.toggle('on', on); const k = b.dataset.m; if (k === 'ext') { m.setLayoutProperty('ext', 'visibility', on ? 'visible' : 'none'); m.easeTo({ pitch: on ? 52 : 0, duration: 800 }); } if (k === 'pts') layer.hide(!on); if (k === 'heat') layer.density(on); });
+        $$('#ml .pill').forEach(b => b.onclick = () => { const on = !b.classList.contains('on'); b.classList.toggle('on', on); const k = b.dataset.m; if (k === 'ext') { m.setLayoutProperty('ext', 'visibility', on ? 'visible' : 'none'); m.easeTo({ pitch: on ? 52 : 0, duration: 800 }); } if (k === 'pts') layer.hide(!on); if (k === 'heat') layer.density(on); if (k === 'rings') rg.set(L, on); });
       });
     };
     $('#dP').onchange = e => { f.period = e.target.value; body(); };
