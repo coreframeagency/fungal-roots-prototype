@@ -31,10 +31,10 @@
   };
 
   /* ---------------- SIGN IN ---------------- */
-  // 3D model hook: set FR.MODEL = 'models/mushroom.glb' once the asset is added; until then a photo fills the stage.
-  FR.MODEL = FR.MODEL || null;
+  // The photo remains visible if the optional 3D viewer cannot load.
+  FR.MODEL = FR.MODEL || 'models/Fungal_Roots_Detailed_3D.glb';
   const stageHTML = () => FR.MODEL
-    ? `<model-viewer src="${FR.MODEL}" alt="3D mushroom" camera-controls auto-rotate auto-rotate-delay="0" rotation-per-second="18deg" interaction-prompt="none" shadow-intensity="1" exposure="1.05" environment-image="neutral" disable-zoom></model-viewer>`
+    ? `<img class="stage-fallback" src="img/small-caps-dark.jpg" alt="Three mushrooms on a mossy log"><model-viewer src="${FR.MODEL}" alt="Rotatable three mushroom sculpture on a mossy log" camera-controls auto-rotate auto-rotate-delay="0" rotation-per-second="18deg" interaction-prompt="none" shadow-intensity="1" exposure="1.05" environment-image="neutral" disable-zoom></model-viewer>`
     : `<img src="img/small-caps-dark.jpg" alt="Two small mushrooms on a dark forest floor">`;
   V.signin = (app) => {
     FR.title = 'Sign in';
@@ -62,9 +62,10 @@
       </div></div></section>`;
     FR.heroEl = $('#hero');
     if (FR.MODEL && !customElements.get('model-viewer')) { const sc = document.createElement('script'); sc.type = 'module'; sc.src = 'https://cdn.jsdelivr.net/npm/@google/model-viewer@4.0.0/dist/model-viewer.min.js'; document.head.appendChild(sc); }
+    const viewer = $('.stage3d model-viewer'); if (viewer) viewer.addEventListener('error', () => viewer.remove());
     $$('.who2 button').forEach(b => b.onclick = () => { as = b.dataset.as; $$('.who2 button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
     const go = (email) => {
-      $('#sfin').innerHTML = `<div class="sent2 fade-in"><div class="env">${ic(email ? 'mail' : 'check', 2)}</div><h2 style="font-size:34px">${email ? 'Check your inbox' : 'Signing you in'}</h2><p class="lede" style="margin:10px auto 0;text-align:center">${email ? 'We sent a sign-in link to <b>' + esc(email) + '</b>. Opening your sample account now.' : 'Opening your sample account.'}</p><div class="bar2"><i></i></div></div>`;
+      $('#sfin').innerHTML = `<div class="sent2 fade-in"><div class="env">${ic('check', 2)}</div><h2 style="font-size:34px">Opening the sample account</h2><p class="lede" style="margin:10px auto 0;text-align:center">${email ? 'Using <b>' + esc(email) + '</b> in this local demo. ' : ''}No sign-in message is sent.</p><div class="bar2"><i></i></div></div>`;
       setTimeout(() => { FR.st.role = as; FR.st.user = as; FR.save(); FR.toast('Signed in as ' + FR.ROLES[as].d.split(' · ')[0] + ' (sample)', as === 'staff' ? 'shield' : 'user'); location.hash = as === 'staff' ? 'review' : (FR.afterSignIn || 'mine'); FR.afterSignIn = null; }, 1700);
     };
     $('#sf').onsubmit = e => { e.preventDefault(); const v = $('#em').value.trim().toLowerCase(); const ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); $('#emErr').textContent = ok ? '' : 'Enter an email like name@example.com'; $('#em').setAttribute('aria-invalid', !ok); if (!ok) { const f = $('.fld'); f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake'); $('#em').focus(); return; } go(v); };
@@ -102,7 +103,7 @@
         <div class="row" style="justify-content:space-between"><button class="ibtn" id="back" aria-label="Back">${ic('al')}</button><span class="small">${d.step === 1 ? 'Step 1 of 3' : d.step === 2 ? 'Step 2 of 3' : 'Step 3 of 3'}</span><button class="btn btn-line btn-sm" id="sd">${ic('save')}Save draft</button></div>
         <h1 style="font-size:clamp(34px,4vw,52px);margin-top:18px">${['Add photos', 'Where did you find it?', 'A few details'][d.step - 1]}</h1>
         <div class="steps">${['Photos', 'Location', 'Details'].map((t, i) => `<div class="${i + 1 === d.step ? 'on' : i + 1 < d.step ? 'done' : ''}"><i></i>${t}</div>`).join('')}</div>
-        <button type="button" class="fieldsw${FR.offline() ? ' on' : ''}" id="fieldSw" role="switch" aria-checked="${!!FR.st.fieldMode}"><span class="fi">${ic(FR.offline() ? 'wifioff' : 'globe', 2)}</span><span class="t"><b>${FR.offline() ? 'Field mode: saving to this phone' : 'Online'}</b><small>${FR.offline() ? 'Finds upload automatically when you’re back online.' : 'No signal in the forest? Turn on field mode.'}</small></span><span class="sw"></span></button>
+        <button type="button" class="fieldsw${FR.offline() ? ' on' : ''}" id="fieldSw" role="switch" aria-checked="${!!FR.st.fieldMode}"><span class="fi">${ic(FR.offline() ? 'wifioff' : 'globe', 2)}</span><span class="t"><b>${FR.offline() ? 'Field mode: saved in this browser' : 'Online preview'}</b><small>${FR.offline() ? 'This prototype saves finds locally. A server is needed for real uploads.' : 'No signal in the forest? Turn on field mode.'}</small></span><span class="sw"></span></button>
         ${inner}
       </div>
       <aside class="preview"><div class="card"><div class="ph">${d.photos[0] ? `<img src="${esc(d.photos[0].src)}" alt="">` : `<div style="position:absolute;inset:0;display:grid;place-items:center;color:var(--muted)">${ic('image')}</div>`}</div><div class="in">
@@ -122,10 +123,10 @@
       const ci = d.target != null ? d.target : (empty < 0 ? 0 : empty);
       const live = !!FR.camStream && (empty >= 0 || d.target != null);
       const main = d.photos[ci] || d.photos.find(Boolean);
-      const camOff = !FR.camStream && (empty >= 0 || d.target != null) && FR.camState !== 'blocked';
+      const camOff = !FR.camStream && (empty >= 0 || d.target != null);
       return `<div class="viewfinder${live ? ' live' : ''}">${live ? '<div id="camSlot" class="camslot"></div>' : main ? `<img src="${esc(main.src)}" alt="">` : `<img src="img/forest-floor.jpg" alt="" style="opacity:.45">`}<div class="brk"><i></i><i></i><i></i><i></i></div>
         <div class="hint"><span class="glass-d">${empty < 0 && d.target == null ? 'All three photos added' : 'Now: ' + SLOTS[ci][0].toLowerCase()}</span><span class="glass-d num">${d.photos.filter(Boolean).length}/3</span></div>
-        ${camOff ? `<button class="cam-on" id="camOn">${ic('camera', 2)}<span>Turn on camera</span></button>` : ''}
+        ${camOff ? `<button class="cam-on" id="camOn">${ic('camera', 2)}<span>${FR.camState === 'blocked' ? 'Try camera again' : 'Turn on camera'}</span></button>` : ''}
         ${FR.camState === 'blocked' && empty >= 0 ? `<p class="cam-note glass-d">Camera isn’t available here. Use your gallery or the sample photos.</p>` : ''}
         <div class="vf-ui"><button class="ibtn vfb" id="gal" aria-label="Choose from gallery">${ic('image')}</button><button class="shutter" id="shot" aria-label="${live ? 'Take photo' : 'Add photo'}">${ic('camera', 2)}</button>${live ? `<button class="ibtn vfb" id="flip" aria-label="Switch camera">${ic('refresh')}</button>` : `<button class="ibtn vfb" id="samp" aria-label="Use sample photos" title="Use sample photos (demo)">${ic('spark')}</button>`}</div></div>
         <div class="slots">${SLOTS.map((sl, i) => `<button class="slot${i === ci && (empty >= 0 || d.target != null) ? ' cur' : ''}" data-i="${i}" aria-label="${sl[0]} photo${d.photos[i] ? ', added. Tap to retake' : ''}">${d.photos[i] ? `<img src="${esc(d.photos[i].src)}" alt=""><span class="ok">${ic('check', 2.6)}</span><span class="x" role="button" data-x="${i}" aria-label="Remove">${ic('x', 2)}</span>` : `<span class="add">${ic('add', 1.8)}</span>`}<span class="lb">${ic(sl[1])}${sl[0]}</span></button>`).join('')}</div>
@@ -228,7 +229,7 @@
         }
         const snap = async () => {
           if (FR._snapping) return; FR._snapping = true;
-          const vv = $('#cam'); if (!vv) return pick(cur());
+          const vv = $('#cam'); if (!vv) { FR._snapping = false; return pick(cur()); }
           for (let t = 0; !vv.videoWidth && t < 30; t++) await new Promise(r => setTimeout(r, 50));
           if (!vv.videoWidth) { FR._snapping = false; return pick(cur()); }
           const k = Math.min(1, 1600 / Math.max(vv.videoWidth, vv.videoHeight)); const c = document.createElement('canvas'); c.width = Math.round(vv.videoWidth * k); c.height = Math.round(vv.videoHeight * k);
@@ -246,7 +247,10 @@
         $$('.slot').forEach(sl => sl.onclick = e => { const x = e.target.closest('[data-x]'); if (x) { e.stopPropagation(); d.photos[+x.dataset.x] = null; d.target = null; render(); return; } const i = +sl.dataset.i;
           if (FR.camStream || FR.camState === 'on') { d.target = i; render(); } else if (FR.camState !== 'blocked' && navigator.mediaDevices) { d.target = i; FR.startCam().then(render); } else pick(i); });
         $('#next').onclick = () => { d.target = null; FR.stopCam(); d.step = 2; render(); };
-        if (!FR.camStream && FR.camState !== 'blocked' && d.photos.some(p => !p)) { try { navigator.permissions.query({ name: 'camera' }).then(p => { if (p.state === 'granted' && !FR.camStream && $('#camOn')) FR.startCam().then(render); }).catch(() => { }); } catch (e) { } }
+        if (!FR.camStream && !FR.cameraAttempted && d.photos.some(p => !p) && navigator.mediaDevices?.getUserMedia) {
+          FR.cameraAttempted = true;
+          FR.startCam().then(() => { if (location.hash.startsWith('#record')) render(); else FR.stopCam(); });
+        }
       }
       if (d.step === 2) bindStep2();
       if (d.step === 3) {
@@ -257,11 +261,14 @@
         $('#cs').onchange = e => { d.consent = e.target.checked; $('#sub').disabled = !(d.substrate && d.consent); };
         $('#sub').onclick = () => {
           const off = FR.offline(); const o = JSON.parse(JSON.stringify(d)); o.status = off ? 'queued' : 'ai'; o.aiPending = true; o.sensitive = o.hide; o.sp = null; o.submitted = FR.nowStamp(); delete o.step;
-          const i = FR.st.mine.findIndex(x => x.id === o.id); if (i >= 0) FR.st.mine.splice(i, 1);
-          FR.st.mine.unshift(o); FR.save(); FR.cur = null; location.hash = (off ? 'sent-' : 'ai-') + o.id;
+          const i = FR.st.mine.findIndex(x => x.id === o.id); const previous = i >= 0 ? FR.st.mine.splice(i, 1)[0] : null;
+          FR.st.mine.unshift(o);
+          if (!FR.save()) { FR.st.mine.shift(); if (previous) FR.st.mine.splice(i, 0, previous); return; }
+          FR.cur = null; location.hash = (off ? 'sent-' : 'ai-') + o.id;
         };
       }
     };
+    FR.cameraAttempted = false;
     render();
   };
 
@@ -332,14 +339,14 @@ Give 2-3 candidates at genus level unless species is very clear. Be honest about
   /* ---------------- SUCCESS ---------------- */
   V.sent = (app, id) => {
     const o = FR.st.mine.find(x => x.id === id); if (!o) { location.hash = 'mine'; return; }
-    FR.title = 'Sent for review';
+    FR.title = 'Find saved';
     const top = FR.SPECIES[(o.ai || [])[0]] || {}; const q = o.status === 'queued';
     app.innerHTML = `<section class="sent"><div class="sent-in">
       <div class="burst${q ? ' q' : ''}" aria-hidden="true"><i>${ic(q ? 'save' : 'check', 2.6)}</i></div>
-      <h1>${q ? 'Saved on this phone' : 'Sent to the review team'}</h1>
-      <p class="lede" style="margin:12px auto 0;text-align:center">${q ? 'You’re in field mode. Your find from ' + esc(o.district || 'Sri Lanka') + ' District uploads by itself when you’re back online.' : 'Your find from ' + esc(o.district || 'Sri Lanka') + ' District is in the queue. You’ll see the expert result in My finds.'}</p>
+      <h1>Find saved in this browser</h1>
+      <p class="lede" style="margin:12px auto 0;text-align:center">${q ? 'You’re in field mode. Your find from ' + esc(o.district || 'Sri Lanka') + ' District is saved in this browser for the demo.' : 'Your find from ' + esc(o.district || 'Sri Lanka') + ' District is saved in this browser. The review result here is simulated.'}</p>
       <div class="card sent-card"><div class="ph"><img src="${esc(FR.thumb(o))}" alt=""></div><div><b class="num">${esc(o.id)}</b><div class="small">${FR.fmtD(o.date)} · ${o.photos.filter(Boolean).length} photos · ${o.hide ? 'exact location hidden' : 'exact location public'}</div><div style="margin-top:8px">${FR.chip(q ? 'queued' : 'review')}</div>${!q && top.name ? `<div class="small" style="margin-top:8px">AI suggestion: <i>${esc(top.name)}</i> (not verified)</div>` : ''}</div></div>
-      <ol class="timeline" style="max-width:420px;margin:24px auto 0">${q ? `<li class="done"><i>${ic('check', 2.4)}</i><div>Saved on this phone</div></li><li><i>${ic('refresh', 2)}</i><div>Uploads when back online</div></li><li><i>${ic('spark', 2)}</i><div>AI suggestion, then expert review</div></li>` : `<li class="done"><i>${ic('check', 2.4)}</i><div>Submitted</div></li><li class="ai"><i>${ic('spark', 2)}</i><div>AI suggestion added</div></li><li><i>${ic('clock', 2)}</i><div>Expert review next</div></li>`}</ol>
+      <ol class="timeline" style="max-width:420px;margin:24px auto 0">${q ? `<li class="done"><i>${ic('check', 2.4)}</i><div>Saved on this phone</div></li><li><i>${ic('refresh', 2)}</i><div>Server sync planned</div></li><li><i>${ic('spark', 2)}</i><div>AI suggestion, then expert review</div></li>` : `<li class="done"><i>${ic('check', 2.4)}</i><div>Saved locally</div></li><li class="ai"><i>${ic('spark', 2)}</i><div>AI suggestion added</div></li><li><i>${ic('clock', 2)}</i><div>Expert review in live build</div></li>`}</ol>
       <div class="row" style="justify-content:center;margin-top:28px"><a class="btn btn-ochre" href="#record">${ic('plus', 2)}Record another find</a><a class="btn btn-line" href="#mine">View my finds</a></div>
     </div></section>`;
   };
@@ -358,7 +365,7 @@ Give 2-3 candidates at genus level unless species is very clear. Be honest about
       <div class="kpis" style="margin-top:26px"><div class="kpi"><span>Submitted</span><b class="num">${sel.all.length}</b></div><div class="kpi"><span>Expert verified</span><b class="num">${sel.verified.length}</b></div><div class="kpi"><span>In review</span><b class="num">${sel.rev.length}</b></div><div class="kpi"><span>Drafts</span><b class="num">${sel.draft.length}</b></div></div>
     </div></section>
     <section class="band tight"><div class="wrap mine-grid">
-      <div>${(() => { const qn = mine.filter(o => o.status === 'queued').length; return qn ? `<div class="outbox glass-f"><span class="ob-i">${ic(FR.offline() ? 'wifioff' : 'refresh', 2)}</span><span><b>${qn} find${qn > 1 ? 's' : ''} waiting to upload</b><small>${FR.offline() ? (FR.st.fieldMode ? 'Field mode is on. Turn it off when you have signal.' : 'No connection right now. They’ll upload by themselves.') : 'Ready to upload.'}</small></span><button class="btn btn-ochre btn-sm" id="obGo">${FR.st.fieldMode ? 'Go online & upload' : 'Upload now'}</button></div>` : ''; })()}<div class="pills" id="mt" style="margin-bottom:16px">${tabs.map(t => `<button class="pill${t[0] === tab ? ' on' : ''}" data-t="${t[0]}">${t[1]} <span class="small num" style="color:inherit;opacity:.7">${sel[t[0]].length}</span></button>`).join('')}</div><div class="mine-list" id="ml"></div></div>
+      <div>${(() => { const qn = mine.filter(o => o.status === 'queued').length; return qn ? `<div class="outbox glass-f"><span class="ob-i">${ic(FR.offline() ? 'wifioff' : 'refresh', 2)}</span><span><b>${qn} find${qn > 1 ? 's' : ''} saved in this browser</b><small>${FR.offline() ? (FR.st.fieldMode ? 'Field mode is on. Turn it off when you have signal.' : 'No connection. Your demo record stays on this device.') : 'Local demo records. Server sync is planned.'}</small></span><button class="btn btn-ochre btn-sm" id="obGo">${FR.st.fieldMode ? 'Turn off field mode' : 'Check saved finds'}</button></div>` : ''; })()}<div class="pills" id="mt" style="margin-bottom:16px">${tabs.map(t => `<button class="pill${t[0] === tab ? ' on' : ''}" data-t="${t[0]}">${t[1]} <span class="small num" style="color:inherit;opacity:.7">${sel[t[0]].length}</span></button>`).join('')}</div><div class="mine-list" id="ml"></div></div>
       <aside class="side-card"><div class="row" style="justify-content:space-between;margin-bottom:10px"><b style="font-family:var(--serif);font-size:20px;font-weight:450">My map</b><span class="small">${new Set(sel.all.map(o => o.district)).size} districts</span></div><div class="fig" id="mm"></div></aside>
     </div></section>${FR.footer()}`;
     const draw = () => {
@@ -371,7 +378,7 @@ Give 2-3 candidates at genus level unless species is very clear. Be honest about
       }).join('') : `<div class="empty">${ic(tab === 'saved' ? 'save' : 'mush')}<b>${tab === 'saved' ? 'Nothing saved yet' : tab === 'draft' ? 'No drafts' : 'No finds here yet'}</b>${tab === 'saved' ? 'Tap Save on any sighting to keep it here.' : 'Your next walk could change that.'}<div style="margin-top:14px"><a class="btn btn-ochre btn-sm" href="${tab === 'saved' ? '#explore' : '#record'}">${tab === 'saved' ? 'Explore sightings' : 'Record a find'}</a></div></div>`;
       $$('[data-del]').forEach(b => b.onclick = () => { FR.dialog(`<h3>Delete this draft?</h3><p class="small">Photos and details in this draft will be removed.</p><div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn btn-line" data-close>Cancel</button><button class="btn btn-forest" id="dd">${ic('trash')}Delete</button></div>`, box => { box.querySelector('#dd').onclick = () => { FR.st.mine = FR.st.mine.filter(x => x.id !== b.dataset.del); FR.save(); FR.closeDlg(); FR.toast('Draft deleted', 'trash'); FR.route(); }; }); });
     };
-    if ($('#obGo')) $('#obGo').onclick = () => { if (FR.st.fieldMode) FR.setField(false); else if (!FR.syncOutbox()) FR.toast('Still offline. Finds will upload when you reconnect.', 'wifioff'); };
+    if ($('#obGo')) $('#obGo').onclick = () => { if (FR.st.fieldMode) FR.setField(false); else if (!FR.syncOutbox()) FR.toast('Still offline. Your demo finds remain in this browser.', 'wifioff'); };
     $$('#mt .pill').forEach(b => b.onclick = () => { tab = FR.mineTab = b.dataset.t; $$('#mt .pill').forEach(x => x.classList.toggle('on', x === b)); draw(); });
     draw();
     FR.svgMap($('#mm'), { obs: sel.all.filter(o => o.lat != null && o.status !== 'queued'), theme: 'dark', onPin: id => location.hash = 'obs-' + id });
@@ -401,7 +408,7 @@ Give 2-3 candidates at genus level unless species is very clear. Be honest about
           ${sw('contact', 'Let the research team contact me', 'About my records only.', 'mail')}
           ${sw('notify', 'Email me when a find is reviewed', 'One message per review.', 'shield')}
         </div>
-        <div class="panel"><h3>Field mode</h3><button class="switch-row light-sw" role="switch" aria-checked="${!!FR.st.fieldMode}" id="pfField" style="border-top:0;padding-top:0"><span style="display:flex;gap:14px;align-items:center">${ic('wifioff')}<span class="t"><b>Work offline</b><span>Record with no signal. Finds stay on this phone and upload when you reconnect.</span></span></span><span class="sw"></span></button></div>
+        <div class="panel"><h3>Field mode</h3><button class="switch-row light-sw" role="switch" aria-checked="${!!FR.st.fieldMode}" id="pfField" style="border-top:0;padding-top:0"><span style="display:flex;gap:14px;align-items:center">${ic('wifioff')}<span class="t"><b>Work offline</b><span>Record with no signal. This prototype stores finds in this browser; server sync is planned for the live build.</span></span></span><span class="sw"></span></button></div>
         <div class="panel"><h3>Your data</h3><p class="small">A copy of everything you have submitted.</p><button class="btn btn-line btn-sm" id="dl">${ic('down')}Download my data</button></div>
         <div class="panel" style="border-color:rgba(162,79,44,.3)"><h3 style="color:var(--rust)">Delete account</h3><p class="small">Removes your profile. This can’t be undone.</p><button class="btn btn-line btn-sm" id="del" style="color:var(--rust);border-color:rgba(162,79,44,.45)">${ic('trash')}Delete my account</button></div>
       </aside>

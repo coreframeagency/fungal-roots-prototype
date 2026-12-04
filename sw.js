@@ -1,6 +1,6 @@
 /* Fungal Roots — offline cache for field use.
    App shell is cached on install; photos and map data are cached as they are viewed. */
-const V = 'fr-v3';
+const V = 'fr-v4';
 const SHELL = ['./', 'index.html', 'css/app.css', 'css/map.css', 'js/core.js', 'js/maps.js', 'js/public.js', 'js/contrib.js', 'js/staff.js', 'js/gallery.js', 'js/cms.js', 'js/boot.js', 'data/obs.json', 'data/districts.json', 'img/mark-white.png', 'img/mark-green.png', 'img/hero.jpg', 'favicon.ico', 'manifest.webmanifest'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

@@ -175,7 +175,7 @@ window.FR = (function () {
   let store = {};
   try { store = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { store = {}; }
   FR.st = Object.assign({ fieldMode: false, role: 'visitor', user: null, mine: [], saved: [], ov: {}, prefs: { hide: true, showName: true, contact: false } }, store);
-  FR.save = () => { try { localStorage.setItem(KEY, JSON.stringify(FR.st)); } catch (e) { /* quota or blocked: keep in memory */ } };
+  FR.save = () => { try { localStorage.setItem(KEY, JSON.stringify(FR.st)); return true; } catch (e) { if (FR.toast) FR.toast('This browser is out of storage. Export your records before closing the page.', 'alert'); return false; } };
   FR.BASE = [];
   FR.districts = null;
 
@@ -209,8 +209,8 @@ window.FR = (function () {
   FR.syncOutbox = () => {
     if (FR.offline()) return 0;
     const q = FR.st.mine.filter(o => o.status === 'queued'); if (!q.length) return 0;
-    FR.toast('Uploading ' + q.length + ' saved find' + (q.length > 1 ? 's' : '') + '…', 'refresh');
-    q.forEach((o, i) => setTimeout(() => { o.status = 'ai'; o.aiPending = true; o.submitted = FR.nowStamp(); FR.save(); if (i === q.length - 1) { FR.toast(q.length + ' find' + (q.length > 1 ? 's' : '') + ' uploaded. AI suggestions are ready.', 'check'); if (/^#(mine|profile)/.test(location.hash)) { FR.keepScroll = true; FR.route(); } } }, 700 * (i + 1)));
+    FR.toast('Preparing ' + q.length + ' locally saved find' + (q.length > 1 ? 's' : '') + '…', 'refresh');
+    q.forEach((o, i) => setTimeout(() => { o.status = 'ai'; o.aiPending = true; o.submitted = FR.nowStamp(); FR.save(); if (i === q.length - 1) { FR.toast('Demo finds are ready for the simulated identification step.', 'check'); if (/^#(mine|profile)/.test(location.hash)) { FR.keepScroll = true; FR.route(); } } }, 700 * (i + 1)));
     return q.length;
   };
   window.addEventListener('online', () => { FR.netPill(); FR.syncOutbox(); });

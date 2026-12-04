@@ -20,7 +20,7 @@
     const stAll = FR.allStories(); const sid = k => stAll.find(x => x.id === k) || stAll[0]; const st = [sid('monsoon'), sid('slime'), sid('safety'), sid('underside'), sid('moss')];
     app.innerHTML = `
     <section class="hero" id="hero">
-      <picture><img src="img/hero.jpg" alt="Fungal Roots Sri Lanka logo over moss-covered rocks" fetchpriority="high"></picture>
+      <picture><img src="img/hero-v2.png" alt="Fungal Roots Sri Lanka logo over moss-covered rocks" fetchpriority="high"></picture>
       
       <div class="hero-ui">
         <div class="hero-card glass-d fade-in">
@@ -215,7 +215,7 @@
     el('list').addEventListener('mouseover', e => { const a = e.target.closest('.oc'); if (a && layer) layer.highlight(a.dataset.id, true); });
     el('list').addEventListener('mouseout', e => { const a = e.target.closest('.oc'); if (a && layer) layer.highlight(a.dataset.id, false); });
     const note = (t, ms) => { const n = el('mnote'); n.innerHTML = ic('info') + '<span>' + esc(t) + '</span>'; n.classList.add('show'); clearTimeout(n._t); if (ms) n._t = setTimeout(() => n.classList.remove('show'), ms); };
-    const drawSvg = () => { svgEl = FR.svgMap(el('mapc'), { obs: filtered, theme: 'dark', counts: count(filtered, 'district'), interactive: true, onPin: id => { location.hash = 'obs-' + id; } }); };
+    const drawSvg = () => { svgEl = FR.svgMap(el('mapc'), { obs: filtered, theme: 'light', counts: count(filtered, 'district'), interactive: true, onPin: id => { location.hash = 'obs-' + id; } }); };
     /* timeline */
     const TM = []; { const now = FR.today().slice(0, 7); const first = all.reduce((m, o) => o.date < m ? o.date : m, now + '-31').slice(0, 7); for (let y = +first.slice(0, 4), m = +first.slice(5, 7); (y + '-' + String(m).padStart(2, '0')) <= now; m = m === 12 ? (y++, 1) : m + 1) TM.push(y + '-' + String(m).padStart(2, '0')); }
     const tr = el('tRange'); tr.min = 0; tr.max = TM.length - 1; tr.value = TM.length - 1;
@@ -287,20 +287,38 @@
     if (!o) { app.innerHTML = `<div class="wrap page-top"><div class="empty">${ic('search')}<b>Sighting not found</b>It may have been removed. <a href="#explore">Back to the map</a></div></div>`; return; }
     FR.title = FR.dispName(o);
     const ph = FR.photos(o), s = FR.SPECIES[o.sp] || {}, sAI = FR.SPECIES[o.ai && o.ai[0]] || {};
-    const related = FR.allObs().filter(x => x.id !== o.id && x.sp === o.sp).slice(0, 6);
+    const related = o.sp ? FR.allObs().filter(x => x.id !== o.id && x.sp === o.sp).slice(0, 6) : [];
     const saved = FR.st.saved.includes(o.id);
     const ver = o.status === 'verified';
     app.innerHTML = `
-    <section class="gal" id="hero">
-      <div class="scroll-x" id="gs">${ph.map((p, i) => `<figure><img class="bg" src="${esc(p.src)}" alt=""><img class="fg" src="${esc(p.src)}" alt="${esc(p.label)} photo, sighting ${o.id}" ${i ? 'loading="lazy"' : ''}>${ph.length > 1 ? `<figcaption class="glass-d">${esc(p.label)} · ${i + 1}/${ph.length}</figcaption>` : ''}</figure>`).join('')}</div>
-      ${ph.length > 1 ? `<div class="thumbs glass-d">${ph.map((p, i) => `<button data-i="${i}" aria-label="Photo ${i + 1}" aria-current="${!i}"><img src="${esc(p.src)}" alt=""></button>`).join('')}</div>
-      <div class="ctl"><button class="ibtn" id="gp" aria-label="Previous photo">${ic('cl')}</button><button class="ibtn" id="gn" aria-label="Next photo">${ic('cr')}</button></div>` : ''}
+    <section class="obsh" id="hero">
+      <div class="obsh-inner">
+        <div class="obsh-copy">
+          <a class="obsh-back" href="#explore">${ic('al')} Back to sightings</a>
+          <div class="obsh-eyebrow">${FR.chip(o.status)}<span>FIELD RECORD · ${esc(o.id)}</span></div>
+          <h1>${esc(FR.dispName(o))}</h1>
+          <p class="obsh-sub">${esc(ver ? s.common : (sAI.common ? 'Possibly ' + sAI.common.toLowerCase() : 'Identification pending'))}${ver ? '' : ' · not yet confirmed'}</p>
+          <div class="obsh-facts">
+            <div><span>${ic('pin')} Found near</span><strong>${esc(o.place || o.district || 'Sri Lanka')}</strong></div>
+            <div><span>${ic('cal')} Observed</span><strong>${FR.fmtD(o.date)}</strong></div>
+            <div><span>${ic('tree')} Growing on</span><strong>${esc(o.substrate || 'Not recorded')}</strong></div>
+          </div>
+          <p class="obsh-note">${esc(o.notes || 'A field observation awaiting a closer look at its features and habitat.')}</p>
+          <div class="obsh-actions"><a class="btn btn-ochre" href="#record">${ic('plus', 2)} Record your own find</a>${o.sp ? `<a class="btn btn-glass" href="#sp-${esc(o.sp)}">${ic('mush')} Species profile</a>` : ''}</div>
+        </div>
+        <div class="obsh-media">
+          <div class="obsh-stage"><div class="scroll-x" id="gs">${ph.map((p, i) => `<figure><img class="bg" src="${esc(p.src)}" alt=""><img class="fg" src="${esc(p.src)}" alt="${esc(p.label)} photo, sighting ${esc(o.id)}" ${i ? 'loading="lazy"' : ''}><figcaption>${esc(p.label)} · ${i + 1}/${ph.length}</figcaption></figure>`).join('')}</div>
+            ${ph.length > 1 ? `<div class="obsh-ctl"><button class="ibtn" id="gp" aria-label="Previous photo">${ic('cl')}</button><button class="ibtn" id="gn" aria-label="Next photo">${ic('cr')}</button></div>` : ''}
+          </div>
+          ${ph.length > 1 ? `<div class="obsh-thumbs" aria-label="Sighting photographs">${ph.map((p, i) => `<button data-i="${i}" aria-label="Show ${esc(p.label)} photo" aria-current="${!i}"><img src="${esc(p.src)}" alt=""><span>${esc(p.label)}</span></button>`).join('')}</div>` : ''}
+          <div class="obsh-caption">${ic('camera')} Photographs supplied with this ${o.id.startsWith('FR-U') ? 'contributor' : 'sample'} record</div>
+        </div>
+      </div>
     </section>
     <section class="band tight"><div class="wrap detail">
       <div>
-        <div class="row" style="margin-bottom:14px">${FR.chip(o.status)}<span class="demo">Sample record ${o.id}</span></div>
-        <h1 class="taxon">${esc(FR.dispName(o))}</h1>
-        <p class="lede" style="margin-top:10px">${esc(ver ? s.common : (sAI.common ? 'Possibly ' + sAI.common.toLowerCase() : 'Not yet identified'))}${ver ? '' : ' — not yet confirmed'}</p>
+        <div class="row" style="margin-bottom:14px"><span class="small">IDENTIFICATION STATUS</span>${o.id.startsWith('FR-U') ? '' : '<span class="demo">Sample data</span>'}</div>
+        <h2 class="taxon" style="font-size:clamp(30px,3.5vw,48px)">What we know so far</h2>
         <div class="idcmp">
           <div class="idbox exp"><h4>${ic('shield', 2)}Expert identification</h4>${ver ? `<b>${esc(s.name)}</b><div class="small">Verified by ${esc(o.rev || 'review team')} (sample)</div>` : `<b style="font-style:normal;font-size:19px;color:var(--muted)">Pending</b><div class="small">${o.status === 'evidence' ? esc(o.note || 'More photos requested') : 'Waiting for the review team'}</div>`}</div>
           <div class="idbox ai"><h4>${ic('spark', 2)}AI suggestion · not verified</h4><b>${esc(sAI.name || '—')}</b><div class="small">${FR.CONF[o.conf] || ''}. Also considered: ${(o.ai || []).slice(1).map(k => (FR.SPECIES[k] || {}).name).filter(Boolean).map(esc).join(', ') || '—'}</div></div>
@@ -310,8 +328,8 @@
           <div>${ic('pin')}<dt>Location</dt><dd>${esc(o.place)}, ${esc(o.district)} District</dd></div>
           <div>${ic('tree')}<dt>Habitat</dt><dd>${esc(o.habitat)}</dd></div>
           <div>${ic(FR.SUB_IC[o.substrate] || 'log')}<dt>Growing on</dt><dd>${esc(o.substrate)}</dd></div>
-          <div>${ic('gps')}<dt>GPS accuracy</dt><dd>±${o.acc} m</dd></div>
-          <div>${ic('user')}<dt>Observed by</dt><dd>${esc(o.by)} <span class="small">(sample person)</span></dd></div>
+          <div>${ic('gps')}<dt>GPS accuracy</dt><dd>${o.acc ? '±' + esc(o.acc) + ' m' : 'Not recorded'}</dd></div>
+          <div>${ic('user')}<dt>Observed by</dt><dd>${esc(o.by || 'Contributor')} ${o.id.startsWith('FR-U') ? '' : '<span class="small">(sample person)</span>'}</dd></div>
         </dl>
         ${o.notes ? `<p><b>Notes:</b> ${esc(o.notes)}</p>` : ''}
         <div class="row"><button class="btn btn-line" id="sv" aria-pressed="${saved}">${ic('save')}${saved ? 'Saved' : 'Save'}</button><button class="btn btn-line" id="sh">${ic('share')}Copy link</button><button class="btn btn-line" id="scard">${ic('cards')}Share card</button><a class="btn btn-ochre" href="#record">${ic('plus', 2)}Record your own find</a></div>
@@ -335,9 +353,9 @@
     FR.svgMap($('#dmap'), { obs: [], pins: false, theme: 'dark', focus: ll, focusSpan: 120, point: ll });
     const gs = $('#gs'); let gi = 0;
     const go = i => { gi = (i + ph.length) % ph.length; gs.scrollTo({ left: gi * gs.clientWidth, behavior: 'smooth' }); };
-    gs.addEventListener('scroll', () => { const i = Math.round(gs.scrollLeft / gs.clientWidth); gi = i; $$('.thumbs button').forEach((b, j) => b.setAttribute('aria-current', j === i)); }, { passive: true });
+    gs.addEventListener('scroll', () => { const i = Math.round(gs.scrollLeft / gs.clientWidth); gi = i; $$('.obsh-thumbs button').forEach((b, j) => b.setAttribute('aria-current', j === i)); }, { passive: true });
     if ($('#gp')) { $('#gp').onclick = () => go(gi - 1); $('#gn').onclick = () => go(gi + 1); }
-    $$('.thumbs button').forEach(b => b.onclick = () => go(+b.dataset.i));
+    $$('.obsh-thumbs button').forEach(b => b.onclick = () => go(+b.dataset.i));
     $('#sv').onclick = e => { const i = FR.st.saved.indexOf(o.id); if (i >= 0) FR.st.saved.splice(i, 1); else FR.st.saved.push(o.id); FR.save(); const on = i < 0; e.currentTarget.innerHTML = ic('save') + (on ? 'Saved' : 'Save'); FR.toast(on ? 'Saved to My finds' : 'Removed from saved', 'save'); };
     $('#sh').onclick = () => FR.copy(location.href, 'Link copied');
     $('#scard').onclick = () => FR.openShare(o);
@@ -443,7 +461,7 @@
     const body = [FR.renderBlocks(FR.storyBlocks(s))];
     app.innerHTML = `<section class="art-hero" id="hero"><img src="${esc(FR.coverOf(s))}" alt=""><div class="in"><span class="story" style="all:unset"><span class="chip" style="background:var(--ochre);color:var(--ochre-ink)">${esc(s.cat)}</span></span><h1 style="margin-top:16px">${esc(s.title)}</h1><p class="dek">${esc(s.dek)}</p></div></section>
     <article class="band tight grain"><div class="wrap"><div class="prose">
-      <div class="byline"><span class="demo">Example story</span><span>Placeholder text</span><span>${s.mins || Math.max(1, Math.round(FR.storyBlocks(s).map(b => b.text || '').join(' ').split(/\s+/).length / 200))} min read</span>${FR.st.role === 'staff' ? `<a class="btn btn-line btn-sm" href="#cmse-${s.id}">${ic('edit')}Edit</a>` : ''}<button class="btn btn-line btn-sm" id="shs" style="margin-left:auto">${ic('share')}Share</button></div>
+      <div class="byline"><span class="demo">Example story</span><span>${s.mins || Math.max(1, Math.round(FR.storyBlocks(s).map(b => b.text || '').join(' ').split(/\s+/).length / 200))} min read</span>${FR.st.role === 'staff' ? `<a class="btn btn-line btn-sm" href="#cmse-${s.id}">${ic('edit')}Edit</a>` : ''}<button class="btn btn-line btn-sm" id="shs" style="margin-left:auto">${ic('share')}Share</button></div>
       ${body.join('')}
       <div class="warn" style="margin-top:40px">${ic('alert', 1.8)}<div>Never eat a wild mushroom based on a photo, an app or an AI suggestion.</div></div>
     </div></div></article>
