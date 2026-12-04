@@ -10,7 +10,7 @@ Open `index.html` through a local HTTP server (`python -m http.server 8000` in t
 - Record flow attempts live camera access where supported. Top, underside and habitat photos are all required before advancing. Gallery and demo photos remain available.
 - Preserved the approved hamburger menu and the existing admin blog block editor and page transitions.
 - Corrected stray placeholder and misleading delivery text. A failed local save no longer advances the flow.
-- Added `models/Fungal_Roots_Detailed_3D.glb` to the sign-in stage; the photo remains as a fallback if the viewer cannot load.
+- The sign-in page now uses the existing Amanita photo in a responsive editorial layout. The 3D model file remains in `models/` for optional future use, but is not loaded by the login page.
 
 ## Prototype boundaries
 

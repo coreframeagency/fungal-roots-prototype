@@ -31,38 +31,34 @@
   };
 
   /* ---------------- SIGN IN ---------------- */
-  // The photo remains visible if the optional 3D viewer cannot load.
-  FR.MODEL = FR.MODEL || 'models/Fungal_Roots_Detailed_3D.glb';
-  const stageHTML = () => FR.MODEL
-    ? `<img class="stage-fallback" src="img/small-caps-dark.jpg" alt="Three mushrooms on a mossy log"><model-viewer src="${FR.MODEL}" alt="Rotatable three mushroom sculpture on a mossy log" camera-controls auto-rotate auto-rotate-delay="0" rotation-per-second="18deg" interaction-prompt="none" shadow-intensity="1" exposure="1.05" environment-image="neutral" disable-zoom></model-viewer>`
-    : `<img src="img/small-caps-dark.jpg" alt="Two small mushrooms on a dark forest floor">`;
   V.signin = (app) => {
     FR.title = 'Sign in';
     let as = 'contributor';
     app.innerHTML = `<section class="signin">
       <div class="stage" id="hero">
-        <div class="stage3d">${stageHTML()}</div>
-        <span class="chipf glass-f c1">${ic('camera')}Three photos per find</span>
-        <span class="chipf glass-f c2">${ic('spark')}AI suggestion in seconds</span>
-        <span class="chipf glass-f c3">${ic('shield')}Confirmed by experts</span>
+        <img class="stage-photo" src="img/sp-amanita.jpg" alt="A red Amanita mushroom growing among leaves on a forest floor">
+        <div class="stage-copy">
+          <span class="stage-kicker">FUNGAL ROOTS <i></i> FIELD NOTES</span>
+          <h2>Notice what<br>grows around us.</h2>
+          <p>Photograph a find. Mark the place. Build a clearer picture of fungi across Sri Lanka.</p>
+          <div class="stage-rule"><span>01 / 03</span><span>PHOTO · PLACE · DETAILS</span></div>
+        </div>
       </div>
       <div class="sform"><div class="sform-in" id="sfin">
-        <img class="mark" src="img/mark-green.png" alt="" width="45" height="56">
-        <h1>Sign in to record finds</h1>
-        <p class="lede">Follow your sightings from photo to expert verification.</p>
+        <div class="sform-top"><img class="mark" src="img/mark-green.png" alt="" width="36" height="45"><span>FUNGAL ROOTS / SRI LANKA</span></div>
+        <span class="sform-kicker">YOUR FIELD JOURNAL</span>
+        <h1>Every find<br>has a story.</h1>
+        <p class="lede">Sign in to document a sighting and follow its identification.</p>
         <div class="who2" role="group" aria-label="Account type"><button type="button" aria-pressed="true" data-as="contributor">${ic('user')}Contributor</button><button type="button" aria-pressed="false" data-as="staff">${ic('shield')}Team member</button></div>
         <form id="sf" novalidate>
           <div class="fld">${ic('mail')}<input id="em" type="email" autocomplete="email" placeholder=" " required aria-describedby="emErr"><label for="em">Email address</label></div>
           <p class="small" id="emErr" role="alert" style="color:var(--rust);min-height:20px;margin:6px 0 10px"></p>
-          <button class="btn btn-ochre btn-block" type="submit" style="min-height:54px">Email me a sign-in link ${ic('ar', 2)}</button>
+          <button class="btn btn-forest btn-block" type="submit" style="min-height:54px">Preview with this email ${ic('ar', 2)}</button>
         </form>
-        <div class="orline">or</div>
-        <button class="btn btn-line btn-block" type="button" id="gg" style="min-height:54px"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px"><path fill="#4285F4" d="M22.5 12.3c0-.8-.1-1.5-.2-2.2H12v4.2h5.9a5 5 0 0 1-2.2 3.3v2.7h3.5c2-1.9 3.3-4.7 3.3-8Z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.5-2.7c-1 .7-2.3 1.1-3.8 1.1-2.9 0-5.4-2-6.3-4.6H2.1v2.8A11 11 0 0 0 12 23Z"/><path fill="#FBBC05" d="M5.7 14.1a6.6 6.6 0 0 1 0-4.2V7.1H2.1a11 11 0 0 0 0 9.8l3.6-2.8Z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.1-3.1A11 11 0 0 0 2.1 7.1l3.6 2.8C6.6 7.3 9.1 5.4 12 5.4Z"/></svg>Continue with Google</button>
-        <p class="small" style="margin-top:18px;display:flex;gap:8px;align-items:center">${ic('info')}Prototype: no email is sent. You’ll enter a sample account.</p>
+        <button class="sform-guest" type="button" id="gg">Continue with a sample account ${ic('ar')}</button>
+        <p class="sform-disclaimer">This is a prototype. No email is sent and account access is simulated.</p>
       </div></div></section>`;
     FR.heroEl = $('#hero');
-    if (FR.MODEL && !customElements.get('model-viewer')) { const sc = document.createElement('script'); sc.type = 'module'; sc.src = 'https://cdn.jsdelivr.net/npm/@google/model-viewer@4.0.0/dist/model-viewer.min.js'; document.head.appendChild(sc); }
-    const viewer = $('.stage3d model-viewer'); if (viewer) viewer.addEventListener('error', () => viewer.remove());
     $$('.who2 button').forEach(b => b.onclick = () => { as = b.dataset.as; $$('.who2 button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
     const go = (email) => {
       $('#sfin').innerHTML = `<div class="sent2 fade-in"><div class="env">${ic('check', 2)}</div><h2 style="font-size:34px">Opening the sample account</h2><p class="lede" style="margin:10px auto 0;text-align:center">${email ? 'Using <b>' + esc(email) + '</b> in this local demo. ' : ''}No sign-in message is sent.</p><div class="bar2"><i></i></div></div>`;
