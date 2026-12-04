@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fungal Roots Sri Lanka</title>
+<meta name="theme-color" content="#0e2619">
+<meta name="description" content="Record and map the fungi of Sri Lanka. Photograph a find, pin where it grows, and get it verified by the Fungal Roots team.">
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="artifact-thumbnail" href="img/og.jpg">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Fungal Roots Sri Lanka">
+<meta property="og:title" content="Fungal Roots Sri Lanka — record and map the fungi of Sri Lanka">
+<meta property="og:description" content="Photograph a find, pin where it grows, and get it verified by experts.">
+<meta property="og:image" content="img/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Fungal Roots Sri Lanka logo on moss beside the line: Record and map the fungi of Sri Lanka">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="img/og.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,300..700,0..100;1,9..144,300..700,0..100&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/map.css">
+<link rel="stylesheet" href="css/app.css">
+<link rel="preload" as="image" href="img/hero.jpg">
+</head>
+<body>
+<a class="skip" href="#app">Skip to content</a>
+
+<header class="nav dark" id="nav">
+  <a class="brand" href="#home" aria-label="Fungal Roots Sri Lanka home">
+    <img id="navlogo" src="img/mark-white.png" alt="" width="34" height="40">
+    <span><b>FUNGAL ROOTS</b><small>SRI LANKA</small></span>
+  </a>
+  <nav class="tabs" id="tabs" aria-label="Main"></nav>
+  <div class="nav-r">
+    <div class="role" id="role">
+      <button type="button" aria-haspopup="true" aria-expanded="false" id="roleBtn"><span class="dot" id="roleDot">V</span><span class="lbl" id="roleLbl">Visitor</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div class="menu" id="roleMenu" role="menu"></div>
+    </div>
+    <a class="btn btn-ochre btn-sm rec" href="#record" id="navRec"></a>
+    <button class="burger" id="burger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mmenu"><span class="cap"></span><span class="l1"></span><span class="l2"></span></button>
+  </div>
+</header>
+
+<main id="app" tabindex="-1">
+  <div style="height:100vh;display:grid;place-items:center;background:#0e2619;color:#f6f1e6;font-family:Georgia,serif;font-size:22px">Fungal Roots Sri Lanka</div>
+</main>
+
+<div class="mmenu" id="mmenu" role="dialog" aria-modal="true" aria-label="Menu"></div>
+<nav class="tabbar" id="tabbar" aria-label="Mobile"></nav>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="dlg" id="dlg" role="dialog" aria-modal="true"><div class="box" id="dlgBox"></div></div>
+<input type="file" id="fileIn" accept="image/*" capture="environment" hidden>
+
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.js" defer></script>
+<script src="js/core.js" defer></script>
+<script src="js/maps.js" defer></script>
+<script src="js/public.js" defer></script>
+<script src="js/contrib.js" defer></script>
+<script src="js/staff.js" defer></script>
+<script src="js/boot.js" defer></script>
+</body>
+</html>

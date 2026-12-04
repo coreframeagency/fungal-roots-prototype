@@ -1,0 +1,369 @@
+/* Fungal Roots — contributor flow: sign in, record, AI, my finds, profile */
+(function (FR) {
+  const { ic, esc, $, $$ } = FR;
+  const V = FR.views;
+  const ME = 'Ravindu A.';
+  FR.ME = ME;
+
+  /* ---------- AI service (demo) ----------
+     Production: identify() POSTs photos + metadata to a server endpoint (e.g. /api/identify).
+     The server holds the model key, calls the image-analysis service and returns the same shape.
+     No API key ever reaches the browser. */
+  const BY_SUB = { 'Fallen wood': ['trametes', 'schizophyllum', 'microporus', 'auricularia', 'lentinus', 'xylaria'], 'Living tree': ['ganoderma', 'pleurotus', 'trametes'], 'Soil': ['amanita', 'termitomyces', 'hygrocybe'], 'Leaf litter': ['hygrocybe', 'cookeina', 'xylaria'], 'Termite mound': ['termitomyces', 'lentinus'], 'Dung': ['hygrocybe', 'schizophyllum'] };
+  FR.AI = {
+    endpoint: '/api/identify',
+    identify(o) {
+      return new Promise(res => setTimeout(() => {
+        let pool = (BY_SUB[o.substrate] || BY_SUB['Fallen wood']).slice();
+        if (o.sampleSp) pool = [o.sampleSp].concat(pool.filter(k => k !== o.sampleSp));
+        const n = (o.photos || []).filter(Boolean).length;
+        const top = pool[0];
+        const conf = o.sampleSp ? (n >= 3 ? 'moderate' : 'low') : 'low';
+        const conf2 = o.boost ? (conf === 'low' ? 'moderate' : 'high') : conf;
+        const s = FR.SPECIES[top];
+        const missing = [];
+        if (!o.photos || !o.photos[1]) missing.push(['gills', 'A photo of the underside', 'Shows gills, pores or teeth']);
+        if (!o.photos || !o.photos[2]) missing.push(['mount', 'The habitat around it', 'What it grows on, and nearby trees']);
+        if (!/coin|ruler|cm|mm/i.test(o.notes || '')) missing.push(['ruler', 'A sense of scale', 'Next to a coin or ruler']);
+        res({ source: 'demo', candidates: [{ sp: top, conf: conf2 }, { sp: pool[1], conf: 'low' }, { sp: pool[2] || pool[1], conf: 'low' }], features: s.look.slice(0, 3), missing });
+      }, 2300));
+    }
+  };
+
+  /* ---------------- SIGN IN ---------------- */
+  // 3D model hook: set FR.MODEL = 'models/mushroom.glb' once the asset is added; until then a photo fills the stage.
+  FR.MODEL = FR.MODEL || null;
+  const stageHTML = () => FR.MODEL
+    ? `<model-viewer src="${FR.MODEL}" alt="3D mushroom" camera-controls auto-rotate auto-rotate-delay="0" rotation-per-second="18deg" interaction-prompt="none" shadow-intensity="1" exposure="1.05" environment-image="neutral" disable-zoom></model-viewer>`
+    : `<img src="img/small-caps-dark.jpg" alt="Two small mushrooms on a dark forest floor">`;
+  V.signin = (app) => {
+    FR.title = 'Sign in';
+    let as = 'contributor';
+    app.innerHTML = `<section class="signin">
+      <div class="stage" id="hero">
+        <div class="stage3d">${stageHTML()}</div>
+        <span class="chipf glass-f c1">${ic('camera')}Three photos per find</span>
+        <span class="chipf glass-f c2">${ic('spark')}AI suggestion in seconds</span>
+        <span class="chipf glass-f c3">${ic('shield')}Confirmed by experts</span>
+      </div>
+      <div class="sform"><div class="sform-in" id="sfin">
+        <img class="mark" src="img/mark-green.png" alt="" width="45" height="56">
+        <h1>Sign in to record finds</h1>
+        <p class="lede">Follow your sightings from photo to expert verification.</p>
+        <div class="who2" role="group" aria-label="Account type"><button type="button" aria-pressed="true" data-as="contributor">${ic('user')}Contributor</button><button type="button" aria-pressed="false" data-as="staff">${ic('shield')}Team member</button></div>
+        <form id="sf" novalidate>
+          <div class="fld">${ic('mail')}<input id="em" type="email" autocomplete="email" placeholder=" " required aria-describedby="emErr"><label for="em">Email address</label></div>
+          <p class="small" id="emErr" role="alert" style="color:var(--rust);min-height:20px;margin:6px 0 10px"></p>
+          <button class="btn btn-ochre btn-block" type="submit" style="min-height:54px">Email me a sign-in link ${ic('ar', 2)}</button>
+        </form>
+        <div class="orline">or</div>
+        <button class="btn btn-line btn-block" type="button" id="gg" style="min-height:54px"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px"><path fill="#4285F4" d="M22.5 12.3c0-.8-.1-1.5-.2-2.2H12v4.2h5.9a5 5 0 0 1-2.2 3.3v2.7h3.5c2-1.9 3.3-4.7 3.3-8Z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.5-2.7c-1 .7-2.3 1.1-3.8 1.1-2.9 0-5.4-2-6.3-4.6H2.1v2.8A11 11 0 0 0 12 23Z"/><path fill="#FBBC05" d="M5.7 14.1a6.6 6.6 0 0 1 0-4.2V7.1H2.1a11 11 0 0 0 0 9.8l3.6-2.8Z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.1-3.1A11 11 0 0 0 2.1 7.1l3.6 2.8C6.6 7.3 9.1 5.4 12 5.4Z"/></svg>Continue with Google</button>
+        <p class="small" style="margin-top:18px;display:flex;gap:8px;align-items:center">${ic('info')}Prototype: no email is sent. You’ll enter a sample account.</p>
+      </div></div></section>`;
+    FR.heroEl = $('#hero');
+    if (FR.MODEL && !customElements.get('model-viewer')) { const sc = document.createElement('script'); sc.type = 'module'; sc.src = 'https://cdn.jsdelivr.net/npm/@google/model-viewer@4.0.0/dist/model-viewer.min.js'; document.head.appendChild(sc); }
+    $$('.who2 button').forEach(b => b.onclick = () => { as = b.dataset.as; $$('.who2 button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+    const go = (email) => {
+      $('#sfin').innerHTML = `<div class="sent2 fade-in"><div class="env">${ic(email ? 'mail' : 'check', 2)}</div><h2 style="font-size:34px">${email ? 'Check your inbox' : 'Signing you in'}</h2><p class="lede" style="margin:10px auto 0;text-align:center">${email ? 'We sent a sign-in link to <b>' + esc(email) + '</b>. Opening your sample account now.' : 'Opening your sample account.'}</p><div class="bar2"><i></i></div></div>`;
+      setTimeout(() => { FR.st.role = as; FR.st.user = as; FR.save(); FR.toast('Signed in as ' + FR.ROLES[as].d.split(' · ')[0] + ' (sample)', as === 'staff' ? 'shield' : 'user'); location.hash = as === 'staff' ? 'review' : (FR.afterSignIn || 'mine'); FR.afterSignIn = null; }, 1700);
+    };
+    $('#sf').onsubmit = e => { e.preventDefault(); const v = $('#em').value.trim().toLowerCase(); const ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); $('#emErr').textContent = ok ? '' : 'Enter an email like name@example.com'; $('#em').setAttribute('aria-invalid', !ok); if (!ok) { const f = $('.fld'); f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake'); $('#em').focus(); return; } go(v); };
+    $('#em').oninput = () => { if ($('#em').getAttribute('aria-invalid') === 'true') { $('#emErr').textContent = ''; $('#em').setAttribute('aria-invalid', 'false'); } };
+    $('#gg').onclick = () => go(null);
+  };
+
+  /* ---------------- RECORD ---------------- */
+  const newDraft = () => ({ id: 'FR-U' + String(Math.floor(Math.random() * 9000) + 1000), photos: [null, null, null], lat: null, lon: null, acc: null, hide: true, consentLoc: true, date: FR.today(), substrate: '', habitat: 'Moist forest', notes: '', consent: true, step: 1, by: ME });
+  const SLOTS = [['Top', 'mush'], ['Underside', 'gills'], ['Habitat', 'mount']];
+  V.record = (app, param) => {
+    FR.title = 'Record a find';
+    if (FR.st.role === 'visitor') { FR.afterSignIn = 'record'; location.hash = 'signin'; return; }
+    let d = param ? FR.st.mine.find(x => x.id === param && x.status === 'draft') : null;
+    d = d ? JSON.parse(JSON.stringify(d)) : (FR.cur && !param ? FR.cur : newDraft());
+    FR.cur = d;
+    document.body.classList.add('flow');
+    let pickerMap = null, marker = null;
+    const cleanMap = () => { if (pickerMap) { try { pickerMap.remove(); } catch (e) { } pickerMap = null; } };
+    FR.cleanup.push(cleanMap);
+
+    const shell = inner => `<div class="flow-wrap"><div>
+        <div class="row" style="justify-content:space-between"><button class="ibtn" id="back" aria-label="Back">${ic('al')}</button><span class="small">${d.step === 1 ? 'Step 1 of 3' : d.step === 2 ? 'Step 2 of 3' : 'Step 3 of 3'}</span><button class="btn btn-line btn-sm" id="sd">${ic('save')}Save draft</button></div>
+        <h1 style="font-size:clamp(34px,4vw,52px);margin-top:18px">${['Add photos', 'Where did you find it?', 'A few details'][d.step - 1]}</h1>
+        <div class="steps">${['Photos', 'Location', 'Details'].map((t, i) => `<div class="${i + 1 === d.step ? 'on' : i + 1 < d.step ? 'done' : ''}"><i></i>${t}</div>`).join('')}</div>
+        ${inner}
+      </div>
+      <aside class="preview"><div class="card"><div class="ph">${d.photos[0] ? `<img src="${esc(d.photos[0].src)}" alt="">` : `<div style="position:absolute;inset:0;display:grid;place-items:center;color:var(--muted)">${ic('image')}</div>`}</div><div class="in">
+        <span class="chip st-draft">${ic('edit', 2)}Draft · ${esc(d.id)}</span>
+        <h3 style="margin:10px 0 6px">Your find</h3>
+        <dl class="facts" style="margin:8px 0 0">
+          <div>${ic('image')}<dt>Photos</dt><dd>${d.photos.filter(Boolean).length} of 3</dd></div>
+          <div>${ic('pin')}<dt>Location</dt><dd>${d.district ? esc(d.district) + ' District' : 'Not set'}</dd></div>
+          <div>${ic('cal')}<dt>Date</dt><dd>${FR.fmtD(d.date)}</dd></div>
+          <div>${ic('log')}<dt>Growing on</dt><dd>${esc(d.substrate || '—')}</dd></div>
+        </dl></div></div>
+        <div class="notice" style="margin-top:14px">${ic('lock')}Photos are used only for identification and research.</div></aside></div>`;
+
+    const render = () => { cleanMap(); app.innerHTML = shell(d.step === 1 ? step1() : d.step === 2 ? step2() : step3()); bind(); };
+    const step1 = () => {
+      const cur = d.photos.findIndex(p => !p); const ci = cur < 0 ? 0 : cur;
+      const main = d.photos[ci] || d.photos.find(Boolean);
+      return `<div class="viewfinder">${main ? `<img src="${esc(main.src)}" alt="">` : `<img src="img/forest-floor.jpg" alt="" style="opacity:.55">`}<div class="brk"><i></i><i></i><i></i><i></i></div>
+        <div class="hint"><span class="glass-d">${cur < 0 ? 'All three photos added' : 'Now: ' + SLOTS[ci][0].toLowerCase()}</span><span class="glass-d">${d.photos.filter(Boolean).length}/3</span></div>
+        <div class="vf-ui"><button class="ibtn" id="gal" aria-label="Choose from gallery" style="background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.3)">${ic('image')}</button><button class="shutter" id="shot" aria-label="Take photo">${ic('camera', 2)}</button><button class="ibtn" id="samp" aria-label="Use sample photos" title="Use sample photos (demo)" style="background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.3)">${ic('spark')}</button></div></div>
+        <div class="slots">${SLOTS.map((s, i) => `<button class="slot${i === ci && cur >= 0 ? ' cur' : ''}" data-i="${i}" aria-label="${s[0]} photo${d.photos[i] ? ', added' : ''}">${d.photos[i] ? `<img src="${esc(d.photos[i].src)}" alt=""><span class="ok">${ic('check', 2.6)}</span><span class="x" role="button" data-x="${i}" aria-label="Remove">${ic('x', 2)}</span>` : `<span class="add">${ic('add', 1.8)}</span>`}<span class="lb">${ic(s[1])}${s[0]}</span></button>`).join('')}</div>
+        <p class="small" style="display:flex;gap:8px;align-items:center">${ic('info')}Clear photos help identification. Don’t pick rare finds — photos are enough.</p>
+        <button class="btn btn-line btn-sm" id="samp2" style="margin:6px 0 4px">${ic('spark')}Use sample photos (demo)</button>
+        <div class="flow-bar"><button class="btn btn-ochre" id="next" ${d.photos.some(Boolean) ? '' : 'disabled'}>Continue to location ${ic('ar', 2)}</button></div>`;
+    };
+    const step2 = () => `<div class="picker"><div class="mapc" id="pk"></div>
+        <div class="mctl tr" style="top:14px;right:14px"><div class="zoom glass-d"><button id="pzi" aria-label="Zoom in">${ic('add', 2)}</button><button id="pzo" aria-label="Zoom out">${ic('minus', 2)}</button></div></div>
+        <button class="btn btn-glass" id="gpsB" style="position:absolute;z-index:4;left:50%;transform:translateX(-50%);bottom:44px;background:rgba(246,241,230,.92);color:var(--forest)">${ic('nav', 2)}Use my current location</button></div>
+      <div class="loc-sheet">
+        <div class="row" style="justify-content:space-between"><b style="font-family:var(--serif);font-weight:450;font-size:21px">${d.district ? esc(d.district) + ' District' : 'Drop a pin or use GPS'}</b>${d.lat != null ? `<span class="acc ${d.acc && d.acc <= 30 ? '' : 'warn2'}">${ic('gps', 2)}${d.acc ? 'GPS accuracy ±' + d.acc + ' m' : 'Manual pin'}</span>` : ''}</div>
+        <p class="small" style="margin:4px 0 14px">${d.district ? esc(FR.PROVINCE[d.district] || '') + ' Province · ' + d.lat.toFixed(5) + ', ' + d.lon.toFixed(5) : 'Drag the pin to the exact spot.'}</p>
+        <div class="search" style="position:relative">${ic('search')}<input id="ls" type="search" placeholder="Search a place, e.g. Sinharaja" autocomplete="off" aria-label="Search a place"><div class="suggest glass-l" id="sugg" role="listbox"></div></div>
+        <button class="switch-row" role="switch" aria-checked="${d.hide}" id="hideT" style="margin-top:14px"><span style="display:flex;gap:12px;align-items:center">${ic('lock')}<span class="t"><b>Hide exact location publicly</b><span>The public map shows an approximate area. Researchers keep the precise point.</span></span></span><span class="light-sw"><span class="sw" style="${d.hide ? 'background:var(--forest)' : ''}"></span></span></button>
+        <label class="check" style="padding-top:12px;border-top:1px solid var(--line)"><input type="checkbox" id="cl" ${d.consentLoc ? 'checked' : ''}><span>Share this location with the Fungal Roots research team<small>Needed to use the record in research and reports.</small></span></label>
+      </div>
+      <div class="flow-bar"><button class="btn btn-ochre" id="next" ${d.lat != null && d.consentLoc ? '' : 'disabled'}>Continue to details ${ic('ar', 2)}</button></div>`;
+    const step3 = () => `<div class="card" style="display:grid;grid-template-columns:110px minmax(0,1fr);gap:14px;align-items:center;padding:10px;margin-bottom:22px"><div class="ph" style="height:90px;border-radius:12px">${d.photos[0] ? `<img src="${esc(d.photos[0].src)}" alt="">` : ''}</div><div><b>${d.photos.filter(Boolean).length} photo${d.photos.filter(Boolean).length > 1 ? 's' : ''} · ${esc(d.district || '')} District</b><div class="small">${d.hide ? 'Exact location hidden publicly' : 'Exact location public'} · ${d.acc ? '±' + d.acc + ' m' : 'manual pin'}</div></div></div>
+      <div class="field"><label for="dt">${ic('cal')}When did you see it?</label><input class="input" type="date" id="dt" value="${esc(d.date)}" max="${FR.today()}"></div>
+      <div class="field"><span class="lab">${ic('log')}What was it growing on?</span><div class="choice" id="subs">${FR.SUBSTRATES.map(s => `<button type="button" aria-pressed="${d.substrate === s}" data-s="${esc(s)}">${d.substrate === s ? ic('check', 2) : ic(FR.SUB_IC[s])}${esc(s)}</button>`).join('')}</div></div>
+      <div class="field"><label for="hb">${ic('tree')}Habitat</label><select id="hb">${FR.HABITATS.map(h => `<option ${d.habitat === h ? 'selected' : ''}>${esc(h)}</option>`).join('')}</select></div>
+      <div class="field"><label for="nt">${ic('edit')}Notes <span class="small" style="font-weight:400">optional</span></label><textarea class="input" id="nt" maxlength="600" placeholder="Smell, colour change when touched, size next to a coin…">${esc(d.notes)}</textarea></div>
+      <label class="check" style="padding:14px 0;border-top:1px solid var(--line)"><input type="checkbox" id="cs" ${d.consent ? 'checked' : ''}><span>I agree to share this observation for research<small>Photos and data may appear in Fungal Roots reports. You can change privacy settings anytime.</small></span></label>
+      <div class="warn" style="margin:6px 0 10px">${ic('alert', 1.8)}<div>Identification is for research only. It never tells you a mushroom is safe to eat.</div></div>
+      <div class="flow-bar"><button class="btn btn-ochre" id="sub" ${d.substrate && d.consent ? '' : 'disabled'}>${ic('spark', 2)}Submit for identification</button></div>
+      ${d.substrate ? '' : '<p class="small" style="text-align:center;margin-top:-6px">Choose what it was growing on to continue.</p>'}`;
+
+    const setLoc = (lat, lon, acc) => {
+      d.lat = lat; d.lon = lon; d.acc = acc; d.district = FR.districtOf(lon, lat);
+      if (!d.district) { FR.toast('That point is outside Sri Lanka’s districts. Move the pin onto land.', 'alert'); }
+      const g = FR.GAZ.map(p => [p[0], Math.hypot(p[1] - lat, p[2] - lon)]).sort((a, b) => a[1] - b[1])[0];
+      d.place = g && g[1] < .15 ? 'Near ' + g[0].split(',')[0] : (d.district ? d.district + ' District' : 'Unknown');
+    };
+    const refreshSheet = () => { const sheet = $('.loc-sheet'); if (!sheet) return; const tmp = document.createElement('div'); tmp.innerHTML = step2(); sheet.replaceWith(tmp.querySelector('.loc-sheet')); $('.flow-bar').replaceWith(tmp.querySelector('.flow-bar')); bindSheet(); };
+    const bindSheet = () => {
+      $('#hideT').onclick = () => { d.hide = !d.hide; refreshSheet(); };
+      $('#cl').onchange = e => { d.consentLoc = e.target.checked; $('#next').disabled = !(d.lat != null && d.consentLoc); };
+      const ls = $('#ls'), sg = $('#sugg');
+      ls.oninput = () => { const q = ls.value.trim().toLowerCase(); if (q.length < 2) { sg.classList.remove('open'); return; } const hits = FR.GAZ.filter(p => p[0].toLowerCase().includes(q)).slice(0, 6); sg.innerHTML = hits.length ? hits.map(p => `<button type="button" data-la="${p[1]}" data-lo="${p[2]}">${ic('pin')}${esc(p[0])}</button>`).join('') : `<div class="small" style="padding:12px 14px">No match. Drag the pin instead.</div>`; sg.classList.add('open'); };
+      sg.onclick = e => { const b = e.target.closest('button'); if (!b) return; const la = +b.dataset.la, lo = +b.dataset.lo; setLoc(la, lo, null); sg.classList.remove('open'); moveMarker(true); refreshSheet(); };
+      $('#next').onclick = () => { d.step = 3; render(); };
+    };
+    let moveMarker = () => { };
+    const bindStep2 = () => {
+      bindSheet();
+      if (d.lat == null) setLoc(7.2989, 80.6402, null);
+      const start = [d.lon, d.lat];
+      const accFC = () => d.acc ? FR.circle(d.lon, d.lat, Math.max(d.acc, 8)) : FR.circle(d.lon, d.lat, 1);
+      FR.glMap($('#pk'), { theme: 'night', grid: true, center: start, zoom: 12.5 }).then(m => {
+        if (!$('#pk')) { if (m) m.remove(); return; }
+        if (!m) {
+          const el = $('#pk'); el.style.display = 'grid';
+          const draw = () => { const svg = FR.svgMap(el, { obs: [], pins: false, theme: 'dark', focus: [d.lat, d.lon], focusSpan: 40, point: [d.lat, d.lon] }); svg.addEventListener('click', e => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(svg.getScreenCTM().inverse()); const lon = q.x / (Math.cos(7.8 * Math.PI / 180) * 100) + 79.5, lat = 9.9 - q.y / 100; setLoc(lat, lon, null); draw(); refreshSheet(); }); };
+          draw(); moveMarker = draw; FR.toast('Simple map mode: tap the map to place the pin.', 'info'); return;
+        }
+        pickerMap = m;
+        m.addControl(new maplibregl.ScaleControl({ maxWidth: 100 }), 'bottom-left');
+        m.addSource('acc', { type: 'geojson', data: accFC() });
+        m.addLayer({ id: 'accf', type: 'fill', source: 'acc', paint: { 'fill-color': '#e7ad4b', 'fill-opacity': .22 } });
+        m.addLayer({ id: 'accl', type: 'line', source: 'acc', paint: { 'line-color': '#e7ad4b', 'line-width': 1.5 } });
+        FR.GAZ.forEach(p => { const e = document.createElement('div'); e.className = 'dlabel'; e.innerHTML = '<span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#fff;margin-right:6px;vertical-align:1px"></span>' + esc(p[0]); new maplibregl.Marker({ element: e, anchor: 'left' }).setLngLat([p[2], p[1]]).addTo(m); });
+        const pe = document.createElement('div'); pe.innerHTML = `<svg width="44" height="56" viewBox="0 0 44 56" aria-hidden="true"><path d="M22 54s18-17 18-31A18 18 0 0 0 4 23c0 14 18 31 18 31Z" fill="#e7ad4b" stroke="#fff" stroke-width="3"/><circle cx="22" cy="23" r="7" fill="#fff"/></svg>`; pe.style.cursor = 'grab'; pe.setAttribute('aria-label', 'Observation pin. Drag to move.');
+        marker = new maplibregl.Marker({ element: pe, anchor: 'bottom', draggable: true }).setLngLat(start).addTo(m);
+        marker.on('drag', () => { const ll = marker.getLngLat(); m.getSource('acc').setData(FR.circle(ll.lng, ll.lat, 1)); });
+        marker.on('dragend', () => { const ll = marker.getLngLat(); setLoc(ll.lat, ll.lng, null); refreshSheet(); });
+        m.on('click', e => { marker.setLngLat(e.lngLat); setLoc(e.lngLat.lat, e.lngLat.lng, null); m.getSource('acc').setData(accFC()); refreshSheet(); });
+        moveMarker = (fly) => { marker.setLngLat([d.lon, d.lat]); m.getSource('acc').setData(accFC()); if (fly) m.flyTo({ center: [d.lon, d.lat], zoom: 13, duration: 900 }); };
+        $('#pzi').onclick = () => m.zoomIn(); $('#pzo').onclick = () => m.zoomOut();
+      });
+      $('#gpsB').onclick = () => {
+        const b = $('#gpsB'); b.innerHTML = '<span class="spin" style="width:18px;height:18px;border-width:2px;border-color:rgba(14,38,25,.2);border-top-color:var(--forest)"></span>Finding you…';
+        const demo = () => { setLoc(7.2989 + (Math.random() - .5) * .004, 80.6402 + (Math.random() - .5) * .004, 18); moveMarker(true); refreshSheet(); FR.toast('Demo GPS fix used (location access is blocked in this preview)', 'gps'); b.innerHTML = ic('nav', 2) + 'Use my current location'; };
+        if (!navigator.geolocation) return demo();
+        let done = false; const t = setTimeout(() => { if (!done) { done = true; demo(); } }, 5000);
+        try { navigator.geolocation.getCurrentPosition(p => { if (done) return; done = true; clearTimeout(t); const { latitude: la, longitude: lo, accuracy } = p.coords; if (!FR.districtOf(lo, la)) { FR.toast('You appear to be outside Sri Lanka — using a demo fix', 'info'); return demo(); } setLoc(la, lo, Math.round(accuracy)); moveMarker(true); refreshSheet(); b.innerHTML = ic('nav', 2) + 'Use my current location'; }, () => { if (!done) { done = true; clearTimeout(t); demo(); } }, { enableHighAccuracy: true, timeout: 4500 }); } catch (e) { if (!done) { done = true; clearTimeout(t); demo(); } }
+      };
+    };
+    const readFile = (file, i) => {
+      if (!file || !/^image\//.test(file.type)) { FR.toast('That file isn’t an image. Try a JPG or PNG.', 'alert'); return; }
+      const img = new Image(); const url = URL.createObjectURL(file);
+      img.onload = () => { const m = 1280, k = Math.min(1, m / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); d.photos[i] = { src: c.toDataURL('image/jpeg', .8), label: SLOTS[i][0] }; URL.revokeObjectURL(url); d.sampleSp = d.sampleSp && i > 0 ? d.sampleSp : null; render(); };
+      img.onerror = () => FR.toast('Could not read that photo. Try another.', 'alert');
+      img.src = url;
+    };
+    const pick = i => { const fi = $('#fileIn'); fi.value = ''; fi.onchange = () => readFile(fi.files[0], i); fi.click(); };
+    const sample = () => { d.sampleSp = 'pleurotus'; d.substrate = 'Living tree'; d.photos = [{ src: 'img/stack-dark.jpg', label: 'Top' }, { src: 'img/gills-v.jpg', label: 'Underside' }, { src: 'img/moss.jpg', label: 'Habitat' }]; FR.toast('Sample photos added (demo)', 'spark'); render(); };
+    const saveDraft = (silent) => { const copy = JSON.parse(JSON.stringify(d)); copy.status = 'draft'; const i = FR.st.mine.findIndex(x => x.id === d.id); if (i >= 0) FR.st.mine[i] = copy; else FR.st.mine.unshift(copy); FR.save(); if (!silent) FR.toast('Draft saved to My finds', 'save'); };
+    const bind = () => {
+      $('#back').onclick = () => { if (d.step > 1) { d.step--; render(); } else { history.length > 1 ? history.back() : (location.hash = 'home'); } };
+      $('#sd').onclick = () => saveDraft();
+      if (d.step === 1) {
+        const cur = () => { const c = d.photos.findIndex(p => !p); return c < 0 ? 0 : c; };
+        $('#shot').onclick = () => pick(cur()); $('#gal').onclick = () => pick(cur());
+        $('#samp').onclick = sample; $('#samp2').onclick = sample;
+        $$('.slot').forEach(s => s.onclick = e => { const x = e.target.closest('[data-x]'); if (x) { e.stopPropagation(); d.photos[+x.dataset.x] = null; render(); return; } pick(+s.dataset.i); });
+        $('#next').onclick = () => { d.step = 2; render(); };
+      }
+      if (d.step === 2) bindStep2();
+      if (d.step === 3) {
+        $('#dt').onchange = e => d.date = e.target.value || FR.today();
+        $$('#subs button').forEach(b => b.onclick = () => { d.substrate = b.dataset.s; d.notes = $('#nt').value; render(); });
+        $('#hb').onchange = e => d.habitat = e.target.value;
+        $('#nt').oninput = e => d.notes = e.target.value;
+        $('#cs').onchange = e => { d.consent = e.target.checked; $('#sub').disabled = !(d.substrate && d.consent); };
+        $('#sub').onclick = () => {
+          const o = JSON.parse(JSON.stringify(d)); o.status = 'ai'; o.aiPending = true; o.sensitive = o.hide; o.sp = null; o.submitted = FR.nowStamp(); delete o.step;
+          const i = FR.st.mine.findIndex(x => x.id === o.id); if (i >= 0) FR.st.mine.splice(i, 1);
+          FR.st.mine.unshift(o); FR.save(); FR.cur = null; location.hash = 'ai-' + o.id;
+        };
+      }
+    };
+    render();
+  };
+
+  /* ---------------- AI RESULT ---------------- */
+  V.ai = (app, id) => {
+    const o = FR.st.mine.find(x => x.id === id);
+    if (!o) { location.hash = 'mine'; return; }
+    FR.title = 'Identification insight';
+    const head = `<div class="flow-wrap" style="grid-template-columns:minmax(0,640px) minmax(0,1fr)"><div>
+      <div class="row" style="justify-content:space-between"><a class="ibtn" href="#mine" aria-label="Back to My finds">${ic('al')}</a><span class="demo">AI demo: simulated response</span></div>
+      <h1 style="font-size:clamp(34px,4vw,52px);margin:18px 0 18px;display:flex;gap:12px;align-items:center">Identification insight</h1>
+      <div class="card" style="display:grid;grid-template-columns:120px minmax(0,1fr);gap:16px;align-items:center;padding:10px"><div class="ph" style="height:110px;border-radius:14px"><img src="${esc(FR.thumb(o))}" alt=""></div><div><div class="small">${esc(o.district || '')} District · observed ${FR.fmtD(o.date)}</div><div style="margin-top:8px">${FR.chip('ai')}</div></div></div>`;
+    const steps = ['Uploading photos', 'Checking photo quality', 'Comparing visible features', 'Preparing suggestions'];
+    if (o.aiPending) {
+      app.innerHTML = head + `<div class="prog" id="prog">${steps.map((s, i) => `<div class="${i ? '' : 'on'}"><i></i>${s}</div>`).join('')}</div><div class="shimmer" style="height:120px"></div><div class="shimmer" style="height:80px;margin-top:12px"></div></div></div>`;
+      let k = 0; const tick = setInterval(() => { const rows = $$('#prog div'); if (!rows.length) return clearInterval(tick); rows[k].className = 'done'; rows[k].querySelector('i').innerHTML = ic('check', 3); k++; if (k < rows.length) rows[k].className = 'on'; else clearInterval(tick); }, 560);
+      FR.cleanup.push(() => clearInterval(tick));
+      FR.AI.identify(o).then(r => { o.aiPending = false; o.aiRes = r; o.ai = r.candidates.map(c => c.sp); o.conf = r.candidates[0].conf; FR.save(); if (location.hash.slice(1) === 'ai-' + id) { FR.keepScroll = true; FR.route(); } });
+      return;
+    }
+    const r = o.aiRes; const top = FR.SPECIES[r.candidates[0].sp];
+    const confTxt = { high: 'A strong match on visible features. Still needs expert review.', moderate: 'A moderate match based on the photos and details you shared.', low: 'A weak match. More photos would help a lot.' };
+    app.innerHTML = head + `
+      <p class="small" style="margin:22px 0 4px">Possible match</p>
+      <h2 class="taxon" style="font-size:clamp(34px,4vw,48px)">${esc(top.name)}</h2>
+      <p class="small" style="margin:6px 0 14px">${confTxt[r.candidates[0].conf]}</p>
+      <div style="display:grid;gap:10px">${r.candidates.map((c, i) => { const s = FR.SPECIES[c.sp]; return `<a class="cand${i ? '' : ' top'}" href="#sp-${c.sp}"><span class="ph"><img src="${FR.spImg(s)}" alt=""></span><span><b>${esc(s.name)}</b><span class="small" style="display:block">${esc(s.common)}</span><span class="meter ${c.conf}" aria-label="${FR.CONF[c.conf]}"><i></i><i></i><i></i></span></span><span class="small">${FR.CONF[c.conf]}</span></a>`; }).join('')}</div>
+      <div id="live"></div>
+      <h3 style="margin:30px 0 12px;display:flex;gap:10px;align-items:center">${ic('search')}What we noticed</h3>
+      <ul class="looks">${r.features.map(f => `<li>${ic('check', 2)}<span>${esc(f)}</span></li>`).join('')}</ul>
+      ${r.missing.length ? `<h3 style="margin:30px 0 12px;display:flex;gap:10px;align-items:center">${ic('camera')}What would help</h3><div class="card" style="padding:16px"><div class="need">${r.missing.map(m => `<div><i>${ic(m[0])}</i><span><b>${esc(m[1])}</b><span class="small" style="display:block">${esc(m[2])}</span></span></div>`).join('')}</div><button class="btn btn-line btn-block" id="addp" style="margin-top:14px">${ic('image')}Add a photo</button></div>` : ''}
+      <div class="warn" style="margin:22px 0">${ic('alert', 1.8)}<div>AI cannot confirm a species or whether a mushroom is safe to eat. Wait for expert review.</div></div>
+      <div style="display:grid;gap:10px"><button class="btn btn-ochre btn-block" id="req">${ic('users', 2)}Request expert review</button><button class="btn btn-line btn-block" id="unid">${ic('save')}Save as unidentified</button><button class="btn btn-line btn-block" id="liveB" hidden>${ic('spark')}Run live AI check (beta)</button></div>
+      </div>
+      <aside class="preview"><div class="panel"><h3>Status</h3><ol class="timeline"><li class="done"><i>${ic('check', 2.4)}</i><div>Submitted<small>${esc(o.submitted || FR.fmtD(o.date))}</small></div></li><li class="ai"><i>${ic('spark', 2)}</i><div>AI suggested<small>Provisional, not verified</small></div></li><li><i>${ic('clock', 2)}</i><div>Awaiting expert review<small>Usually within a few days (example)</small></div></li><li><i>${ic('shield', 2)}</i><div>Expert verified<small>Shown on the public map as verified</small></div></li></ol></div>
+      <div class="notice">${ic('info')}In production this screen calls a secure server endpoint. No AI keys live in the app.</div></aside></div>`;
+    $('#req').onclick = () => { o.status = 'review'; o.reqReview = FR.nowStamp(); FR.save(); location.hash = 'sent-' + o.id; };
+    $('#unid').onclick = () => { o.status = 'review'; o.unidentified = true; FR.save(); FR.toast('Saved as unidentified — still visible to reviewers', 'save'); location.hash = 'mine'; };
+    if ($('#addp')) $('#addp').onclick = () => { const fi = $('#fileIn'); fi.value = ''; fi.onchange = () => { const f = fi.files[0]; if (!f || !/^image\//.test(f.type)) return FR.toast('That file isn’t an image.', 'alert'); const rd = new FileReader(); rd.onload = () => { const slot = o.photos.findIndex(p => !p); const at = slot < 0 ? o.photos.length : slot; o.photos[at] = { src: rd.result, label: SLOTS[at] ? SLOTS[at][0] : 'Extra' }; o.boost = true; o.aiPending = true; FR.save(); FR.route(); }; rd.readAsDataURL(f); }; fi.click(); };
+    liveAI(o);
+  };
+
+  /* optional live analysis through the artifact's Claude capability (falls back silently) */
+  async function liveAI(o) {
+    let sample = null;
+    try { sample = window.claude && window.claude.use ? await window.claude.use('sample') : null; } catch (e) { sample = null; }
+    const b = $('#liveB'); if (!sample || !b) return;
+    let lim = {}; try { lim = await sample.limits(); } catch (e) { }
+    if (!lim || !lim.images) return;
+    b.hidden = false;
+    b.onclick = async () => {
+      b.disabled = true; b.innerHTML = '<span class="spin" style="width:18px;height:18px;border-width:2px;border-color:rgba(19,32,25,.2);border-top-color:var(--forest)"></span>Analysing photos…';
+      try {
+        const blobs = [];
+        for (const p of o.photos.filter(Boolean).slice(0, 3)) blobs.push(await (await fetch(p.src)).blob());
+        const prompt = `You are assisting a fungi recording project in Sri Lanka. Look at the attached photos of ONE wild organism (likely a fungus; could be a slime mould or lichen). Context: substrate "${o.substrate}", habitat "${o.habitat}", district "${o.district}". Notes: "${(o.notes || '').slice(0, 300)}".
+Return ONLY JSON: {"candidates":[{"taxon":"Genus or Genus species","common":"short common name or empty","confidence":"low|moderate|high","reason":"one short sentence on visible features"}],"missing":["short request for a better photo"],"caution":"one short sentence"}
+Give 2-3 candidates at genus level unless species is very clear. Be honest about uncertainty. Never state or imply anything is edible or safe to eat.`;
+        const res = await sample(prompt, { images: blobs, modelTier: 'default' });
+        const txt = res.text || ''; const j = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
+        const box = document.createElement('div'); box.className = 'idbox ai fade-in'; box.style.marginTop = '14px';
+        box.innerHTML = `<h4>${ic('spark', 2)}Live AI check (beta) · not verified</h4>` + (j.candidates || []).slice(0, 3).map(c => `<div style="padding:8px 0;border-top:1px solid rgba(185,128,31,.25)"><b style="font-size:20px">${esc(c.taxon)}</b> <span class="small">${esc(c.common || '')} · ${esc(c.confidence || '')}</span><div class="small">${esc(c.reason || '')}</div></div>`).join('') + (j.missing && j.missing.length ? `<div class="small" style="margin-top:8px"><b>Would help:</b> ${j.missing.map(esc).join('; ')}</div>` : '') + `<div class="small" style="margin-top:8px">${esc(j.caution || 'Expert review required. Never eat a wild mushroom based on a photo.')}</div>`;
+        $('#live').appendChild(box); b.remove();
+      } catch (e) { b.disabled = false; b.innerHTML = ic('spark') + 'Run live AI check (beta)'; FR.toast(e && e.code === 'not_granted' ? 'Live AI not allowed in this view' : 'Live check unavailable right now', 'alert'); if (e && e.code === 'not_granted') b.remove(); }
+    };
+  }
+
+  /* ---------------- SUCCESS ---------------- */
+  V.sent = (app, id) => {
+    const o = FR.st.mine.find(x => x.id === id); if (!o) { location.hash = 'mine'; return; }
+    FR.title = 'Sent for review';
+    const top = FR.SPECIES[(o.ai || [])[0]] || {};
+    app.innerHTML = `<section class="sent"><div class="sent-in">
+      <div class="burst" aria-hidden="true"><i>${ic('check', 2.6)}</i></div>
+      <h1>Sent to the review team</h1>
+      <p class="lede" style="margin:12px auto 0;text-align:center">Your find from ${esc(o.district || 'Sri Lanka')} District is in the queue. You’ll see the expert result in My finds.</p>
+      <div class="card sent-card"><div class="ph"><img src="${esc(FR.thumb(o))}" alt=""></div><div><b class="num">${esc(o.id)}</b><div class="small">${FR.fmtD(o.date)} · ${o.photos.filter(Boolean).length} photos · ${o.hide ? 'exact location hidden' : 'exact location public'}</div><div style="margin-top:8px">${FR.chip('review')}</div>${top.name ? `<div class="small" style="margin-top:8px">AI suggestion: <i>${esc(top.name)}</i> (not verified)</div>` : ''}</div></div>
+      <ol class="timeline" style="max-width:420px;margin:24px auto 0"><li class="done"><i>${ic('check', 2.4)}</i><div>Submitted</div></li><li class="ai"><i>${ic('spark', 2)}</i><div>AI suggestion added</div></li><li><i>${ic('clock', 2)}</i><div>Expert review next</div></li></ol>
+      <div class="row" style="justify-content:center;margin-top:28px"><a class="btn btn-ochre" href="#record">${ic('plus', 2)}Record another find</a><a class="btn btn-line" href="#mine">View my finds</a></div>
+    </div></section>`;
+  };
+
+  /* ---------------- MY FINDS ---------------- */
+  FR.myObs = () => FR.st.mine.map(o => FR.st.ov[o.id] ? Object.assign({}, o, FR.st.ov[o.id]) : o).concat(FR.allObs().filter(o => o.by === ME && !FR.st.mine.some(m => m.id === o.id)));
+  V.mine = (app) => {
+    if (!FR.need('contributor', app)) return;
+    FR.title = 'My finds';
+    const mine = FR.myObs(); const saved = FR.st.saved.map(FR.get).filter(Boolean);
+    const tabs = [['all', 'All'], ['draft', 'Drafts'], ['rev', 'In review'], ['verified', 'Verified'], ['saved', 'Saved']];
+    const sel = { all: mine.filter(o => o.status !== 'draft'), draft: mine.filter(o => o.status === 'draft'), rev: mine.filter(o => ['ai', 'review', 'evidence'].includes(o.status)), verified: mine.filter(o => o.status === 'verified'), saved };
+    let tab = FR.mineTab || 'all';
+    app.innerHTML = `<section class="page-top grain paper" style="padding-bottom:28px"><div class="wrap">
+      <div class="between"><h1 style="font-size:clamp(40px,5vw,72px)">My finds</h1><a class="btn btn-ochre" href="#record">${ic('plus', 2)}Record a find</a></div>
+      <div class="kpis" style="margin-top:26px"><div class="kpi"><span>Submitted</span><b class="num">${sel.all.length}</b></div><div class="kpi"><span>Expert verified</span><b class="num">${sel.verified.length}</b></div><div class="kpi"><span>In review</span><b class="num">${sel.rev.length}</b></div><div class="kpi"><span>Drafts</span><b class="num">${sel.draft.length}</b></div></div>
+    </div></section>
+    <section class="band tight"><div class="wrap mine-grid">
+      <div><div class="pills" id="mt" style="margin-bottom:16px">${tabs.map(t => `<button class="pill${t[0] === tab ? ' on' : ''}" data-t="${t[0]}">${t[1]} <span class="small num" style="color:inherit;opacity:.7">${sel[t[0]].length}</span></button>`).join('')}</div><div class="mine-list" id="ml"></div></div>
+      <aside class="side-card"><div class="row" style="justify-content:space-between;margin-bottom:10px"><b style="font-family:var(--serif);font-size:20px;font-weight:450">My map</b><span class="small">${new Set(sel.all.map(o => o.district)).size} districts</span></div><div class="fig" id="mm"></div></aside>
+    </div></section>${FR.footer()}`;
+    const draw = () => {
+      const L = sel[tab];
+      $('#ml').innerHTML = L.length ? L.map(o => {
+        if (o.status === 'draft') return `<div class="oc" style="cursor:default"><span class="ph">${o.photos && o.photos.find(Boolean) ? `<img src="${esc(o.photos.find(Boolean).src)}" alt="">` : ''}</span><span><b style="font-style:normal">Unsubmitted find</b>${FR.chip('draft')}<span class="meta"><span>${ic('image')}${o.photos.filter(Boolean).length}/3 photos</span><span>${ic('pin')}${esc(o.district || 'No location')}</span></span></span><span class="row" style="gap:6px"><a class="btn btn-forest btn-sm" href="#record-${o.id}">Resume</a><button class="ibtn" data-del="${o.id}" aria-label="Delete draft">${ic('trash')}</button></span></div>`;
+        const extra = o.status === 'evidence' ? `<div class="notice" style="margin:-4px 0 4px;background:#f5dccf;color:#8a3d1d">${ic('camera')}${esc(o.note || 'More photos requested')}</div>` : '';
+        const href = o.aiRes && o.status === 'ai' ? '#ai-' + o.id : '#obs-' + o.id;
+        return FR.obsCard(o).replace(`href="#obs-${o.id}"`, `href="${href}"`) + extra;
+      }).join('') : `<div class="empty">${ic(tab === 'saved' ? 'save' : 'mush')}<b>${tab === 'saved' ? 'Nothing saved yet' : tab === 'draft' ? 'No drafts' : 'No finds here yet'}</b>${tab === 'saved' ? 'Tap Save on any sighting to keep it here.' : 'Your next walk could change that.'}<div style="margin-top:14px"><a class="btn btn-ochre btn-sm" href="${tab === 'saved' ? '#explore' : '#record'}">${tab === 'saved' ? 'Explore sightings' : 'Record a find'}</a></div></div>`;
+      $$('[data-del]').forEach(b => b.onclick = () => { FR.dialog(`<h3>Delete this draft?</h3><p class="small">Photos and details in this draft will be removed.</p><div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn btn-line" data-close>Cancel</button><button class="btn btn-forest" id="dd">${ic('trash')}Delete</button></div>`, box => { box.querySelector('#dd').onclick = () => { FR.st.mine = FR.st.mine.filter(x => x.id !== b.dataset.del); FR.save(); FR.closeDlg(); FR.toast('Draft deleted', 'trash'); FR.route(); }; }); });
+    };
+    $$('#mt .pill').forEach(b => b.onclick = () => { tab = FR.mineTab = b.dataset.t; $$('#mt .pill').forEach(x => x.classList.toggle('on', x === b)); draw(); });
+    draw();
+    FR.svgMap($('#mm'), { obs: sel.all.filter(o => o.lat != null), theme: 'dark', onPin: id => location.hash = 'obs-' + id });
+  };
+
+  /* ---------------- PROFILE ---------------- */
+  V.profile = (app) => {
+    if (!FR.need('contributor', app)) return;
+    FR.title = 'Profile';
+    const mine = FR.myObs().filter(o => o.status !== 'draft'); const ver = mine.filter(o => o.status === 'verified');
+    const p = FR.st.prefs;
+    const sw = (k, t, s, i) => `<button class="switch-row light-sw" role="switch" aria-checked="${!!p[k]}" data-k="${k}"><span style="display:flex;gap:14px;align-items:center">${ic(i)}<span class="t"><b>${t}</b><span>${s}</span></span></span><span class="sw"></span></button>`;
+    app.innerHTML = `<section class="page-top grain paper" style="padding-bottom:36px"><div class="wrap">
+      <div class="prof-head"><div class="avatar">RA</div><div><h1 style="font-size:clamp(36px,4.4vw,60px)">${ME}</h1><p class="small" style="margin:6px 0 0">Sample contributor · Kandy · joined 2025 <span class="demo">SAMPLE ACCOUNT</span></p></div>
+      <div class="row"><a class="btn btn-line" href="#mine">${ic('list')}My finds</a><a class="btn btn-ochre" href="#record">${ic('plus', 2)}Record</a></div></div>
+      <div class="kpis" style="margin-top:28px"><div class="kpi"><span>Observations</span><b class="num">${mine.length}</b></div><div class="kpi"><span>Verified discoveries</span><b class="num">${ver.length}</b></div><div class="kpi"><span>Districts</span><b class="num">${new Set(mine.map(o => o.district)).size}</b></div><div class="kpi"><span>Genera</span><b class="num">${new Set(ver.map(o => o.sp)).size}</b></div></div>
+    </div></section>
+    <section class="band tight"><div class="wrap mine-grid">
+      <div>
+        <h2 style="font-size:clamp(26px,3vw,38px);margin-bottom:16px">Verified discoveries</h2>
+        ${ver.length ? `<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr))">${ver.map(o => FR.findCard(o).replace('class="find"', 'class="find" style="width:auto"')).join('')}</div>` : `<div class="empty">${ic('shield')}<b>No verified finds yet</b>Once a reviewer confirms a record it appears here.</div>`}
+      </div>
+      <aside>
+        <div class="panel"><h3>Privacy</h3>
+          ${sw('hide', 'Hide exact locations by default', 'Public pins show an approximate area.', 'eyeoff')}
+          ${sw('showName', 'Show my name on public records', 'Otherwise records show “Contributor”.', 'user')}
+          ${sw('contact', 'Let the research team contact me', 'About my records only.', 'mail')}
+          ${sw('notify', 'Email me when a find is reviewed', 'One message per review.', 'shield')}
+        </div>
+        <div class="panel"><h3>Your data</h3><p class="small">A copy of everything you have submitted.</p><button class="btn btn-line btn-sm" id="dl">${ic('down')}Download my data</button></div>
+        <div class="panel" style="border-color:rgba(162,79,44,.3)"><h3 style="color:var(--rust)">Delete account</h3><p class="small">Removes your profile. This can’t be undone.</p><button class="btn btn-line btn-sm" id="del" style="color:var(--rust);border-color:rgba(162,79,44,.45)">${ic('trash')}Delete my account</button></div>
+      </aside>
+    </div></section>${FR.footer()}`;
+    $$('[data-k]').forEach(b => b.onclick = () => { p[b.dataset.k] = !p[b.dataset.k]; b.setAttribute('aria-checked', p[b.dataset.k]); FR.save(); FR.toast('Privacy setting saved', 'lock'); });
+    $('#dl').onclick = () => FR.download('fungal-roots-my-data.json', JSON.stringify({ user: ME, note: 'Sample prototype export', observations: mine.map(o => ({ id: o.id, date: o.date, district: o.district, place: o.place, lat: o.lat, lon: o.lon, status: o.status, habitat: o.habitat, substrate: o.substrate })) }, null, 2), 'application/json');
+    $('#del').onclick = () => FR.dialog(`<h3>Delete your account?</h3><p class="small">In production this removes your profile and asks whether to keep anonymised records for research. In this prototype it clears your demo data and signs you out.</p><div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn btn-line" data-close>Cancel</button><button class="btn btn-forest" id="dx">Delete demo data</button></div>`, box => box.querySelector('#dx').onclick = () => { FR.st.mine = []; FR.st.saved = []; FR.save(); FR.closeDlg(); FR.setRole('visitor', true); });
+  };
+})(window.FR);

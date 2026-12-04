@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: fungal-roots-prototype
+    runtime: static
+    buildCommand: ""
+    staticPublishPath: .
+    pullRequestPreviewsEnabled: false
+    headers:
+      - path: /img/*
+        name: Cache-Control
+        value: public, max-age=604800
+      - path: /data/*
+        name: Cache-Control
+        value: no-cache

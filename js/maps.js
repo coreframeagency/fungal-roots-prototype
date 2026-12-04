@@ -1,0 +1,173 @@
+/* Fungal Roots — maps: real district geometry, MapLibre GL (3D), SVG fallback */
+(function (FR) {
+  const B = { w: 79.5, e: 82.0, s: 5.85, n: 9.9 };
+  const K = Math.cos(7.8 * Math.PI / 180);
+  FR.BOUNDS = [[B.w, B.s], [B.e, B.n]];
+  const px = (lon, lat) => [(lon - B.w) * K * 100, (B.n - lat) * 100];
+  FR.px = px;
+  const VBW = (B.e - B.w) * K * 100, VBH = (B.n - B.s) * 100;
+  let pathCache = null;
+  FR.districtPaths = () => {
+    if (pathCache) return pathCache;
+    pathCache = FR.districts.features.map(f => {
+      const g = f.geometry, polys = g.type === 'MultiPolygon' ? g.coordinates : [g.coordinates];
+      const d = polys.map(p => p.map(r => 'M' + r.map(c => px(c[0], c[1]).map(v => v.toFixed(2)).join(',')).join('L') + 'Z').join('')).join('');
+      return { name: f.properties.name, d };
+    });
+    return pathCache;
+  };
+  /* point in polygon → district name */
+  FR.districtOf = (lon, lat) => {
+    const inR = (r) => { let ins = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const xi = r[i][0], yi = r[i][1], xj = r[j][0], yj = r[j][1]; if ((yi > lat) !== (yj > lat) && lon < (xj - xi) * (lat - yi) / (yj - yi) + xi) ins = !ins; } return ins; };
+    for (const f of FR.districts.features) { const g = f.geometry, polys = g.type === 'MultiPolygon' ? g.coordinates : [g.coordinates]; for (const p of polys) if (inR(p[0])) return f.properties.name; }
+    return null;
+  };
+  FR.PROVINCE = { Colombo: 'Western', Gampaha: 'Western', Kalutara: 'Western', Kandy: 'Central', Matale: 'Central', 'Nuwara Eliya': 'Central', Galle: 'Southern', Matara: 'Southern', Hambantota: 'Southern', Jaffna: 'Northern', Kilinochchi: 'Northern', Mannar: 'Northern', Vavuniya: 'Northern', Mullaitivu: 'Northern', Batticaloa: 'Eastern', Ampara: 'Eastern', Trincomalee: 'Eastern', Kurunegala: 'North Western', Puttalam: 'North Western', Anuradhapura: 'North Central', Polonnaruwa: 'North Central', Badulla: 'Uva', Monaragala: 'Uva', Ratnapura: 'Sabaragamuwa', Kegalle: 'Sabaragamuwa' };
+  FR.centroids = () => {
+    if (FR._cent) return FR._cent;
+    FR._cent = {};
+    FR.districts.features.forEach(f => {
+      const g = f.geometry, polys = g.type === 'MultiPolygon' ? g.coordinates : [g.coordinates];
+      let best = polys[0][0], ba = 0;
+      polys.forEach(p => { const r = p[0]; let a = 0; for (let i = 0; i < r.length - 1; i++) a += r[i][0] * r[i + 1][1] - r[i + 1][0] * r[i][1]; if (Math.abs(a) > ba) { ba = Math.abs(a); best = r; } });
+      let x = 0, y = 0; best.forEach(c => { x += c[0]; y += c[1]; }); FR._cent[f.properties.name] = [x / best.length, y / best.length];
+    });
+    return FR._cent;
+  };
+
+  /* ---------- SVG map (mini maps + fallback) ---------- */
+  FR.svgMap = (el, o) => {
+    o = Object.assign({ theme: 'dark', obs: [], pins: true, focus: null, counts: null, interactive: false, onPin: null, point: null, pad: 8 }, o || {});
+    const T = o.theme === 'dark' ? { sea: 'transparent', land: '#2a5640', edge: 'rgba(246,241,230,.28)', hi: '#6f7f2e' } : { sea: 'transparent', land: '#e4dcc8', edge: 'rgba(19,32,25,.28)', hi: '#c5cfae' };
+    let vb = [-o.pad, -o.pad, VBW + o.pad * 2, VBH + o.pad * 2];
+    if (o.focus) { const [x, y] = px(o.focus[1], o.focus[0]); const s = o.focusSpan || 70; vb = [x - s / 2, y - s * .62, s, s * 1.24]; }
+    const max = o.counts ? Math.max(1, ...Object.values(o.counts)) : 1;
+    const fill = n => { if (!o.counts) return T.land; const c = o.counts[n] || 0; if (!c) return o.theme === 'dark' ? '#23493a' : '#efe9da'; const t = c / max; return o.theme === 'dark' ? `rgb(${Math.round(42 + t * 166)},${Math.round(86 + t * 62)},${Math.round(64 - t * 17)})` : `rgb(${Math.round(197 - t * 150)},${Math.round(207 - t * 120)},${Math.round(174 - t * 110)})`; };
+    const paths = FR.districtPaths().map(p => `<path class="d" d="${p.d}" style="fill:${fill(p.name)};stroke:${T.edge}"><title>${FR.esc(p.name)}${o.counts ? ' · ' + (o.counts[p.name] || 0) + ' records' : ''}</title></path>`).join('');
+    const r = (vb[2] / 120);
+    const pins = o.pins ? o.obs.map(ob => { const ll = FR.pubLL(ob); const [x, y] = px(ll[1], ll[0]); const c = (FR.STATUS[ob.status] || FR.STATUS.review).col; return `<g class="p" data-id="${ob.id}" tabindex="${o.interactive ? 0 : -1}" role="${o.interactive ? 'button' : 'img'}" aria-label="${FR.esc(FR.dispName(ob) + ', ' + ob.place)}"><circle r="${r * 2.4}" cx="${x}" cy="${y}" fill="${c}" opacity=".25"/><circle r="${r * 1.15}" cx="${x}" cy="${y}" fill="${c}" stroke="#fff" stroke-width="${r * .45}"/></g>`; }).join('') : '';
+    const pt = o.point ? (() => { const [x, y] = px(o.point[1], o.point[0]); return `<g><circle cx="${x}" cy="${y}" r="${r * 5}" fill="rgba(231,173,75,.25)"/><circle cx="${x}" cy="${y}" r="${r * 1.6}" fill="#e7ad4b" stroke="#fff" stroke-width="${r * .5}"/></g>`; })() : '';
+    el.innerHTML = `<svg class="svgmap" viewBox="${vb.join(' ')}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Map of Sri Lanka districts">${paths}${pins}${pt}</svg>`;
+    const svg = el.firstChild;
+    if (o.onPin) svg.addEventListener('click', e => { const g = e.target.closest('.p'); if (g) o.onPin(g.dataset.id, e); });
+    if (o.interactive) {
+      svg.addEventListener('keydown', e => { const g = e.target.closest('.p'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); o.onPin && o.onPin(g.dataset.id, e); } });
+      let drag = null; const cur = vb.slice();
+      const apply = () => svg.setAttribute('viewBox', cur.join(' '));
+      svg.addEventListener('pointerdown', e => { if (e.target.closest('.p')) return; drag = { x: e.clientX, y: e.clientY, v: cur.slice() }; svg.setPointerCapture(e.pointerId); });
+      svg.addEventListener('pointermove', e => { if (!drag) return; const s = cur[2] / svg.clientWidth; cur[0] = drag.v[0] - (e.clientX - drag.x) * s; cur[1] = drag.v[1] - (e.clientY - drag.y) * s; apply(); });
+      svg.addEventListener('pointerup', () => drag = null);
+      el.zoom = f => { const cx = cur[0] + cur[2] / 2, cy = cur[1] + cur[3] / 2; cur[2] *= f; cur[3] *= f; cur[0] = cx - cur[2] / 2; cur[1] = cy - cur[3] / 2; apply(); };
+      svg.addEventListener('wheel', e => { e.preventDefault(); el.zoom(e.deltaY > 0 ? 1.15 : .87); }, { passive: false });
+    }
+    return svg;
+  };
+
+  /* ---------- MapLibre ---------- */
+  FR.glOK = () => { try { if (!window.maplibregl) return false; const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; } };
+  const THEMES = {
+    night: { sea: '#0b1f17', land: '#1d4030', edge: 'rgba(246,241,230,.28)', ext: ['#2c5a40', '#8b9a45', '#e7ad4b'], heat: ['rgba(0,0,0,0)', 'rgba(111,127,46,.5)', '#8b9a45', '#d0942f', '#f6d58f'] },
+    paper: { sea: '#cfdcd3', land: '#f4eee0', edge: 'rgba(19,32,25,.32)', ext: ['#c5cfae', '#6f7f2e', '#16382a'], heat: ['rgba(0,0,0,0)', 'rgba(111,127,46,.35)', '#8b9a45', '#d0942f', '#a24f2c'] }
+  };
+  FR.circle = (lon, lat, m, n) => { n = n || 64; const pts = []; const dLat = m / 111320, dLon = m / (111320 * Math.cos(lat * Math.PI / 180)); for (let i = 0; i <= n; i++) { const a = i / n * 2 * Math.PI; pts.push([lon + dLon * Math.cos(a), lat + dLat * Math.sin(a)]); } return { type: 'Feature', geometry: { type: 'Polygon', coordinates: [pts] }, properties: {} }; };
+  const graticule = (step) => { const f = []; for (let x = 79.5; x <= 82; x += step) f.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[x, 5.8], [x, 10]] } }); for (let y = 5.8; y <= 10; y += step) f.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[79.4, y], [82.1, y]] } }); return { type: 'FeatureCollection', features: f }; };
+
+  FR.glMap = (el, opt) => new Promise(resolve => {
+    opt = Object.assign({ theme: 'night', grid: false }, opt || {});
+    if (!FR.glOK()) return resolve(null);
+    const T = THEMES[opt.theme];
+    let map, done = false;
+    const fail = () => { if (done) return; done = true; try { map && map.remove(); } catch (e) { } resolve(null); };
+    try {
+      map = new maplibregl.Map({
+        container: el, attributionControl: false, bounds: opt.center ? undefined : FR.BOUNDS, center: opt.center, zoom: opt.zoom, fitBoundsOptions: { padding: opt.pad || 40 }, maxBounds: [[77.5, 4.5], [84, 11.2]], minZoom: 6.2, maxZoom: 15.5, dragRotate: true, pitchWithRotate: true, maxPitch: 70,
+        style: { version: 8, sources: {}, layers: [{ id: 'sea', type: 'background', paint: { 'background-color': T.sea } }] }
+      });
+    } catch (e) { return fail(); }
+    const to = setTimeout(fail, 9000);
+    map.on('error', e => { if (!done && !map.loaded()) console.warn('map error', e && e.error); });
+    map.on('load', () => {
+      clearTimeout(to); if (done) return; done = true;
+      map.addSource('dist', { type: 'geojson', data: FR.districts });
+      if (opt.grid) { map.addSource('grat', { type: 'geojson', data: graticule(0.01) }); }
+      map.addLayer({ id: 'land', type: 'fill', source: 'dist', paint: { 'fill-color': T.land, 'fill-opacity': 1 } });
+      if (opt.grid) map.addLayer({ id: 'grat', type: 'line', source: 'grat', paint: { 'line-color': T.edge, 'line-width': .5, 'line-opacity': .45 } });
+      map.addLayer({ id: 'ext', type: 'fill-extrusion', source: 'dist', layout: { visibility: 'none' }, paint: { 'fill-extrusion-color': ['interpolate', ['linear'], ['coalesce', ['get', 'n'], 0], 0, T.land, 1, T.ext[0], 5, T.ext[1], 10, T.ext[2]], 'fill-extrusion-height': ['*', ['coalesce', ['get', 'n'], 0], 5200], 'fill-extrusion-base': 0, 'fill-extrusion-opacity': .92, 'fill-extrusion-vertical-gradient': true } });
+      map.addLayer({ id: 'edge', type: 'line', source: 'dist', paint: { 'line-color': T.edge, 'line-width': ['interpolate', ['linear'], ['zoom'], 6, .6, 11, 1.6] } });
+      map.addLayer({ id: 'hl', type: 'line', source: 'dist', filter: ['==', ['get', 'name'], ''], paint: { 'line-color': '#e7ad4b', 'line-width': 2.2 } });
+      map.__theme = opt.theme;
+      resolve(map);
+    });
+  });
+  FR.setTheme = (map, theme) => {
+    const T = THEMES[theme]; map.__theme = theme;
+    map.setPaintProperty('sea', 'background-color', T.sea); map.setPaintProperty('land', 'fill-color', T.land); map.setPaintProperty('edge', 'line-color', T.edge);
+    if (map.getLayer('grat')) map.setPaintProperty('grat', 'line-color', T.edge);
+    map.setPaintProperty('ext', 'fill-extrusion-color', ['interpolate', ['linear'], ['coalesce', ['get', 'n'], 0], 0, T.land, 1, T.ext[0], 5, T.ext[1], 10, T.ext[2]]);
+    if (map.getLayer('heat')) map.setPaintProperty('heat', 'heatmap-color', ['interpolate', ['linear'], ['heatmap-density'], 0, T.heat[0], .2, T.heat[1], .45, T.heat[2], .7, T.heat[3], 1, T.heat[4]]);
+  };
+  FR.setCounts = (map, counts) => {
+    const fc = { type: 'FeatureCollection', features: FR.districts.features.map(f => ({ type: 'Feature', geometry: f.geometry, properties: { name: f.properties.name, n: counts[f.properties.name] || 0 } })) };
+    map.getSource('dist').setData(fc);
+  };
+  FR.toFC = list => ({ type: 'FeatureCollection', features: list.map(o => { const ll = FR.pubLL(o); return { type: 'Feature', properties: { id: o.id, st: o.status }, geometry: { type: 'Point', coordinates: [ll[1], ll[0]] } }; }) });
+
+  /* observation layer: clustered HTML photo pins + heatmap */
+  FR.obsLayer = (map, opts) => {
+    opts = opts || {};
+    map.addSource('obs', { type: 'geojson', data: FR.toFC([]), cluster: true, clusterRadius: 46, clusterMaxZoom: 10 });
+    map.addSource('obsh', { type: 'geojson', data: FR.toFC([]) });
+    const T = THEMES[map.__theme];
+    map.addLayer({ id: 'heat', type: 'heatmap', source: 'obsh', layout: { visibility: 'none' }, paint: { 'heatmap-weight': 1, 'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 6, 1.2, 11, 3], 'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 6, 22, 11, 60], 'heatmap-opacity': .85, 'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'], 0, T.heat[0], .2, T.heat[1], .45, T.heat[2], .7, T.heat[3], 1, T.heat[4]] } });
+    map.addLayer({ id: 'obs-hit', type: 'circle', source: 'obs', paint: { 'circle-radius': 1, 'circle-opacity': 0 } });
+    const markers = {}; let onScreen = {}; let byId = {}; let hidden = false; let popup = null;
+    const mk = (props, coords) => {
+      let el;
+      if (props.cluster) {
+        el = document.createElement('button'); el.className = 'clus'; const n = props.point_count; el.style.setProperty('--s', (n < 5 ? 40 : n < 12 ? 50 : 60) + 'px'); el.textContent = n; el.setAttribute('aria-label', n + ' sightings, zoom in');
+        el.addEventListener('click', e => { e.stopPropagation(); map.getSource('obs').getClusterExpansionZoom(props.cluster_id).then(z => map.easeTo({ center: coords, zoom: z + .3, duration: 700 })).catch(() => map.easeTo({ center: coords, zoom: map.getZoom() + 2 })); });
+      } else {
+        const o = byId[props.id]; el = document.createElement('button'); el.className = 'pin ' + (o ? o.status : ''); el.setAttribute('aria-label', o ? FR.dispName(o) + ', ' + o.place : 'Sighting');
+        el.innerHTML = `<img src="${o ? FR.esc(FR.thumb(o)) : ''}" alt="">`;
+        el.addEventListener('click', e => { e.stopPropagation(); FR.openPop(map, o, coords); opts.onPick && opts.onPick(o); });
+        el.addEventListener('mouseenter', () => opts.onHover && opts.onHover(props.id, true));
+        el.addEventListener('mouseleave', () => opts.onHover && opts.onHover(props.id, false));
+      }
+      return new maplibregl.Marker({ element: el, anchor: props.cluster ? 'center' : 'bottom-left', offset: props.cluster ? [0, 0] : [-4, 4] }).setLngLat(coords);
+    };
+    const update = () => {
+      const fresh = {};
+      if (!map.style || !map.getSource('obs')) return;
+      if (!hidden) {
+        const feats = map.querySourceFeatures('obs');
+        for (const f of feats) {
+          const p = f.properties; const id = p.cluster ? 'c' + p.cluster_id : p.id; if (fresh[id]) continue;
+          let m = markers[id]; if (!m) { m = markers[id] = mk(p, f.geometry.coordinates); }
+          fresh[id] = m; if (!onScreen[id]) m.addTo(map);
+        }
+      }
+      for (const id in onScreen) if (!fresh[id]) onScreen[id].remove();
+      onScreen = fresh;
+    };
+    let raf = 0; const sched = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; update(); }); };
+    map.on('render', () => { try { if (map.getSource('obs') && map.isSourceLoaded('obs')) sched(); } catch (e) { } });
+    return {
+      set(list) { byId = {}; list.forEach(o => byId[o.id] = o); for (const k in markers) { markers[k].remove(); delete markers[k]; } onScreen = {}; map.getSource('obs').setData(FR.toFC(list)); map.getSource('obsh').setData(FR.toFC(list)); setTimeout(sched, 60); },
+      density(on) { map.setLayoutProperty('heat', 'visibility', on ? 'visible' : 'none'); },
+      hide(h) { hidden = h; sched(); },
+      highlight(id, on) { const m = markers[id]; if (m) m.getElement().classList.toggle('hl', on); },
+      focus(o) { const ll = FR.pubLL(o); map.flyTo({ center: [ll[1], ll[0]], zoom: Math.max(map.getZoom(), 10.5), duration: 900 }); setTimeout(() => FR.openPop(map, o, [ll[1], ll[0]]), 950); }
+    };
+  };
+  FR.openPop = (map, o, coords) => {
+    if (!o) return;
+    if (FR._pop) FR._pop.remove();
+    const html = `<div class="pop"><div class="ph"><img src="${FR.esc(FR.thumb(o))}" alt=""></div><div class="in"><b>${FR.esc(FR.dispName(o))}</b><div class="small">${FR.esc(o.place)} · ${FR.fmtD(o.date)}${o.sensitive ? ' · approx. location' : ''}</div><div class="row">${FR.chip(o.status)}<a class="btn btn-forest btn-sm" href="#obs-${o.id}">View ${FR.ic('ar')}</a></div></div></div>`;
+    const open = () => { FR._pop = new maplibregl.Popup({ offset: 34, maxWidth: '300px', closeButton: true }).setLngLat(coords).setHTML(html).addTo(map); };
+    if (window.innerWidth < 861) { map.easeTo({ center: coords, offset: [0, 120], duration: 450 }); setTimeout(open, 470); } else open();
+  };
+  FR.distLabels = (map, show) => {
+    if (!map.__labels) { const c = FR.centroids(); map.__labels = Object.keys(c).map(n => { const el = document.createElement('div'); el.className = 'dlabel'; el.textContent = n; return new maplibregl.Marker({ element: el }).setLngLat(c[n]); }); }
+    map.__labels.forEach(m => show ? m.addTo(map) : m.remove());
+  };
+})(window.FR);

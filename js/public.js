@@ -1,0 +1,478 @@
+/* Fungal Roots — public views */
+(function (FR) {
+  const { ic, esc, $, $$ } = FR;
+  const V = FR.views;
+
+  FR.footer = () => `<footer class="ft"><div class="wrap"><div class="cols">
+    <div><img src="img/logo-ivory.png" alt="Fungal Roots Sri Lanka" style="height:120px;width:auto;margin-bottom:18px"><p style="max-width:34ch;font-size:14.5px">A shared field record of the fungi of Sri Lanka, built by the people who find them.</p></div>
+    <div><h4>Explore</h4><a href="#explore">Sightings map</a><a href="#species">Species library</a><a href="#stories">Stories</a></div>
+    <div><h4>Take part</h4><a href="#record">Record a find</a><a href="#signin">Sign in</a><a href="#mine">My finds</a></div>
+    <div><h4>Organisation</h4><a href="#about">About</a><a href="#brand">Brand system</a><a href="#dashboard">Research portal</a></div>
+  </div><div class="disc"><span>Prototype. Every sighting, person, date, count and story shown is sample data, not Fungal Roots records.</span><span>District boundaries: geoBoundaries (CC BY 4.0). Never eat a wild mushroom based on a photo or AI suggestion.</span></div></div></footer>`;
+
+  /* ---------------- HOME ---------------- */
+  V.home = (app) => {
+    const all = FR.allObs(); const dists = new Set(all.map(o => o.district)); const ver = all.filter(o => o.status === 'verified').length;
+    const latest = all.slice(0, 10);
+    const st = FR.STORIES;
+    app.innerHTML = `
+    <section class="hero" id="hero">
+      <picture><img src="img/hero.jpg" alt="Fungal Roots Sri Lanka logo over moss-covered rocks" fetchpriority="high"></picture>
+      
+      <div class="hero-ui">
+        <div class="hero-card glass-d fade-in">
+          <span class="demo dk">Prototype with sample data</span>
+          <h1>Record and map the fungi of Sri Lanka</h1>
+          <p>Photograph a find, pin where it grows, and the Fungal Roots team confirms what it is.</p>
+          <div class="row"><a class="btn btn-ochre" href="#record">${ic('plus', 2)}Record a find</a><a class="btn btn-glass" href="#explore">${ic('map')}Explore the map</a></div>
+        </div>
+        <a class="hero-map glass-d fade-in" href="#explore" aria-label="Open the sightings map">
+          <div class="row"><b style="font-family:var(--serif);font-weight:450;font-size:19px">Sightings across Sri Lanka</b></div>
+          <div class="fig" id="heroMap"></div>
+          <div class="row small" style="color:rgba(255,255,255,.8)"><span class="num">${all.length} sightings · ${dists.size} districts</span></div>
+        </a>
+      </div>
+      <div class="scrollcue" aria-hidden="true"></div>
+    </section>
+
+    <section class="band">
+      <div class="wrap">
+        <div class="between" style="margin-bottom:28px"><h2>Latest sightings</h2>
+        <div class="row"><div class="carousel-ctl"><button class="ibtn" id="cPrev" aria-label="Previous">${ic('cl')}</button><button class="ibtn" id="cNext" aria-label="Next">${ic('cr')}</button></div><a class="btn btn-line btn-sm" href="#explore">View all</a></div></div>
+      </div>
+      <div class="scroll-x" id="finds" style="padding:0 max(4vw,18px)">${latest.map(FR.findCard).join('')}</div>
+    </section>
+
+    <section class="band tight"><div class="wrap">
+      <h2 style="margin-bottom:28px">How to record a find</h2>
+      <div class="bento">
+        <div class="tile t-a"><div class="ph"><img src="img/hands.jpg" alt="Hands holding wild mushrooms" loading="lazy"></div><div class="txt glass-d"><span class="step">One</span><h3>Photograph it</h3><p>Top, underside, habitat.</p></div></div>
+        <div class="tile t-b" style="background:var(--forest)"><div class="fig" id="howMap" style="position:absolute;inset:0"></div><div class="txt glass-d"><span class="step">Two</span><h3>Pin where it grows</h3><p>GPS or a manual pin. Hide exact spots if sensitive.</p></div></div>
+        <div class="tile t-c"><div class="ph"><img src="img/gills-v.jpg" alt="Close-up of mushroom gills" loading="lazy"></div><div class="txt glass-d"><span class="step">Three</span><h3>Get it confirmed</h3><p>AI suggests. Experts verify.</p></div></div>
+      </div>
+    </div></section>
+
+    <section class="band on-dark grain" style="margin-top:clamp(40px,6vw,80px)"><div class="wrap mapband">
+      <div>
+        <h2>Sightings by district</h2>
+        <div class="stats"><div><b class="num">${all.length}</b><span>sightings</span></div><div><b class="num">${dists.size}<small style="font-size:.45em;opacity:.6">/25</small></b><span>districts</span></div><div><b class="num">${Math.round(ver / all.length * 100)}%</b><span>expert verified</span></div></div>
+        <p class="small" style="margin-bottom:24px">Counts come from the sample dataset.</p>
+        <div class="row"><a class="btn btn-glass" href="#explore">${ic('map')}Open the map</a><a class="btn btn-glass" href="#species">${ic('mush')}Species library</a></div>
+      </div>
+      <div class="fig" id="bandMap"></div>
+    </div></section>
+
+    <section class="band"><div class="wrap">
+      <div class="between" style="margin-bottom:28px"><h2>Stories</h2><a class="btn btn-line btn-sm" href="#stories">All stories ${ic('ar')}</a></div>
+      <div class="ed-grid">
+        ${storyCard(st[1], 's-1 big')}
+        <div class="s-stack">${storyCard(st[4], '')}${storyCard(st[3], '')}</div>
+      </div>
+    </div></section>
+
+    <section class="band tight"><div class="wrap"><div class="warn" style="padding:22px 24px">${ic('alert', 1.8)}<div><b style="font-size:18px;display:block;margin-bottom:4px">Look, photograph, never taste.</b>Photo identification, AI or expert, cannot tell you a wild mushroom is safe to eat.</div></div></div></section>
+    ${FR.footer()}`;
+    FR.heroEl = $('#hero');
+    FR.svgMap($('#heroMap'), { obs: all, theme: 'dark', pad: 4 });
+    FR.svgMap($('#bandMap'), { obs: all, theme: 'dark', counts: count(all, 'district') });
+    FR.svgMap($('#howMap'), { obs: [], pins: false, theme: 'dark', focus: [7.3, 80.64], focusSpan: 60, point: [7.3, 80.64] });
+    const sc = $('#finds'); const step = () => (sc.firstElementChild ? sc.firstElementChild.offsetWidth + 16 : 300);
+    $('#cPrev').onclick = () => sc.scrollBy({ left: -step(), behavior: 'smooth' });
+    $('#cNext').onclick = () => sc.scrollBy({ left: step(), behavior: 'smooth' });
+    sc.addEventListener('keydown', e => { if (e.key === 'ArrowRight') $('#cNext').click(); if (e.key === 'ArrowLeft') $('#cPrev').click(); });
+  };
+  function count(list, k) { const c = {}; list.forEach(o => c[o[k]] = (c[o[k]] || 0) + 1); return c; }
+  FR.count = count;
+  function storyCard(s, cls) { return `<a class="story ${cls.replace('big', '').trim()} ${cls.includes('big') ? 'big' : ''}" href="#story-${s.id}"><img src="img/${s.img}.jpg" alt="" loading="lazy"><div class="in"><span class="cat">${esc(s.cat)}</span><h3>${esc(s.title)}</h3>${cls.includes('big') ? `<p>${esc(s.dek)}</p>` : ''}</div></a>`; }
+
+  /* ---------------- EXPLORE ---------------- */
+  V.explore = (app) => {
+    FR.title = 'Explore';
+    const all = FR.allObs();
+    const dnames = FR.districts.features.map(f => f.properties.name).sort();
+    const opt = (v, l) => `<option value="${esc(v)}">${esc(l)}</option>`;
+    app.innerHTML = `<section class="explore" id="ex">
+      <aside class="ex-panel" id="exPanel" aria-label="Sightings">
+        <button class="sheet-handle" id="sheetH" aria-label="Expand or collapse results"></button>
+        <h1>Explore sightings</h1>
+        <div class="search">${ic('search')}<input id="q" type="search" placeholder="Species, place or district" aria-label="Search sightings" autocomplete="off"></div>
+        <div class="seg ex-seg" style="margin-top:12px" role="group" aria-label="View"><button aria-pressed="true" data-v="map">${ic('map')}Map</button><button aria-pressed="false" data-v="list">${ic('grid')}Gallery</button></div>
+        <div class="filters" id="filters">
+          <div class="f-row"><label for="fD">${ic('pin')}District</label><select id="fD">${opt('', 'All districts')}${dnames.map(n => opt(n, n)).join('')}</select></div>
+          <div class="f-row"><label for="fT">${ic('cal')}Date</label><select id="fT">${opt('', 'Any time')}${opt('90', 'Last 90 days')}${opt('2026', '2026')}${opt('2025', '2025')}${opt('sw', 'SW monsoon (May–Sep)')}${opt('ne', 'NE monsoon (Dec–Feb)')}</select></div>
+          <div class="f-row"><label for="fS">${ic('shield')}Status</label><select id="fS">${opt('', 'All statuses')}${Object.keys(FR.STATUS).filter(k => !['draft', 'duplicate'].includes(k)).map(k => opt(k, FR.STATUS[k].t)).join('')}</select></div>
+          <div class="f-row"><label for="fH">${ic('tree')}Habitat</label><select id="fH">${opt('', 'All habitats')}${FR.HABITATS.map(h => opt(h, h)).join('')}</select></div>
+          <div class="f-row"><label for="fP">${ic('mush')}Species</label><select id="fP">${opt('', 'All species')}${Object.keys(FR.SPECIES).map(k => opt(k, FR.SPECIES[k].name)).join('')}</select></div>
+        </div>
+        <div class="ex-head"><span><b id="cnt" class="num">${all.length}</b> <span class="small">sightings</span> <span class="demo">Sample data</span></span><span class="row" style="gap:6px"><button class="btn btn-line btn-sm" id="clr" hidden>${ic('x')}Clear</button><button class="btn btn-forest btn-sm sh" id="shB">${ic('list')}<span>List</span></button></span></div>
+        <div class="ex-list" id="list" role="list"></div>
+      </aside>
+      <div class="ex-map">
+        <div class="mapc" id="mapc"></div>
+        <div class="loading" id="mload"><div style="display:grid;gap:12px;justify-items:center;color:rgba(255,255,255,.7);font-size:14px"><div class="spin"></div>Loading map</div></div>
+        <div class="ex-mobile-top"><div class="search">${ic('search')}<input id="q2" type="search" placeholder="Search sightings" aria-label="Search sightings" autocomplete="off"></div><button class="ibtn" id="fBtn" aria-label="Filters" aria-expanded="false">${ic('filter')}<span class="fcount" id="fc"></span></button><button class="ibtn" id="lBtn" aria-label="Map layers" aria-expanded="false" aria-controls="layers">${ic('layers')}</button></div>
+        <div class="mctl tr">
+          <div class="lcard glass-f" id="layers">
+            <div class="lc-head"><b>Map layers</b><div class="stylesw" role="group" aria-label="Map style"><button aria-pressed="true" data-th="night">${ic('moon')}Night</button><button aria-pressed="false" data-th="paper">${ic('sun')}Paper</button></div></div>
+            <div class="ltiles">
+              <button class="ltile" aria-pressed="true" data-l="districts"><span class="pv" data-pv="districts"></span><span class="lt"><b>Districts</b><small>Boundaries, labels</small></span><i class="ck">${ic('check', 3)}</i></button>
+              <button class="ltile" aria-pressed="false" data-l="density"><span class="pv" data-pv="density"></span><span class="lt"><b>Density</b><small>Where finds cluster</small></span><i class="ck">${ic('check', 3)}</i></button>
+              <button class="ltile" aria-pressed="false" data-l="relief"><span class="pv" data-pv="relief"></span><span class="lt"><b>3D relief</b><small>Height = sightings</small></span><i class="ck">${ic('check', 3)}</i></button>
+              <button class="ltile" aria-pressed="false" data-l="sat"><span class="pv pv-sat"></span><span class="lock">Needs key</span><span class="lt"><b>Satellite</b><small>Production only</small></span></button>
+            </div>
+            <button class="tourb" id="tourB" aria-pressed="false">${ic('nav', 2)}<span>Fly-through tour</span></button>
+          </div>
+        </div>
+        <div class="mctl br"><div class="zoom glass-f"><button id="zi" aria-label="Zoom in">${ic('add', 2)}</button><button id="zo" aria-label="Zoom out">${ic('minus', 2)}</button><button id="zr" aria-label="Reset view">${ic('target')}</button><button id="zme" aria-label="Near me">${ic('gps')}</button></div></div>
+        <div class="mctl bl"><div class="legend glass-f">${['verified', 'ai', 'review', 'evidence'].map(k => `<span><i style="background:${FR.STATUS[k].col}"></i>${FR.STATUS[k].t}</span>`).join('')}<span style="opacity:.6;font-size:13px;margin-top:4px">Boundaries: geoBoundaries, CC BY 4.0</span></div></div>
+        <div class="map-note glass-d" id="mnote"></div>
+      </div>
+      <div class="fsheet" id="fsheet" role="dialog" aria-modal="true" aria-label="Filters"><div class="fs-box"><div class="fs-head"><h3>Filters</h3><button class="ibtn" id="fsX" aria-label="Close filters">${ic('x')}</button></div><div id="fslot"></div><div class="fs-foot"><button class="btn btn-line" id="fsClr">Clear all</button><button class="btn btn-ochre" id="fsGo">Show <span id="fsN" class="num">${all.length}</span> sightings</button></div></div></div>
+    </section>`;
+    document.body.classList.add('ex-page');
+    FR.cleanup.push(() => document.body.classList.remove('ex-page'));
+    FR.forceTone = 'light';
+    const el = id => document.getElementById(id);
+    const panel = el('exPanel');
+    const mob = () => matchMedia('(max-width:860px)').matches;
+    if (mob()) panel.classList.add('min');
+    let filtered = all, map = null, layer = null, svgEl = null, listMode = false;
+    const f = { q: '', d: '', t: '', s: '', h: '', p: '' };
+    const today = FR.parseD(FR.today());
+    const match = o => {
+      if (f.d && o.district !== f.d) return false;
+      if (f.s && o.status !== f.s) return false;
+      if (f.h && o.habitat !== f.h) return false;
+      if (f.p && o.sp !== f.p && !(o.status !== 'verified' && o.ai && o.ai[0] === f.p)) return false;
+      if (f.t) { const d = FR.parseD(o.date), m = d.getMonth() + 1; if (f.t === '90' && (today - d) / 864e5 > 90) return false; if (f.t === '2026' || f.t === '2025') { if (o.date.slice(0, 4) !== f.t) return false; } if (f.t === 'sw' && !(m >= 5 && m <= 9)) return false; if (f.t === 'ne' && !(m === 12 || m <= 2)) return false; }
+      if (f.q) { const s = FR.SPECIES[o.sp] || {}; const hay = [FR.dispName(o), s.common, o.place, o.district, o.id, o.habitat].join(' ').toLowerCase(); if (!hay.includes(f.q)) return false; }
+      return true;
+    };
+    const renderList = () => {
+      const L = el('list');
+      L.style.gridTemplateColumns = listMode ? 'repeat(auto-fill,minmax(240px,1fr))' : '';
+      if (!filtered.length) { L.innerHTML = `<div class="empty">${ic('search')}<b>No sightings match</b>Try another district or clear the filters.<div style="margin-top:14px"><button class="btn btn-line btn-sm" id="clr2">Clear filters</button></div></div>`; el('clr2').onclick = clear; return; }
+      L.innerHTML = listMode ? filtered.map(FR.findCard).join('').replace(/class="find"/g, 'class="find" style="width:auto"') : filtered.map(o => FR.obsCard(o)).join('');
+    };
+    const apply = () => {
+      filtered = all.filter(match);
+      el('cnt').textContent = filtered.length; el('fsN').textContent = filtered.length;
+      const nf = ['d', 't', 's', 'h', 'p'].filter(k => f[k]).length; el('fc').textContent = nf || '';
+      el('clr').hidden = !Object.values(f).some(Boolean);
+      renderList();
+      if (layer) { layer.set(filtered); FR.setCounts(map, count(filtered, 'district')); map.setFilter('hl', ['==', ['get', 'name'], f.d || '']); if (f.d) { const c = FR.centroids()[f.d]; if (c) map.flyTo({ center: c, zoom: 8.6, duration: 900 }); } }
+      else if (svgEl) drawSvg();
+    };
+    const clear = () => { Object.keys(f).forEach(k => f[k] = ''); ['fD', 'fT', 'fS', 'fH', 'fP'].forEach(i => el(i).value = ''); el('q').value = el('q2').value = ''; apply(); if (map) map.fitBounds(FR.BOUNDS, { padding: 40 }); };
+    el('clr').onclick = clear;
+    [['fD', 'd'], ['fT', 't'], ['fS', 's'], ['fH', 'h'], ['fP', 'p']].forEach(([i, k]) => el(i).onchange = e => { f[k] = e.target.value; apply(); });
+    let qt; const onQ = e => { clearTimeout(qt); qt = setTimeout(() => { f.q = e.target.value.trim().toLowerCase(); el('q').value = el('q2').value = e.target.value; apply(); if (f.q && panel.classList.contains('min')) panel.classList.remove('min'); }, 160); };
+    el('q').oninput = onQ; el('q2').oninput = onQ;
+    $$('.ex-seg button').forEach(b => b.onclick = () => { listMode = b.dataset.v === 'list'; $$('.ex-seg button').forEach(x => x.setAttribute('aria-pressed', x === b)); el('ex').style.gridTemplateColumns = listMode ? '1fr' : ''; el('ex').querySelector('.ex-map').style.display = listMode ? 'none' : ''; renderList(); });
+    const sheet = open => { panel.classList.toggle('max', open); panel.classList.toggle('min', !open); el('shB').querySelector('span').textContent = open ? 'Map' : 'List'; };
+    el('sheetH').onclick = () => sheet(!panel.classList.contains('max'));
+    el('shB').onclick = () => sheet(!panel.classList.contains('max'));
+    document.body.appendChild(el('fsheet')); FR.cleanup.push(() => { const x = document.getElementById('fsheet'); if (x) x.remove(); });
+    const filtersEl = el('filters'), exHead = panel.querySelector('.ex-head');
+    const placeFilters = () => { if (mob()) el('fslot').appendChild(filtersEl); else panel.insertBefore(filtersEl, exHead); };
+    placeFilters(); const mq = matchMedia('(max-width:860px)'); const onMq = () => placeFilters(); mq.addEventListener('change', onMq); FR.cleanup.push(() => mq.removeEventListener('change', onMq));
+    const fs = open => { el('fsheet').classList.toggle('open', open); el('fBtn').setAttribute('aria-expanded', open); if (open) { layersOpen(false); el('fsX').focus(); } };
+    const layersOpen = open => { el('layers').classList.toggle('open', open); el('lBtn').setAttribute('aria-expanded', open); };
+    el('fBtn').onclick = () => fs(true); el('fsX').onclick = () => fs(false); el('fsGo').onclick = () => { fs(false); sheet(true); };
+    el('fsClr').onclick = () => clear();
+    el('fsheet').addEventListener('click', e => { if (e.target.id === 'fsheet') fs(false); });
+    el('lBtn').onclick = () => layersOpen(!el('layers').classList.contains('open'));
+    el('mapc').addEventListener('pointerdown', () => { if (mob()) layersOpen(false); });
+    // live previews in layer tiles, drawn from the real district shapes
+    const isl = FR.districtPaths().map(p => p.d).join('');
+    const vb = '-30 -6 210 420';
+    const pv = { districts: `<svg viewBox="${vb}" preserveAspectRatio="xMidYMid meet"><path d="${isl}" fill="#1f4a35" stroke="rgba(238,242,230,.55)" stroke-width="2"/></svg>`,
+      density: `<svg viewBox="${vb}" preserveAspectRatio="xMidYMid meet" class="pv-heat"><defs><radialGradient id="hg"><stop offset="0" stop-color="#f6d58f"/><stop offset=".45" stop-color="#d0942f" stop-opacity=".8"/><stop offset="1" stop-color="#8b9a45" stop-opacity="0"/></radialGradient></defs><path d="${isl}" fill="#1f4a35"/><circle cx="90" cy="300" r="70" fill="url(#hg)"/><circle cx="110" cy="200" r="55" fill="url(#hg)"/><circle cx="50" cy="340" r="45" fill="url(#hg)"/></svg>`,
+      relief: `<svg viewBox="0 0 120 62" class="pv-bars">${[[14, 30], [30, 44], [46, 22], [62, 52], [78, 36], [94, 26]].map(([x, h], k) => `<rect x="${x}" y="${56 - h}" width="12" height="${h}" rx="2" fill="${['#2c5a40', '#8b9a45', '#4f7a43', '#e7ad4b', '#6f7f2e', '#3d6a47'][k]}"/>`).join('')}<path d="M6 56h110" stroke="rgba(238,242,230,.3)"/></svg>` };
+    $$('[data-pv]').forEach(p => p.innerHTML = pv[p.dataset.pv] || '');
+    el('list').addEventListener('click', e => {
+      const a = e.target.closest('.oc'); if (!a || !layer || listMode) return;
+      e.preventDefault(); const o = FR.get(a.dataset.id); layer.focus(o); if (matchMedia('(max-width:860px)').matches) { panel.classList.remove('max'); panel.classList.add('min'); }
+    });
+    el('list').addEventListener('mouseover', e => { const a = e.target.closest('.oc'); if (a && layer) layer.highlight(a.dataset.id, true); });
+    el('list').addEventListener('mouseout', e => { const a = e.target.closest('.oc'); if (a && layer) layer.highlight(a.dataset.id, false); });
+    const note = (t, ms) => { const n = el('mnote'); n.innerHTML = ic('info') + '<span>' + esc(t) + '</span>'; n.classList.add('show'); clearTimeout(n._t); if (ms) n._t = setTimeout(() => n.classList.remove('show'), ms); };
+    const drawSvg = () => { svgEl = FR.svgMap(el('mapc'), { obs: filtered, theme: 'dark', counts: count(filtered, 'district'), interactive: true, onPin: id => { location.hash = 'obs-' + id; } }); };
+    renderList();
+    FR.glMap(el('mapc'), { theme: 'night', pad: matchMedia('(max-width:860px)').matches ? 20 : 60 }).then(m => {
+      el('mload').remove();
+      if (!m) { el('mapc').style.cssText += ';display:grid;padding:110px 20px 20px'; drawSvg(); note('Showing the offline map. Interactive 3D needs WebGL.'); el('zi').onclick = () => el('mapc').zoom && el('mapc').zoom(.8); el('zo').onclick = () => el('mapc').zoom && el('mapc').zoom(1.25); el('zr').onclick = drawSvg; const nogl = () => note('This view needs WebGL, which this browser has turned off.', 3000); $$('#layers .ltile, #tourB, #zme').forEach(b => b.onclick = nogl); return; }
+      map = m; FR.cleanup.push(() => { try { map.remove(); } catch (e) { } });
+      map.addControl(new maplibregl.ScaleControl({ maxWidth: 110 }), 'bottom-right');
+      layer = FR.obsLayer(map, { onHover: (id, on) => { const c = el('list').querySelector(`[data-id="${id}"]`); if (c) c.classList.toggle('hl', on); } });
+      FR.distLabels(map, true);
+      apply();
+      el('zi').onclick = () => map.zoomIn(); el('zo').onclick = () => map.zoomOut();
+      el('zr').onclick = () => { stopTour(); map.easeTo({ pitch: 0, bearing: 0, duration: 500 }); map.fitBounds(FR.BOUNDS, { padding: 40 }); };
+      let meMk = null;
+      el('zme').onclick = () => {
+        const show = (la, lo, demo) => { if (meMk) meMk.remove(); const e = document.createElement('div'); e.innerHTML = '<span style="display:block;width:18px;height:18px;border-radius:50%;background:#e7ad4b;border:3px solid #fff;box-shadow:0 0 0 8px rgba(231,173,75,.3)"></span>'; meMk = new maplibregl.Marker({ element: e }).setLngLat([lo, la]).addTo(map); map.flyTo({ center: [lo, la], zoom: 10.5, duration: 1200 }); note(demo ? 'Location is blocked here, so this is a demo position near Kandy.' : 'Showing sightings near you.', 3000); };
+        try { navigator.geolocation.getCurrentPosition(p => { const { latitude: la, longitude: lo } = p.coords; FR.districtOf(lo, la) ? show(la, lo) : show(7.29, 80.63, true); }, () => show(7.29, 80.63, true), { timeout: 4000 }); } catch (e) { show(7.29, 80.63, true); }
+      };
+      let tourT = null, touring = false;
+      const stopTour = () => { touring = false; clearTimeout(tourT); const b = el('tourB'); if (b) { b.setAttribute('aria-pressed', 'false'); b.querySelector('span').textContent = 'Fly-through tour'; } };
+      FR.cleanup.push(stopTour);
+      el('tourB').onclick = () => {
+        if (touring) { stopTour(); return; }
+        const stops = filtered.filter(o => o.status === 'verified').slice(0, 6); if (!stops.length) { note('No verified sightings in this filter to tour.', 2600); return; }
+        touring = true; const b = el('tourB'); b.setAttribute('aria-pressed', 'true'); b.querySelector('span').textContent = 'Stop tour';
+        if (mob()) { layersOpen(false); sheet(false); }
+        let k = 0;
+        const next = () => { if (!touring) return; if (k >= stops.length) { stopTour(); map.flyTo({ center: [80.7, 7.8], zoom: 6.9, pitch: 0, bearing: 0, duration: 2200 }); if (FR._pop) FR._pop.remove(); return; }
+          const o = stops[k++]; const ll = FR.pubLL(o); if (FR._pop) FR._pop.remove();
+          map.flyTo({ center: [ll[1], ll[0]], zoom: 11.2, pitch: 62, bearing: -40 + k * 28, speed: .7, curve: 1.6, essential: true });
+          map.once('moveend', () => { if (!touring) return; FR.openPop(map, o, [ll[1], ll[0]]); tourT = setTimeout(next, 2800); }); };
+        next();
+      };
+      $$('.stylesw button').forEach(b => b.onclick = () => { $$('.stylesw button').forEach(x => x.setAttribute('aria-pressed', x === b)); FR.setTheme(map, b.dataset.th); el('mapc').classList.toggle('paper-map', b.dataset.th === 'paper'); });
+      $$('#layers .ltile').forEach(b => b.onclick = () => {
+        const on = b.getAttribute('aria-pressed') !== 'true', l = b.dataset.l;
+        if (l === 'sat') { b.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'translateX(0)' }], { duration: 300 }); note('Satellite and terrain imagery switch on once a map tile service (e.g. MapTiler) is connected.', 4200); return; }
+        b.setAttribute('aria-pressed', on);
+        if (l === 'districts') { map.setLayoutProperty('edge', 'visibility', on ? 'visible' : 'none'); FR.distLabels(map, on); }
+        if (l === 'density') { layer.density(on); layer.hide(on); if (on) note('Density view: brighter areas hold more sightings.', 3000); }
+        if (l === 'relief') { stopTour(); map.setLayoutProperty('ext', 'visibility', on ? 'visible' : 'none'); map.easeTo({ pitch: on ? 58 : 0, bearing: on ? -18 : 0, zoom: on ? Math.max(map.getZoom(), 7.1) : map.getZoom(), duration: 1200 }); if (on) note(mob() ? '3D on: height shows sightings. Twist with two fingers to tilt.' : '3D on: district height shows sightings. Right-drag to tilt and turn.', 3600); }
+      });
+    });
+  };
+
+  /* ---------------- OBSERVATION DETAIL ---------------- */
+  V.obs = (app, id) => {
+    const o = FR.get(id);
+    if (!o) { app.innerHTML = `<div class="wrap page-top"><div class="empty">${ic('search')}<b>Sighting not found</b>It may have been removed. <a href="#explore">Back to the map</a></div></div>`; return; }
+    FR.title = FR.dispName(o);
+    const ph = FR.photos(o), s = FR.SPECIES[o.sp] || {}, sAI = FR.SPECIES[o.ai && o.ai[0]] || {};
+    const related = FR.allObs().filter(x => x.id !== o.id && x.sp === o.sp).slice(0, 6);
+    const saved = FR.st.saved.includes(o.id);
+    const ver = o.status === 'verified';
+    app.innerHTML = `
+    <section class="gal" id="hero">
+      <div class="scroll-x" id="gs">${ph.map((p, i) => `<figure><img class="bg" src="${esc(p.src)}" alt=""><img class="fg" src="${esc(p.src)}" alt="${esc(p.label)} photo, sighting ${o.id}" ${i ? 'loading="lazy"' : ''}>${ph.length > 1 ? `<figcaption class="glass-d">${esc(p.label)} · ${i + 1}/${ph.length}</figcaption>` : ''}</figure>`).join('')}</div>
+      ${ph.length > 1 ? `<div class="thumbs glass-d">${ph.map((p, i) => `<button data-i="${i}" aria-label="Photo ${i + 1}" aria-current="${!i}"><img src="${esc(p.src)}" alt=""></button>`).join('')}</div>
+      <div class="ctl"><button class="ibtn" id="gp" aria-label="Previous photo">${ic('cl')}</button><button class="ibtn" id="gn" aria-label="Next photo">${ic('cr')}</button></div>` : ''}
+    </section>
+    <section class="band tight"><div class="wrap detail">
+      <div>
+        <div class="row" style="margin-bottom:14px">${FR.chip(o.status)}<span class="demo">Sample record ${o.id}</span></div>
+        <h1 class="taxon">${esc(FR.dispName(o))}</h1>
+        <p class="lede" style="margin-top:10px">${esc(ver ? s.common : (sAI.common ? 'Possibly ' + sAI.common.toLowerCase() : 'Not yet identified'))}${ver ? '' : ' — not yet confirmed'}</p>
+        <div class="idcmp">
+          <div class="idbox exp"><h4>${ic('shield', 2)}Expert identification</h4>${ver ? `<b>${esc(s.name)}</b><div class="small">Verified by ${esc(o.rev || 'review team')} (sample)</div>` : `<b style="font-style:normal;font-size:19px;color:var(--muted)">Pending</b><div class="small">${o.status === 'evidence' ? esc(o.note || 'More photos requested') : 'Waiting for the review team'}</div>`}</div>
+          <div class="idbox ai"><h4>${ic('spark', 2)}AI suggestion · not verified</h4><b>${esc(sAI.name || '—')}</b><div class="small">${FR.CONF[o.conf] || ''}. Also considered: ${(o.ai || []).slice(1).map(k => (FR.SPECIES[k] || {}).name).filter(Boolean).map(esc).join(', ') || '—'}</div></div>
+        </div>
+        <dl class="facts">
+          <div>${ic('cal')}<dt>Observed</dt><dd>${FR.fmtD(o.date)}</dd></div>
+          <div>${ic('pin')}<dt>Location</dt><dd>${esc(o.place)}, ${esc(o.district)} District</dd></div>
+          <div>${ic('tree')}<dt>Habitat</dt><dd>${esc(o.habitat)}</dd></div>
+          <div>${ic(FR.SUB_IC[o.substrate] || 'log')}<dt>Growing on</dt><dd>${esc(o.substrate)}</dd></div>
+          <div>${ic('gps')}<dt>GPS accuracy</dt><dd>±${o.acc} m</dd></div>
+          <div>${ic('user')}<dt>Observed by</dt><dd>${esc(o.by)} <span class="small">(sample person)</span></dd></div>
+        </dl>
+        ${o.notes ? `<p><b>Notes:</b> ${esc(o.notes)}</p>` : ''}
+        <div class="row"><button class="btn btn-line" id="sv" aria-pressed="${saved}">${ic('save')}${saved ? 'Saved' : 'Save'}</button><button class="btn btn-line" id="sh">${ic('share')}Share</button><a class="btn btn-ochre" href="#record">${ic('plus', 2)}Record your own find</a></div>
+        ${s.toxic || sAI.toxic ? `<div class="warn" style="margin-top:22px">${ic('alert', 1.8)}<div>This group includes toxic species. Never handle or eat based on a photo.</div></div>` : ''}
+        <h3 style="margin:40px 0 4px">Record history</h3>
+        <ol class="timeline">
+          <li class="done"><i>${ic('check', 2.4)}</i><div>Submitted with ${ph.length} photo${ph.length > 1 ? 's' : ''}<small>${FR.fmtD(o.date)} · ${esc(o.by)}</small></div></li>
+          <li class="ai"><i>${ic('spark', 2)}</i><div>AI suggested <i>${esc(sAI.name || '—')}</i><small>Provisional · ${FR.CONF[o.conf] || ''}</small></div></li>
+          <li class="${ver ? 'done' : ''}"><i>${ic(ver ? 'check' : o.status === 'evidence' ? 'camera' : 'clock', 2.2)}</i><div>${ver ? `Verified as <i>${esc(s.name)}</i>` : o.status === 'evidence' ? 'More evidence requested' : 'Awaiting expert review'}<small>${ver ? 'By ' + esc(o.rev || 'review team') : o.note ? esc(o.note) : 'Fungal Roots review team'}</small></div></li>
+        </ol>
+      </div>
+      <aside><div class="side-card">
+        <div class="fig" id="dmap"></div>
+        <p class="small" style="margin:12px 0 0;display:flex;gap:8px;align-items:center">${ic(o.sensitive ? 'eyeoff' : 'info')}${o.sensitive ? 'Exact location hidden. The public pin is approximate (about 5 km).' : 'Public pin shown at the recorded GPS point.'}</p>
+      </div></aside>
+    </div></section>
+    ${related.length ? `<section class="band tight" style="padding-top:0"><div class="wrap"><div class="between" style="margin-bottom:18px"><h2 style="font-size:clamp(26px,3vw,40px)">Related sightings</h2><a class="btn btn-line btn-sm" href="#sp-${o.sp}">Species profile ${ic('ar')}</a></div></div><div class="scroll-x" style="padding:0 max(4vw,18px)">${related.map(FR.findCard).join('')}</div></section>` : ''}
+    ${FR.footer()}`;
+    FR.heroEl = $('#hero');
+    const ll = FR.pubLL(o);
+    FR.svgMap($('#dmap'), { obs: [], pins: false, theme: 'dark', focus: ll, focusSpan: 120, point: ll });
+    const gs = $('#gs'); let gi = 0;
+    const go = i => { gi = (i + ph.length) % ph.length; gs.scrollTo({ left: gi * gs.clientWidth, behavior: 'smooth' }); };
+    gs.addEventListener('scroll', () => { const i = Math.round(gs.scrollLeft / gs.clientWidth); gi = i; $$('.thumbs button').forEach((b, j) => b.setAttribute('aria-current', j === i)); }, { passive: true });
+    if ($('#gp')) { $('#gp').onclick = () => go(gi - 1); $('#gn').onclick = () => go(gi + 1); }
+    $$('.thumbs button').forEach(b => b.onclick = () => go(+b.dataset.i));
+    $('#sv').onclick = e => { const i = FR.st.saved.indexOf(o.id); if (i >= 0) FR.st.saved.splice(i, 1); else FR.st.saved.push(o.id); FR.save(); const on = i < 0; e.currentTarget.innerHTML = ic('save') + (on ? 'Saved' : 'Save'); FR.toast(on ? 'Saved to My finds' : 'Removed from saved', 'save'); };
+    $('#sh').onclick = () => FR.copy(location.href, 'Link copied');
+  };
+
+  /* ---------------- SPECIES ---------------- */
+  V.species = (app) => {
+    FR.title = 'Species';
+    const all = FR.allObs();
+    const groups = ['All', 'Bracket', 'Gilled', 'Cup', 'Jelly', 'Flask'];
+    app.innerHTML = `<section class="page-top grain paper" style="padding-bottom:40px"><div class="wrap">
+      <h1 class="masthead" style="margin:0 0 12px">Species library</h1>
+      <p class="lede" style="margin-bottom:24px">Twelve sample profiles of fungi found in Sri Lankan habitats.</p>
+      <div class="between"><div class="search" style="flex:1;max-width:520px">${ic('search')}<input id="sq" type="search" placeholder="Search by name, habitat or feature" aria-label="Search species"></div>
+      <div class="pills" id="sg">${groups.map((g, i) => `<button class="pill${i ? '' : ' on'}" data-g="${g}">${g}</button>`).join('')}</div></div>
+    </div></section>
+    <section class="band tight"><div class="wrap"><div class="sp-grid" id="spg"></div></div></section>${FR.footer()}`;
+    let g = 'All', q = '';
+    const draw = () => {
+      const keys = Object.keys(FR.SPECIES).filter(k => { const s = FR.SPECIES[k]; if (g !== 'All' && s.group !== g) return false; if (q && ![s.name, s.common, s.habitat, s.substrate, s.look.join(' ')].join(' ').toLowerCase().includes(q)) return false; return true; });
+      $('#spg').innerHTML = keys.length ? keys.map((k, i) => { const s = FR.SPECIES[k]; const v = all.filter(o => o.sp === k && o.status === 'verified').length; const a = all.filter(o => o.status !== 'verified' && o.ai && o.ai[0] === k).length; const r = [1.1, 1.4, .9, 1.25][i % 4];
+        return `<a class="sp" href="#sp-${k}"><div class="ph" style="aspect-ratio:1/${r}"><img src="${FR.spImg(s)}" alt="${esc(s.name)}" loading="lazy"></div><div class="in"><b>${esc(s.name)}</b><span class="small" style="display:block">${esc(s.common)}</span><div class="small"><span>${ic('shield')} ${v} verified</span><span>${a} AI-suggested</span></div></div></a>`; }).join('')
+        : `<div class="empty">${ic('search')}<b>No species found</b>Try a different word or group.</div>`;
+    };
+    $('#sq').oninput = e => { q = e.target.value.trim().toLowerCase(); draw(); };
+    $$('#sg .pill').forEach(b => b.onclick = () => { g = b.dataset.g; $$('#sg .pill').forEach(x => x.classList.toggle('on', x === b)); draw(); });
+    draw();
+  };
+  V.sp = (app, key) => {
+    const s = FR.SPECIES[key]; if (!s) { location.hash = 'species'; return; }
+    FR.title = s.name;
+    const all = FR.allObs(); const ver = all.filter(o => o.sp === key && o.status === 'verified'); const sug = all.filter(o => o.status !== 'verified' && o.ai && o.ai[0] === key);
+    const recs = ver.concat(sug);
+    const months = Array(12).fill(0); recs.forEach(o => months[FR.parseD(o.date).getMonth()]++); const mx = Math.max(1, ...months);
+    app.innerHTML = `<section class="art-hero sp-hero" id="hero"><img class="bg" src="${FR.spImg(s)}" alt=""><img class="fg" src="${FR.spImg(s)}" alt="${esc(s.name)}"><div class="in"><span class="cat story" style="all:unset"><span class="chip st-ai" style="background:rgba(255,255,255,.14);color:#fff">${esc(s.group)} fungus</span></span><h1 class="taxon" style="margin-top:14px">${esc(s.name)}</h1><p class="dek">${esc(s.common)}</p></div></section>
+    <section class="band tight"><div class="wrap detail">
+      <div>
+        <p class="lede" style="max-width:56ch">${esc(s.note)}</p>
+        ${s.toxic ? `<div class="warn" style="margin:22px 0">${ic('alert', 1.8)}<div>Toxic. Never handle or eat. Shown here so people can recognise it.</div></div>` : ''}
+        <h3 style="margin:32px 0 12px">Look for</h3>
+        <ul class="looks">${s.look.map(l => `<li>${ic('check', 2)}<span>${esc(l)}</span></li>`).join('')}</ul>
+        <dl class="facts" style="margin-top:28px">
+          <div>${ic('tree')}<dt>Habitat</dt><dd>${esc(s.habitat)}</dd></div>
+          <div>${ic(FR.SUB_IC[s.substrate] || 'log')}<dt>Grows on</dt><dd>${esc(s.substrate)}</dd></div>
+          <div>${ic('gills')}<dt>Underside</dt><dd>${esc(s.under)}</dd></div>
+          <div>${ic('dup')}<dt>Lookalikes</dt><dd>${s.lookalikes.map(esc).join(', ')}</dd></div>
+        </dl>
+        <h3 style="margin:32px 0 6px">When it appears</h3>
+        <p class="small">Sample records by month. This firms up as verified records grow.</p>
+        <div class="months" style="margin-top:12px">${months.map((n, i) => `<div><i style="height:${n / mx * 64}px;opacity:${n ? 1 : .25}"></i>${FR.MON[i][0]}</div>`).join('')}</div>
+      </div>
+      <aside><div class="side-card">
+        <div class="row" style="justify-content:space-between;margin-bottom:10px"><b style="font-family:var(--serif);font-size:20px;font-weight:450">Distribution</b></div>
+        <div class="fig" id="smap"></div>
+        <div class="row small" style="margin-top:12px;gap:16px"><span>${ic('shield')} ${ver.length} verified</span><span style="color:#7a5210">${ic('spark')} ${sug.length} AI-suggested</span></div>
+        <a class="btn btn-forest btn-block" style="margin-top:14px" href="#explore">${ic('map')}See all on the map</a>
+      </div></aside>
+    </div></section>
+    ${recs.length ? `<section class="band tight" style="padding-top:0"><div class="wrap"><h2 style="font-size:clamp(26px,3vw,40px);margin-bottom:18px">Sightings</h2><div class="rows">${recs.map(FR.obsRow).join('')}</div></div></section>` : ''}
+    ${FR.footer()}`;
+    FR.heroEl = $('#hero');
+    FR.svgMap($('#smap'), { obs: recs, theme: 'dark', onPin: id => location.hash = 'obs-' + id });
+  };
+
+  /* ---------------- STORIES ---------------- */
+  V.stories = (app) => {
+    FR.title = 'Stories';
+    const S = FR.STORIES; const cats = ['All'].concat([...new Set(S.map(s => s.cat))]);
+    app.innerHTML = `<section class="page-top grain paper" style="padding-bottom:36px"><div class="wrap">
+      <h1 class="masthead" style="margin:0 0 12px">Stories</h1>
+      <p class="lede" style="margin-bottom:24px">Field notes, safety and how-tos. <span class="demo">Example stories</span></p>
+      <div class="pills" id="cats">${cats.map((c, i) => `<button class="pill${i ? '' : ' on'}" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+    </div></section>
+    <section class="band tight"><div class="wrap"><div class="ed-grid" id="sgrid"></div></div></section>${FR.footer()}`;
+    const draw = c => {
+      const list = S.filter(s => c === 'All' || s.cat === c);
+      const cls = ['s-1 big', 's-2', 's-3', 's-4', 's-5', 's-6'];
+      $('#sgrid').innerHTML = list.map((s, i) => storyCard(s, list.length > 2 ? (i === 0 ? 's-1 big' : cls[Math.min(i, 5)]) : 's-2')).join('').replace('class="story s-2 "', 'class="story s-2 " style="grid-column:span 5"');
+    };
+    $$('#cats .pill').forEach(b => b.onclick = () => { $$('#cats .pill').forEach(x => x.classList.toggle('on', x === b)); draw(b.dataset.c); });
+    draw('All');
+  };
+  V.story = (app, id) => {
+    const s = FR.STORIES.find(x => x.id === id); if (!s) { location.hash = 'stories'; return; }
+    FR.title = s.title;
+    const next = FR.STORIES.filter(x => x.id !== id).slice(0, 3);
+    const body = s.body.map((p, i) => p.startsWith('## ') ? `<h2>${esc(p.slice(3))}</h2>` : p.startsWith('>') ? `<blockquote class="pull">${esc(p.slice(1))}</blockquote>` : `<p>${esc(p)}</p>`);
+    app.innerHTML = `<section class="art-hero" id="hero"><img src="img/${s.img}.jpg" alt=""><div class="in"><span class="story" style="all:unset"><span class="chip" style="background:var(--ochre);color:var(--ochre-ink)">${esc(s.cat)}</span></span><h1 style="margin-top:16px">${esc(s.title)}</h1><p class="dek">${esc(s.dek)}</p></div></section>
+    <article class="band tight grain"><div class="wrap"><div class="prose">
+      <div class="byline"><span class="demo">Example story</span><span>Placeholder text</span><span>${s.mins} min read</span><button class="btn btn-line btn-sm" id="shs" style="margin-left:auto">${ic('share')}Share</button></div>
+      ${body.join('')}
+      <div class="warn" style="margin-top:40px">${ic('alert', 1.8)}<div>Never eat a wild mushroom based on a photo, an app or an AI suggestion.</div></div>
+    </div></div></article>
+    <section class="band tight on-dark"><div class="wrap"><h2 style="margin-bottom:22px">Keep reading</h2><div class="ed-grid">${next.map(x => storyCard(x, 's-4')).join('')}</div></div></section>${FR.footer()}`;
+    FR.heroEl = $('#hero');
+    $('#shs').onclick = () => FR.copy(location.href, 'Link copied');
+  };
+
+  /* ---------------- ABOUT ---------------- */
+  V.about = (app) => {
+    FR.title = 'About';
+    app.innerHTML = `<section class="art-hero" id="hero"><img src="img/land-knuckles.jpg" alt="Forested peaks of the Knuckles range"><div class="in"><span class="demo dk">Placeholder copy</span><h1 style="margin-top:14px">About Fungal Roots</h1><p class="dek">A shared record of where fungi grow in Sri Lanka.</p></div></section>
+    <section class="band grain paper"><div class="wrap" style="display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,5vw,80px)">
+      <h2>What this platform is for</h2>
+      <div><p class="lede" style="max-width:none">A place for anyone in Sri Lanka to record the fungi they find, and for the Fungal Roots team to verify those records and turn them into shared knowledge.</p><p class="small">Example text. Fungal Roots will replace this with its own mission, history and partners.</p></div>
+    </div></section>
+    <section class="band tight"><div class="wrap">
+      <h2 style="margin-bottom:24px">How a record travels</h2>
+      <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
+        ${[['camera', 'Recorded', 'Photos, location and habitat from the field.'], ['spark', 'AI suggestion', 'A provisional match with reasons and uncertainty.'], ['shield', 'Expert review', 'Confirmed, corrected or sent back for more photos.'], ['chart', 'Shared knowledge', 'Verified records feed the library, map and reports.']].map((x, i) => `<div class="kpi"><span style="display:flex;gap:8px;align-items:center;color:var(--moss)">${ic(x[0])}Step ${i + 1}</span><b style="font-size:28px;margin:8px 0 6px">${x[1]}</b><span>${x[2]}</span></div>`).join('')}
+      </div>
+    </div></section>
+    <section class="band tight"><div class="wrap"><div class="bento">
+      <div class="tile t-a"><div class="ph"><img src="img/rainforest.jpg" alt="" loading="lazy"></div><div class="txt glass-d"><h3>Record finds</h3><p>Anyone with a phone can contribute.</p></div></div>
+      <div class="tile t-b"><div class="ph"><img src="img/forest-steps.jpg" alt="" loading="lazy"></div><div class="txt glass-d"><h3>Join fieldwork</h3><p>Example: guided forest walks after the rains.</p></div></div>
+      <div class="tile t-c"><div class="ph"><img src="img/spore-print.jpg" alt="" loading="lazy"></div><div class="txt glass-d"><h3>Share expertise</h3><p>Help review and teach.</p></div></div>
+    </div></div></section>
+    <section class="band on-dark"><div class="wrap" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:28px">
+      ${[['eyeoff', 'Sensitive places stay hidden', 'Contributors can hide exact coordinates. The public sees an approximate pin; researchers keep the precise point.'], ['spark', 'AI is never the final word', 'AI suggestions are labelled and kept apart from expert-verified identifications, in every view and report.'], ['alert', 'No food advice', 'Nothing on this platform says a wild mushroom is safe to eat.']].map(x => `<div><span style="color:var(--ochre-2)">${ic(x[0])}</span><h3 style="margin:12px 0 8px">${x[1]}</h3><p class="small">${x[2]}</p></div>`).join('').replace(/<svg /g, '<svg style="width:28px;height:28px" ')}
+    </div></section>
+    <section class="band tight"><div class="wrap"><div class="between"><div><h2>Team</h2><p class="small" style="margin-top:8px">Team profiles will be added when Fungal Roots supplies them. No names are invented here.</p></div><a class="btn btn-ochre" href="#record">${ic('plus', 2)}Record a find</a></div></div></section>
+    ${FR.footer()}`;
+    FR.heroEl = $('#hero');
+    app.querySelector('.band.grain .wrap').style.cssText += ';' + (matchMedia('(max-width:860px)').matches ? 'grid-template-columns:1fr' : '');
+  };
+
+  /* ---------------- BRAND ---------------- */
+  V.brand = (app) => {
+    FR.title = 'Brand';
+    const sw = [['Forest', '#0e2619', 'Primary dark, text on paper'], ['Moss', '#6f7f2e', 'Active states, accents'], ['Sage', '#a9b596', 'Quiet fills, review state'], ['Ivory', '#f6f1e6', 'Paper background'], ['Ochre', '#d0942f', 'Actions and AI only'], ['Rust', '#a24f2c', 'Warnings, sparingly']];
+    app.innerHTML = `<section class="brand-hero" id="hero"><img class="bg" src="img/moss.jpg" alt=""><div class="in"><img class="lockup" src="img/logo-white.png" alt="Fungal Roots Sri Lanka logo"><span class="demo dk">Draft v1</span><h1 class="masthead" style="color:#fff;margin-top:18px;font-size:clamp(48px,8vw,128px)">Brand system</h1></div></section>
+    <section class="band grain paper"><div class="wrap">
+      <div class="between" style="margin-bottom:28px"><h2>The mark</h2><p class="small" style="max-width:52ch">A filled island. Three hollow mushrooms. Channels cut through like mycelium. Roots below. Nothing added.</p></div>
+      <div class="lvars">
+        <div class="lvar" style="background:var(--ivory);border:1px solid var(--line)"><img src="img/logo-green.png" alt="Logo on ivory"><span>On ivory</span></div>
+        <div class="lvar" style="background:var(--forest);color:#fff"><img src="img/logo-white.png" alt="Logo on forest"><span>On forest</span></div>
+        <div class="lvar" style="background:url(img/trunk-brackets.jpg) center/cover;color:#fff"><div style="position:absolute;inset:0;background:rgba(10,26,18,.55)"></div><img src="img/logo-white.png" alt="Logo on photography"><span style="z-index:1">On photography</span></div>
+      </div>
+      <h3 style="margin:48px 0 16px">Don’t</h3>
+      <div class="donts">
+        <div class="dont"><div class="box"><img src="img/mark-green.png" alt="" style="transform:scaleX(1.5)"></div><p>Stretch or squash</p></div>
+        <div class="dont"><div class="box" style="background:repeating-radial-gradient(circle,#e4dcc8 0 6px,#f6f1e6 6px 12px)"><img src="img/mark-green.png" alt=""></div><p>Add concentric mushroom patterns</p></div>
+        <div class="dont"><div class="box"><img src="img/mark-green.png" alt="" style="filter:hue-rotate(160deg) saturate(3)"></div><p>Recolour outside the palette</p></div>
+        <div class="dont"><div class="box"><img src="img/mark-green.png" alt="" style="filter:drop-shadow(6px 6px 0 #d0942f)"></div><p>Add shadows, outlines or district lines</p></div>
+      </div>
+    </div></section>
+    <section class="band"><div class="wrap">
+      <h2 style="margin-bottom:24px">Colour</h2>
+      <div class="swatches">${sw.map(s => `<div class="swatch"><i style="background:${s[1]}"></i><div><b>${s[0]}</b><span class="num">${s[1]}</span><br><span class="small">${s[2]}</span></div></div>`).join('')}</div>
+      <p class="small" style="margin-top:14px">Ochre is a signal. It marks the one action on a screen, and anything the AI says. Never decoration.</p>
+    </div></section>
+    <section class="band tight"><div class="wrap">
+      <h2 style="margin-bottom:24px">Type</h2>
+      <div class="typespec">
+        <div><div class="big">Aa<em style="font-weight:300">g</em></div><h3 style="margin-top:18px">Fraunces</h3><p class="small">Headlines, taxon names in italic, pull quotes. Soft optical axis for warmth.</p><p class="serif taxon" style="font-size:34px;margin:0">Trametes sp.</p></div>
+        <div style="background:var(--forest);color:var(--ivory)"><div class="big" style="font-family:var(--sans);font-weight:600">Aa</div><h3 style="margin-top:18px">Inter</h3><p style="opacity:.75;font-size:14px">Interface, body, data. Short sentences. Labels in sentence case.</p><p style="margin:0;font-weight:600">Record a find · Awaiting review · ±18 m</p></div>
+      </div>
+    </div></section>
+    <section class="band tight"><div class="wrap">
+      <div class="between" style="margin-bottom:24px"><h2>Photography</h2><p class="small" style="max-width:48ch">Low, close and natural. Real light, real substrate. Let texture fill the frame.</p></div>
+      <div class="mood">
+        <div class="ph w2 h2"><img src="img/stack-dark.jpg" alt="" loading="lazy"></div><div class="ph"><img src="img/sp-cookeina.jpg" alt="" loading="lazy"></div><div class="ph"><img src="img/gills-v.jpg" alt="" loading="lazy"></div><div class="ph w2"><img src="img/slime.jpg" alt="" loading="lazy" style="object-position:50% 40%"></div>
+        <div class="ph w2"><img src="img/oyster-macro.jpg" alt="" loading="lazy"></div><div class="ph w2"><img src="img/green-bracket.jpg" alt="" loading="lazy"></div>
+        <div class="ph w2"><img src="img/aerial-forest.jpg" alt="" loading="lazy"></div><div class="ph w2"><img src="img/stream.jpg" alt="" loading="lazy"></div><div class="ph w2"><img src="img/small-caps-dark.jpg" alt="" loading="lazy"></div>
+      </div>
+    </div></section>
+    <section class="band tight"><div class="wrap" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px;align-items:stretch">
+      <div class="ph" style="border-radius:var(--r);min-height:420px"><img src="img/patch.jpg" alt="Embroidered Fungal Roots patch on linen" loading="lazy"></div>
+      <div class="card" style="padding:28px;display:grid;gap:16px;align-content:start"><h3>Interface language</h3>
+        <div class="pills">${['verified', 'ai', 'review', 'evidence'].map(k => FR.chip(k)).join('')}</div>
+        <div class="row"><span class="btn btn-ochre">${ic('plus', 2)}Record a find</span><span class="btn btn-forest">${ic('map')}Explore</span></div>
+        <div class="seg"><button aria-pressed="true">${ic('map')}Map</button><button aria-pressed="false">${ic('list')}List</button></div>
+        <p class="small">Glass pills float over photography and maps. Solid forest marks where you are.</p>
+      </div>
+    </div></section>
+    ${FR.footer()}`;
+    FR.heroEl = $('#hero');
+  };
+})(window.FR);
