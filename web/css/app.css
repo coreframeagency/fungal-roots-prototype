@@ -1262,3 +1262,22 @@ pre,.scroll{overflow-x:auto;max-width:100%}
 .bhr i{flex:1;height:1px;background:var(--line-2)}
 .bhr img{height:30px;width:auto;opacity:.6}
 .camslot{position:absolute;inset:0}
+
+/* ---------- accounts ---------- */
+.fld-eye{position:absolute;right:8px;top:8px;width:42px;height:42px;border:0;background:transparent;border-radius:8px;display:grid;place-items:center;color:var(--muted)}
+.fld-eye:hover{color:var(--forest)}.fld-eye svg{width:19px;height:19px}
+.fld input[type=password],.fld input[data-pw]{padding-right:56px}
+.btn .spin{width:18px;height:18px;border-width:2px;border-color:rgba(246,241,230,.3);border-top-color:currentColor}
+.btn:disabled{opacity:.7;cursor:default}
+.person{display:flex;align-items:center;gap:12px;min-width:0}
+.person i{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--sage-3);color:var(--moss);font-style:normal;font-weight:700;font-size:13px}
+.person span{min-width:0}.person b{display:block;font-size:15px}.person small{display:block;color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis}
+.rsel{height:40px;min-width:136px;font-size:14px}
+tr.off .person b,tr.off .person small{opacity:.55}
+.tmp-pw{margin-top:16px;padding:16px;border-radius:16px;background:var(--forest);color:var(--ivory)}
+.tmp-pw .small{display:block;color:rgba(246,241,230,.7);margin-bottom:4px}
+.tmp-pw code{font:600 24px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em;user-select:all}
+.tmp-meta{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:16px 0 0;font-size:14px}
+.tmp-meta dt{color:var(--muted)}.tmp-meta dd{margin:0;word-break:break-all}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (max-width:900px){.sform-in{padding-bottom:128px}}

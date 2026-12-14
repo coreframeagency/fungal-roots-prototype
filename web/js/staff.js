@@ -2,12 +2,11 @@
 (function (FR) {
   const { ic, esc, $, $$ } = FR;
   const V = FR.views;
-  const REV = 'R. Fernando';
   const QSTATES = ['ai', 'review', 'evidence', 'duplicate'];
   const km = (a, b) => { const R = 6371, dLat = (b.lat - a.lat) * Math.PI / 180, dLon = (b.lon - a.lon) * Math.PI / 180; const x = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * Math.PI / 180) * Math.cos(b.lat * Math.PI / 180) * Math.sin(dLon / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
   const dupsOf = (o, all) => all.filter(x => x.id !== o.id && x.lat != null && km(o, x) < 1.5 && Math.abs(FR.parseD(x.date) - FR.parseD(o.date)) / 864e5 <= 3);
-  const ov = (id, patch, log) => { const cur = FR.st.ov[id] || {}; const audit = (cur.audit || []).concat(log ? [{ t: FR.nowStamp(), by: REV, a: log }] : []); FR.st.ov[id] = Object.assign({}, cur, patch, { audit }); FR.save(); };
-  const staffHead = (title, kicker, extra) => `<div class="staff-top"><div><h1 style="font-size:clamp(36px,4.4vw,60px)">${title}</h1><span class="demo" style="margin-top:8px">Sample data</span></div><div class="row">${extra || ''}<span class="who"><i>RF</i>${REV} · reviewer (sample)</span></div></div>`;
+  const ov = (id, patch, log) => { const cur = FR.st.ov[id] || {}; const audit = (cur.audit || []).concat(log ? [{ t: FR.nowStamp(), by: FR.myName(), a: log }] : []); FR.st.ov[id] = Object.assign({}, cur, patch, { audit }); FR.save(); };
+  const staffHead = (title, kicker, extra) => `<div class="staff-top"><div><h1 style="font-size:clamp(36px,4.4vw,60px)">${title}</h1><span class="demo" style="margin-top:8px">Sample data</span></div><div class="row">${extra || ''}<span class="who"><i>${FR.initials(FR.myName())}</i>${FR.esc(FR.myName())} · ${FR.isAdmin ? 'admin' : 'reviewer'}</span></div></div>`;
 
   /* ---------------- REVIEW QUEUE ---------------- */
   V.review = (app) => {
@@ -69,7 +68,7 @@
             <div class="field"><label for="rn">${ic('edit')}Reviewer note</label><textarea class="input" id="rn" style="min-height:80px" placeholder="Visible features, reasoning, anything for the contributor"></textarea></div>
             <div style="display:grid;gap:8px"><button class="btn btn-ochre btn-block" id="vf">${ic('shield', 2)}Verify identification</button>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn btn-line" id="ev">${ic('camera')}Request evidence</button><button class="btn btn-line" id="dp">${ic('dup')}Flag duplicate${near.length ? ` (${near.length})` : ''}</button></div></div>
-            <p class="small" style="margin:12px 0 0">Verification is recorded as ${REV}, with time and any change from the AI suggestion.</p>
+            <p class="small" style="margin:12px 0 0">Verification is recorded as ${FR.esc(FR.myName())}, with time and any change from the AI suggestion.</p>
           </div>
         </div>
       </div></div></section>`;
@@ -91,8 +90,8 @@
     FR.svgMap($('#rmap'), { obs: [], pins: false, theme: 'dark', focus: [o.lat, o.lon], focusSpan: 30, point: [o.lat, o.lon] });
     $('#vf').onclick = () => {
       const tx = $('#tx').value; const changed = cands[0] && tx !== cands[0];
-      ov(o.id, { status: 'verified', sp: tx, rev: REV, cert }, `Verified as ${FR.SPECIES[tx].name} (${cert.toLowerCase()})${changed ? ' — changed from AI suggestion ' + FR.SPECIES[cands[0]].name : ''}${$('#rn').value ? '. Note: ' + $('#rn').value.slice(0, 140) : ''}`);
-      FR.toast('Verified · recorded as ' + REV, 'shield');
+      ov(o.id, { status: 'verified', sp: tx, rev: FR.myName(), cert }, `Verified as ${FR.SPECIES[tx].name} (${cert.toLowerCase()})${changed ? ' — changed from AI suggestion ' + FR.SPECIES[cands[0]].name : ''}${$('#rn').value ? '. Note: ' + $('#rn').value.slice(0, 140) : ''}`);
+      FR.toast('Verified · recorded as ' + FR.myName(), 'shield');
       location.hash = next && next.id !== o.id ? 'rv-' + next.id : 'review';
     };
     $('#ev').onclick = () => FR.dialog(`<h3>Request more evidence</h3><p class="small">The contributor sees this on their find.</p><div style="display:grid;gap:10px;margin:14px 0">${['A clear photo of the underside', 'A photo with a coin or ruler for scale', 'A habitat photo showing what it grows on', 'A spore print'].map((t, i) => `<label class="check"><input type="checkbox" value="${esc(t)}" ${i ? '' : 'checked'}><span>${esc(t)}</span></label>`).join('')}</div><textarea class="input" id="evm" style="min-height:70px" placeholder="Optional message"></textarea><div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn btn-line" data-close>Cancel</button><button class="btn btn-forest" id="evs">${ic('mail')}Send request</button></div>`, box => {
@@ -229,7 +228,7 @@
       const ver = L.filter(o => o.status === 'verified'); const T = taxa(L); const dist = split(L, 'district');
       const scope = `${R.period ? (R.period === '12m' ? 'Last 12 months' : R.period) : 'All time'} · ${R.district || 'All districts'}`;
       const mapSvg = (() => { const tmp = document.createElement('div'); tmp.className = 'fig'; FR.svgMap(tmp, { obs: L, theme: 'light', counts: FR.count(L, 'district') }); return tmp.innerHTML; })();
-      return `<div style="display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap"><div><span class="demo">Sample data</span><h1 style="margin-top:10px">${esc(R.title || 'Report')}</h1><p class="small">${esc(scope)} · generated ${FR.fmtD(FR.today())} by ${REV}</p></div><img src="${forFile ? '' : 'img/logo-green.png'}" alt="" style="height:90px;width:auto;${forFile ? 'display:none' : ''}"></div>
+      return `<div style="display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap"><div><span class="demo">Sample data</span><h1 style="margin-top:10px">${esc(R.title || 'Report')}</h1><p class="small">${esc(scope)} · generated ${FR.fmtD(FR.today())} by ${FR.esc(FR.myName())}</p></div><img src="${forFile ? '' : 'img/logo-green.png'}" alt="" style="height:90px;width:auto;${forFile ? 'display:none' : ''}"></div>
       <div class="kpis" style="margin:18px 0"><div class="kpi"><span>Records</span><b class="num">${L.length}</b></div><div class="kpi"><span>Expert verified</span><b class="num">${ver.length}</b></div><div class="kpi"><span>Not yet verified</span><b class="num">${L.length - ver.length}</b></div><div class="kpi"><span>Districts</span><b class="num">${new Set(L.map(o => o.district)).size}</b></div></div>
       ${R.sec.map ? `<h2>Coverage</h2><div class="fig" style="height:340px;background:#f4efe3;position:relative">${mapSvg}</div>` : ''}
       ${R.sec.district ? `<h2>Records by district</h2><div class="scroll"><table><thead><tr><th>District</th><th>Province</th><th class="r">Verified</th><th class="r">Not yet verified</th></tr></thead><tbody>${Object.entries(dist).sort((a, b) => (b[1].v + b[1].u) - (a[1].v + a[1].u)).map(([k, c]) => `<tr><td>${esc(k)}</td><td>${esc(FR.PROVINCE[k] || '')}</td><td class="r num">${c.v}</td><td class="r num">${c.u}</td></tr>`).join('')}</tbody></table></div>` : ''}

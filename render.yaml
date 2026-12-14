@@ -1,14 +1,22 @@
+# Fungal Roots: one web service serves the API under /api and the web app at /.
 services:
   - type: web
-    name: fungal-roots-prototype
-    runtime: static
-    buildCommand: ""
-    staticPublishPath: .
-    pullRequestPreviewsEnabled: false
-    headers:
-      - path: /img/*
-        name: Cache-Control
-        value: public, max-age=604800
-      - path: /data/*
-        name: Cache-Control
-        value: no-cache
+    name: fungal-roots
+    runtime: node
+    rootDir: api
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: ADMIN_NAME
+        sync: false
+      - key: CORS_ORIGINS
+        value: capacitor://localhost,https://localhost

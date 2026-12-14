@@ -2,8 +2,6 @@
 (function (FR) {
   const { ic, esc, $, $$ } = FR;
   const V = FR.views;
-  const ME = 'Ravindu A.';
-  FR.ME = ME;
 
   /* ---------- AI service (demo) ----------
      Production: identify() POSTs photos + metadata to a server endpoint (e.g. /api/identify).
@@ -31,11 +29,7 @@
   };
 
   /* ---------------- SIGN IN ---------------- */
-  V.signin = (app) => {
-    FR.title = 'Sign in';
-    let as = 'contributor';
-    app.innerHTML = `<section class="signin">
-      <div class="stage" id="hero">
+  const stage = () => `<div class="stage" id="hero">
         <img class="stage-photo" src="img/sp-amanita.jpg" alt="A red Amanita mushroom growing among leaves on a forest floor">
         <div class="stage-copy">
           <span class="stage-kicker">FUNGAL ROOTS <i></i> FIELD NOTES</span>
@@ -43,30 +37,86 @@
           <p>Photograph a find. Mark the place. Build a clearer picture of fungi across Sri Lanka.</p>
           <div class="stage-rule"><span>01 / 03</span><span>PHOTO · PLACE · DETAILS</span></div>
         </div>
-      </div>
-      <div class="sform"><div class="sform-in" id="sfin">
+      </div>`;
+  const pwField = (id, label, auto) => `<div class="fld">${ic('lock')}<input id="${id}" type="password" autocomplete="${auto}" placeholder=" " required><label for="${id}">${label}</label><button type="button" class="fld-eye" data-eye="${id}" aria-label="Show password">${ic('eye')}</button></div>`;
+  const wireEyes = root => root.querySelectorAll('[data-eye]').forEach(b => b.onclick = () => { const i = root.querySelector('#' + b.dataset.eye); const show = i.type === 'password'; i.type = show ? 'text' : 'password'; b.setAttribute('aria-label', show ? 'Hide password' : 'Show password'); });
+  const shake = el => { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); };
+  const busy = (btn, on, label) => { btn.disabled = on; btn.innerHTML = on ? '<span class="spin" aria-hidden="true"></span>' + label : label; };
+  const landing = () => { const next = FR.afterSignIn; FR.afterSignIn = null; return next && next !== 'signin' && next !== 'password' ? next : FR.st.role === 'staff' ? 'review' : 'mine'; };
+
+  V.signin = (app) => {
+    FR.title = 'Sign in';
+    if (FR.me) { location.hash = FR.me.mustChangePassword ? 'password' : landing(); return; }
+    app.innerHTML = `<section class="signin">${stage()}
+      <div class="sform"><div class="sform-in">
         <div class="sform-top"><img class="mark" src="img/mark-green.png" alt="" width="36" height="45"><span>FUNGAL ROOTS / SRI LANKA</span></div>
         <span class="sform-kicker">YOUR FIELD JOURNAL</span>
-        <h1>Every find<br>has a story.</h1>
-        <p class="lede">Sign in to document a sighting and follow its identification.</p>
-        <div class="who2" role="group" aria-label="Account type"><button type="button" aria-pressed="true" data-as="contributor">${ic('user')}Contributor</button><button type="button" aria-pressed="false" data-as="staff">${ic('shield')}Team member</button></div>
-        <form id="sf" novalidate>
-          <div class="fld">${ic('mail')}<input id="em" type="email" autocomplete="email" placeholder=" " required aria-describedby="emErr"><label for="em">Email address</label></div>
-          <p class="small" id="emErr" role="alert" style="color:var(--rust);min-height:20px;margin:6px 0 10px"></p>
-          <button class="btn btn-forest btn-block" type="submit" style="min-height:54px">Preview with this email ${ic('ar', 2)}</button>
+        <h1>Sign in.</h1>
+        <p class="lede">Record finds and follow each identification.</p>
+        <form id="sf" novalidate style="margin-top:24px">
+          <div class="fld">${ic('mail')}<input id="em" type="email" autocomplete="username" inputmode="email" placeholder=" " required><label for="em">Email address</label></div>
+          ${pwField('pw', 'Password', 'current-password')}
+          <p class="small" id="sErr" role="alert" style="color:var(--rust);min-height:20px;margin:6px 0 10px"></p>
+          <button class="btn btn-forest btn-block" type="submit" id="sBtn" style="min-height:54px">Sign in ${ic('ar', 2)}</button>
         </form>
-        <button class="sform-guest" type="button" id="gg">Continue with a sample account ${ic('ar')}</button>
-        <p class="sform-disclaimer">This is a prototype. No email is sent and account access is simulated.</p>
+        <p class="sform-disclaimer">Logins are created by the Fungal Roots team. If you need one, or forgot your password, ask your project coordinator.</p>
       </div></div></section>`;
     FR.heroEl = $('#hero');
-    $$('.who2 button').forEach(b => b.onclick = () => { as = b.dataset.as; $$('.who2 button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
-    const go = (email) => {
-      $('#sfin').innerHTML = `<div class="sent2 fade-in"><div class="env">${ic('check', 2)}</div><h2 style="font-size:34px">Opening the sample account</h2><p class="lede" style="margin:10px auto 0;text-align:center">${email ? 'Using <b>' + esc(email) + '</b> in this local demo. ' : ''}No sign-in message is sent.</p><div class="bar2"><i></i></div></div>`;
-      setTimeout(() => { FR.st.role = as; FR.st.user = as; FR.save(); FR.toast('Signed in as ' + FR.ROLES[as].d.split(' · ')[0] + ' (sample)', as === 'staff' ? 'shield' : 'user'); location.hash = as === 'staff' ? 'review' : (FR.afterSignIn || 'mine'); FR.afterSignIn = null; }, 1700);
+    wireEyes(app);
+    $('#em').focus({ preventScroll: true });
+    $('#sf').onsubmit = async e => {
+      e.preventDefault();
+      const email = $('#em').value.trim(), pw = $('#pw').value, err = $('#sErr'), btn = $('#sBtn');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { err.textContent = 'Enter an email like name@example.com.'; shake($('#em').parentNode); $('#em').focus(); return; }
+      if (!pw) { err.textContent = 'Enter your password.'; shake($('#pw').parentNode); $('#pw').focus(); return; }
+      err.textContent = ''; busy(btn, true, 'Signing in');
+      try {
+        const u = await FR.signIn(email, pw);
+        if (u.mustChangePassword) { location.hash = 'password'; return; }
+        FR.toast('Signed in as ' + u.name, 'user');
+        location.hash = landing();
+      } catch (x) {
+        err.textContent = x.message; busy(btn, false, 'Sign in ' + ic('ar', 2)); $('#pw').select();
+      }
     };
-    $('#sf').onsubmit = e => { e.preventDefault(); const v = $('#em').value.trim().toLowerCase(); const ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); $('#emErr').textContent = ok ? '' : 'Enter an email like name@example.com'; $('#em').setAttribute('aria-invalid', !ok); if (!ok) { const f = $('.fld'); f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake'); $('#em').focus(); return; } go(v); };
-    $('#em').oninput = () => { if ($('#em').getAttribute('aria-invalid') === 'true') { $('#emErr').textContent = ''; $('#em').setAttribute('aria-invalid', 'false'); } };
-    $('#gg').onclick = () => go(null);
+  };
+
+  /* ---------------- CHANGE PASSWORD ---------------- */
+  V.password = (app) => {
+    FR.title = 'Change password';
+    if (!FR.me) { FR.afterSignIn = 'password'; location.hash = 'signin'; return; }
+    const forced = FR.me.mustChangePassword;
+    app.innerHTML = `<section class="signin">${stage()}
+      <div class="sform"><div class="sform-in">
+        <div class="sform-top"><img class="mark" src="img/mark-green.png" alt="" width="36" height="45"><span>FUNGAL ROOTS / SRI LANKA</span></div>
+        <span class="sform-kicker">${forced ? 'FIRST SIGN-IN' : 'ACCOUNT'}</span>
+        <h1>${forced ? 'Set your password.' : 'Change password.'}</h1>
+        <p class="lede">${forced ? 'You signed in with a temporary password. Choose your own to continue.' : 'Other devices are signed out when you change it.'}</p>
+        <form id="pf" novalidate style="margin-top:24px">
+          ${pwField('cur', forced ? 'Temporary password' : 'Current password', 'current-password')}
+          ${pwField('nw', 'New password', 'new-password')}
+          <p class="small" style="color:var(--muted);margin:2px 0 8px">At least 10 characters, with letters and a number.</p>
+          ${pwField('nw2', 'Repeat new password', 'new-password')}
+          <p class="small" id="pErr" role="alert" style="color:var(--rust);min-height:20px;margin:6px 0 10px"></p>
+          <button class="btn btn-forest btn-block" type="submit" id="pBtn" style="min-height:54px">Save password</button>
+        </form>
+        ${forced ? '<button class="sform-guest" type="button" data-signout="1">Sign out</button>' : ''}
+      </div></div></section>`;
+    FR.heroEl = $('#hero');
+    wireEyes(app);
+    $('#pf').onsubmit = async e => {
+      e.preventDefault();
+      const cur = $('#cur').value, nw = $('#nw').value, nw2 = $('#nw2').value, err = $('#pErr'), btn = $('#pBtn');
+      if (nw.length < 10 || !/[a-zA-Z]/.test(nw) || !/[0-9]/.test(nw)) { err.textContent = 'Use at least 10 characters, with letters and a number.'; shake($('#nw').parentNode); return; }
+      if (nw !== nw2) { err.textContent = 'The two new passwords do not match.'; shake($('#nw2').parentNode); return; }
+      err.textContent = ''; busy(btn, true, 'Saving');
+      try {
+        await FR.api('/auth/change-password', { method: 'POST', body: { current: cur, next: nw } });
+        FR.me.mustChangePassword = false; FR.applyUser(FR.me);
+        FR.toast('Password saved', 'check');
+        location.hash = landing();
+      } catch (x) { err.textContent = x.message; busy(btn, false, 'Save password'); }
+    };
   };
 
   /* ---------- live camera (real site only; the Claude preview blocks cameras) ---------- */
@@ -82,7 +132,7 @@
   FR.stopCam = () => { FR.camVideo = null; if (FR.camStream) { FR.camStream.getTracks().forEach(t => t.stop()); FR.camStream = null; } if (FR.camState === 'on') FR.camState = ''; };
 
   /* ---------------- RECORD ---------------- */
-  const newDraft = () => ({ id: 'FR-U' + String(Math.floor(Math.random() * 9000) + 1000), photos: [null, null, null], lat: null, lon: null, acc: null, hide: true, consentLoc: true, date: FR.today(), substrate: '', habitat: 'Moist forest', notes: '', consent: true, step: 1, by: ME });
+  const newDraft = () => ({ id: 'FR-U' + String(Math.floor(Math.random() * 9000) + 1000), photos: [null, null, null], lat: null, lon: null, acc: null, hide: true, consentLoc: true, date: FR.today(), substrate: '', habitat: 'Moist forest', notes: '', consent: true, step: 1, by: FR.myName() });
   const SLOTS = [['Top', 'mush'], ['Underside', 'gills'], ['Habitat', 'mount']];
   V.record = (app, param) => {
     FR.title = 'Record a find';
@@ -348,7 +398,7 @@ Give 2-3 candidates at genus level unless species is very clear. Be honest about
   };
 
   /* ---------------- MY FINDS ---------------- */
-  FR.myObs = () => FR.st.mine.map(o => FR.st.ov[o.id] ? Object.assign({}, o, FR.st.ov[o.id]) : o).concat(FR.allObs().filter(o => o.by === ME && !FR.st.mine.some(m => m.id === o.id)));
+  FR.myObs = () => FR.st.mine.map(o => FR.st.ov[o.id] ? Object.assign({}, o, FR.st.ov[o.id]) : o).concat(FR.allObs().filter(o => o.by === FR.myName() && !FR.st.mine.some(m => m.id === o.id)));
   V.mine = (app) => {
     if (!FR.need('contributor', app)) return;
     FR.title = 'My finds';
@@ -388,7 +438,7 @@ Give 2-3 candidates at genus level unless species is very clear. Be honest about
     const p = FR.st.prefs;
     const sw = (k, t, s, i) => `<button class="switch-row light-sw" role="switch" aria-checked="${!!p[k]}" data-k="${k}"><span style="display:flex;gap:14px;align-items:center">${ic(i)}<span class="t"><b>${t}</b><span>${s}</span></span></span><span class="sw"></span></button>`;
     app.innerHTML = `<section class="page-top grain paper" style="padding-bottom:36px"><div class="wrap">
-      <div class="prof-head"><div class="avatar">RA</div><div><h1 style="font-size:clamp(36px,4.4vw,60px)">${ME}</h1><p class="small" style="margin:6px 0 0">Sample contributor · Kandy · joined 2025 <span class="demo">SAMPLE ACCOUNT</span></p></div>
+      <div class="prof-head"><div class="avatar">RA</div><div><h1 style="font-size:clamp(36px,4.4vw,60px)">${FR.esc(FR.myName())}</h1><p class="small" style="margin:6px 0 0">Sample contributor · Kandy · joined 2025 <span class="demo">SAMPLE ACCOUNT</span></p></div>
       <div class="row"><a class="btn btn-line" href="#mine">${ic('list')}My finds</a><a class="btn btn-ochre" href="#record">${ic('plus', 2)}Record</a></div></div>
       <div class="kpis" style="margin-top:28px"><div class="kpi"><span>Observations</span><b class="num">${mine.length}</b></div><div class="kpi"><span>Verified discoveries</span><b class="num">${ver.length}</b></div><div class="kpi"><span>Districts</span><b class="num">${new Set(mine.map(o => o.district)).size}</b></div><div class="kpi"><span>Genera</span><b class="num">${new Set(ver.map(o => o.sp)).size}</b></div></div>
     </div></section>
@@ -411,7 +461,7 @@ Give 2-3 candidates at genus level unless species is very clear. Be honest about
     </div></section>${FR.footer()}`;
     $$('[data-k]').forEach(b => b.onclick = () => { p[b.dataset.k] = !p[b.dataset.k]; b.setAttribute('aria-checked', p[b.dataset.k]); FR.save(); FR.toast('Privacy setting saved', 'lock'); });
     $('#pfField').onclick = e => { FR.setField(!FR.st.fieldMode); e.currentTarget.setAttribute('aria-checked', !!FR.st.fieldMode); };
-    $('#dl').onclick = () => FR.download('fungal-roots-my-data.json', JSON.stringify({ user: ME, note: 'Sample prototype export', observations: mine.map(o => ({ id: o.id, date: o.date, district: o.district, place: o.place, lat: o.lat, lon: o.lon, status: o.status, habitat: o.habitat, substrate: o.substrate })) }, null, 2), 'application/json');
-    $('#del').onclick = () => FR.dialog(`<h3>Delete your account?</h3><p class="small">In production this removes your profile and asks whether to keep anonymised records for research. In this prototype it clears your demo data and signs you out.</p><div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn btn-line" data-close>Cancel</button><button class="btn btn-forest" id="dx">Delete demo data</button></div>`, box => box.querySelector('#dx').onclick = () => { FR.st.mine = []; FR.st.saved = []; FR.save(); FR.closeDlg(); FR.setRole('visitor', true); });
+    $('#dl').onclick = () => FR.download('fungal-roots-my-data.json', JSON.stringify({ user: FR.myName(), note: 'Sample prototype export', observations: mine.map(o => ({ id: o.id, date: o.date, district: o.district, place: o.place, lat: o.lat, lon: o.lon, status: o.status, habitat: o.habitat, substrate: o.substrate })) }, null, 2), 'application/json');
+    $('#del').onclick = () => FR.dialog(`<h3>Delete your account?</h3><p class="small">In production this removes your profile and asks whether to keep anonymised records for research. In this prototype it clears your demo data and signs you out.</p><div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn btn-line" data-close>Cancel</button><button class="btn btn-forest" id="dx">Delete demo data</button></div>`, box => box.querySelector('#dx').onclick = () => { FR.st.mine = []; FR.st.saved = []; FR.save(); FR.closeDlg(); FR.signOut(); });
   };
 })(window.FR);

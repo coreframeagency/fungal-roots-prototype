@@ -1,0 +1,62 @@
+/* Fungal Roots — API client and session.
+   Web: same-origin cookie. App shell (Capacitor): bearer token, because cookies across origins are unreliable there. */
+(function (FR) {
+  const TOKEN_KEY = 'fr-token';
+  FR.API_BASE = window.FR_API_BASE || '';
+  const native = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  const getToken = () => { try { return localStorage.getItem(TOKEN_KEY); } catch (e) { return null; } };
+  const setToken = t => { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch (e) { } };
+
+  FR.api = async (path, { method = 'GET', body } = {}) => {
+    const headers = { 'content-type': 'application/json' };
+    const t = native ? getToken() : null;
+    if (t) headers.authorization = 'Bearer ' + t;
+    let r;
+    try {
+      r = await fetch(FR.API_BASE + '/api' + path, { method, headers, credentials: 'include', body: body ? JSON.stringify(body) : undefined });
+    } catch (e) {
+      const err = new Error('No connection. Check your signal and try again.'); err.offline = true; throw err;
+    }
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      const err = new Error(data.error || 'Request failed.'); err.status = r.status; err.code = data.code;
+      if (r.status === 401 && FR.me) { FR.applyUser(null); }
+      if (data.code === 'must_change_password' && location.hash !== '#password') location.hash = 'password';
+      throw err;
+    }
+    return data;
+  };
+
+  // Server roles map onto the views: reviewers and admins use the staff screens.
+  FR.applyUser = u => {
+    FR.me = u || null;
+    FR.isAdmin = !!(u && u.role === 'admin');
+    FR.st.role = !u ? 'visitor' : u.role === 'contributor' ? 'contributor' : 'staff';
+    FR.st.user = u ? u.name : null;
+    FR.save();
+  };
+
+  FR.loadSession = async () => {
+    try { const { user } = await FR.api('/me'); FR.applyUser(user); }
+    catch (e) { FR.applyUser(null); }
+  };
+
+  FR.signIn = async (email, password) => {
+    const { user, token } = await FR.api('/auth/login', { method: 'POST', body: { email, password } });
+    if (native) setToken(token);
+    FR.applyUser(user);
+    return user;
+  };
+
+  FR.signOut = async () => {
+    try { await FR.api('/auth/logout', { method: 'POST' }); } catch (e) { }
+    setToken(null);
+    FR.applyUser(null);
+    FR.toast('Signed out', 'logout');
+    location.hash = 'home';
+    FR.route();
+  };
+
+  FR.myName = () => (FR.me ? FR.me.name : 'Guest');
+  FR.initials = name => String(name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(s => s[0].toUpperCase()).join('');
+})(window.FR);

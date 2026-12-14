@@ -1,0 +1,133 @@
+import { Router } from 'express';
+import { q, pool } from './db.js';
+import { audit, clearCookie, createSession, readToken, requireAuth, requireRole } from './auth.js';
+import { checkPasswordStrength, hashPassword, hashToken, isEmail, tempPassword, verifyPassword } from './security.js';
+
+const ROLES = ['contributor', 'reviewer', 'admin'];
+const publicUser = u => ({ id: u.id, email: u.email, name: u.name, role: u.role, mustChangePassword: u.must_change_password });
+const wrap = fn => (req, res, next) => fn(req, res, next).catch(next);
+
+export const api = Router();
+
+api.get('/health', wrap(async (_req, res) => { await q('select 1'); res.json({ ok: true }); }));
+
+/* ---------- sign in / out ---------- */
+api.post('/auth/login', wrap(async (req, res) => {
+  const email = String(req.body?.email || '').trim();
+  const password = String(req.body?.password || '');
+  const bad = () => res.status(401).json({ error: 'Email or password is wrong.' });
+  if (!isEmail(email) || !password) return bad();
+  const { rows } = await q('select * from users where lower(email) = lower($1)', [email]);
+  const u = rows[0];
+  if (!u) { await verifyPassword(password, 'scrypt$AAAAAAAAAAAAAAAAAAAAAA==$' + 'A'.repeat(86) + '=='); return bad(); }
+  if (u.locked_until && u.locked_until > new Date()) return res.status(429).json({ error: 'Too many attempts. Try again in a few minutes.' });
+  if (!u.active || !(await verifyPassword(password, u.password_hash))) {
+    const fails = u.failed_logins + 1;
+    await q('update users set failed_logins = $2, locked_until = $3 where id = $1',
+      [u.id, fails >= 8 ? 0 : fails, fails >= 8 ? new Date(Date.now() + 15 * 60e3) : null]);
+    return bad();
+  }
+  await q('update users set failed_logins = 0, locked_until = null, last_login_at = now() where id = $1', [u.id]);
+  const { token } = await createSession(res, u.id, req.headers['user-agent']);
+  res.json({ user: publicUser(u), token });
+}));
+
+api.post('/auth/logout', wrap(async (req, res) => {
+  const t = readToken(req);
+  if (t) await q('delete from sessions where token_hash = $1', [hashToken(t)]);
+  clearCookie(res);
+  res.json({ ok: true });
+}));
+
+api.get('/me', wrap(async (req, res) => {
+  res.json({ user: req.user ? publicUser(req.user) : null });
+}));
+
+api.post('/auth/change-password', requireAuth, wrap(async (req, res) => {
+  const { current, next } = req.body || {};
+  const { rows } = await q('select password_hash from users where id = $1', [req.user.id]);
+  if (!(await verifyPassword(String(current || ''), rows[0].password_hash))) return res.status(400).json({ error: 'Current password is wrong.' });
+  const weak = checkPasswordStrength(next);
+  if (weak) return res.status(400).json({ error: weak });
+  if (next === current) return res.status(400).json({ error: 'Choose a different password.' });
+  await q('update users set password_hash = $2, must_change_password = false where id = $1', [req.user.id, await hashPassword(next)]);
+  // Sign out every other device.
+  await q('delete from sessions where user_id = $1 and id <> $2', [req.user.id, req.user.session_id]);
+  await audit(req.user.id, 'password.change', req.user.id);
+  res.json({ ok: true });
+}));
+
+/* ---------- admin: logins ---------- */
+const admin = Router();
+admin.use(requireRole('admin'));
+
+admin.get('/users', wrap(async (_req, res) => {
+  const { rows } = await q(
+    `select id, email, name, role, active, must_change_password, created_at, last_login_at
+       from users order by created_at desc`);
+  res.json({ users: rows });
+}));
+
+admin.post('/users', wrap(async (req, res) => {
+  const email = String(req.body?.email || '').trim();
+  const name = String(req.body?.name || '').trim();
+  const role = req.body?.role || 'contributor';
+  if (!isEmail(email)) return res.status(400).json({ error: 'Enter a valid email address.' });
+  if (name.length < 2 || name.length > 120) return res.status(400).json({ error: 'Enter the person\'s name.' });
+  if (!ROLES.includes(role)) return res.status(400).json({ error: 'Unknown role.' });
+  let password = req.body?.password;
+  let generated = false;
+  if (password) {
+    const weak = checkPasswordStrength(password);
+    if (weak) return res.status(400).json({ error: weak });
+  } else { password = tempPassword(); generated = true; }
+  try {
+    const { rows } = await q(
+      `insert into users (email, name, role, password_hash, must_change_password, created_by)
+       values ($1,$2,$3,$4,true,$5) returning id, email, name, role, active, must_change_password, created_at`,
+      [email, name, role, await hashPassword(password), req.user.id]);
+    await audit(req.user.id, 'user.create', rows[0].id, { role });
+    // The temporary password is shown once and never stored in readable form.
+    res.status(201).json({ user: rows[0], temporaryPassword: password, generated });
+  } catch (e) {
+    if (e.code === '23505') return res.status(409).json({ error: 'That email already has a login.' });
+    throw e;
+  }
+}));
+
+async function otherActiveAdmins(exceptId) {
+  const { rows } = await q("select count(*)::int n from users where role = 'admin' and active and id <> $1", [exceptId]);
+  return rows[0].n;
+}
+
+admin.patch('/users/:id', wrap(async (req, res) => {
+  const { id } = req.params;
+  const { rows } = await q('select * from users where id = $1', [id]);
+  const u = rows[0];
+  if (!u) return res.status(404).json({ error: 'No such user.' });
+  const role = req.body?.role ?? u.role;
+  const active = req.body?.active ?? u.active;
+  const name = (req.body?.name ?? u.name).toString().trim();
+  if (!ROLES.includes(role)) return res.status(400).json({ error: 'Unknown role.' });
+  if (typeof active !== 'boolean') return res.status(400).json({ error: 'Invalid active flag.' });
+  if (name.length < 2) return res.status(400).json({ error: 'Enter the person\'s name.' });
+  const losesAdmin = u.role === 'admin' && u.active && (role !== 'admin' || !active);
+  if (losesAdmin && (await otherActiveAdmins(id)) === 0) return res.status(400).json({ error: 'There must be at least one active admin.' });
+  await q('update users set role = $2, active = $3, name = $4 where id = $1', [id, role, active, name]);
+  if (!active) await q('delete from sessions where user_id = $1', [id]);
+  await audit(req.user.id, 'user.update', id, { role, active });
+  res.json({ ok: true });
+}));
+
+admin.post('/users/:id/reset-password', wrap(async (req, res) => {
+  const { id } = req.params;
+  const password = tempPassword();
+  const r = await q('update users set password_hash = $2, must_change_password = true, failed_logins = 0, locked_until = null where id = $1 returning id',
+    [id, await hashPassword(password)]);
+  if (!r.rowCount) return res.status(404).json({ error: 'No such user.' });
+  await q('delete from sessions where user_id = $1', [id]);
+  await audit(req.user.id, 'user.reset_password', id);
+  res.json({ temporaryPassword: password });
+}));
+
+api.use('/admin', admin);

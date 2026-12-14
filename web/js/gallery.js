@@ -11,7 +11,7 @@
     const mine = FR.st.checks[o.id]; if (mine) t[mine]++;
     t.total = t.yes + t.unsure + t.no; t.pct = Math.round(t.yes / t.total * 100); return t;
   };
-  FR.ovSet = (id, patch, log) => { const cur = FR.st.ov[id] || {}; const audit = (cur.audit || []).concat(log ? [{ t: FR.nowStamp(), by: 'R. Fernando', a: log }] : []); FR.st.ov[id] = Object.assign({}, cur, patch, { audit }); FR.save(); };
+  FR.ovSet = (id, patch, log) => { const cur = FR.st.ov[id] || {}; const audit = (cur.audit || []).concat(log ? [{ t: FR.nowStamp(), by: FR.myName(), a: log }] : []); FR.st.ov[id] = Object.assign({}, cur, patch, { audit }); FR.save(); };
   FR.record = (o, v) => {
     FR.st.checks[o.id] = v;
     if (FR.st.role === 'staff') {

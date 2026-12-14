@@ -6,6 +6,7 @@
     FR.districts = dist;
     // give the sample contributor a short history across statuses
     FR.BASE = obs;
+    await FR.loadSession();
     FR.route();
     // offline cache on the real site only (the Claude preview does not allow service workers)
     try { if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|frame/.test(location.hostname)) navigator.serviceWorker.register('sw.js'); } catch (e) { }

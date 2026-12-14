@@ -188,7 +188,7 @@
         Object.entries(c).forEach(([d, n]) => {
           const e = document.createElement('button'); e.className = 'ring'; e.style.setProperty('--s', (44 + n * 16) + 'px'); e.setAttribute('aria-label', n + ' unreviewed in ' + d + '. Open review queue');
           e.innerHTML = `<i></i><i></i><i></i><b>${n}</b><span>${FR.esc(d)}</span>`;
-          e.addEventListener('click', ev => { ev.stopPropagation(); FR.qDistrict = d; FR.qTab = 'need'; if (FR.st.role !== 'staff') FR.st.role = 'staff'; location.hash = 'review'; });
+          e.addEventListener('click', ev => { ev.stopPropagation(); if (FR.st.role !== 'staff') return; FR.qDistrict = d; FR.qTab = 'need'; location.hash = 'review'; });
           mk.push(new maplibregl.Marker({ element: e }).setLngLat(cen[d]).addTo(map));
         });
       }

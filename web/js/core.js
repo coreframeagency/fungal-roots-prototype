@@ -25,6 +25,7 @@ window.FR = (function () {
     ar: '<path d="M5 12h14M13 6l6 6-6 6"/>', al: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
     user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
     users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.8.8 3 2.6 3.5 5.2"/>',
+    users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.5a6.5 6.5 0 0 1 3 5.5"/>',
     lock: '<rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
     gps: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
     nav: '<path d="M3 11 21 3l-8 18-2-8-8-2Z"/>',
@@ -249,14 +250,14 @@ window.FR = (function () {
   /* ---------- roles + nav ---------- */
   const ROLES = {
     visitor: { l: 'Visitor', d: 'Public website', ini: 'V' },
-    contributor: { l: 'Contributor', d: 'Ravindu A. · sample account', ini: 'RA' },
-    staff: { l: 'Staff', d: 'R. Fernando · sample reviewer', ini: 'RF' }
+    contributor: { l: 'Contributor', d: 'Records finds', ini: '' },
+    staff: { l: 'Review team', d: 'Reviews and reports', ini: '' }
   };
   FR.ROLES = ROLES;
   const TABS = {
     visitor: [['explore', 'Explore', 'map'], ['species', 'Species', 'mush'], ['stories', 'Stories', 'book'], ['about', 'About', 'info'], ['brand', 'Brand', 'grid']],
     contributor: [['explore', 'Explore', 'map'], ['species', 'Species', 'mush'], ['stories', 'Stories', 'book'], ['about', 'About', 'info'], '|', ['mine', 'My finds', 'list'], ['profile', 'Profile', 'user']],
-    staff: [['explore', 'Explore', 'map'], ['species', 'Species', 'mush'], ['stories', 'Stories', 'book'], '|', ['review', 'Review', 'shield'], ['dashboard', 'Research', 'chart'], ['reports', 'Reports', 'file'], ['cms', 'Blog', 'edit']]
+    staff: [['explore', 'Explore', 'map'], ['species', 'Species', 'mush'], ['stories', 'Stories', 'book'], '|', ['review', 'Review', 'shield'], ['dashboard', 'Research', 'chart'], ['reports', 'Reports', 'file'], ['cms', 'Blog', 'edit'], ['users', 'Users', 'users']]
   };
   const MTABS = {
     visitor: [['home', 'Home', 'home'], ['explore', 'Explore', 'map'], 'rec', ['stories', 'Stories', 'book'], ['signin', 'Sign in', 'user']],
@@ -266,28 +267,34 @@ window.FR = (function () {
   const ALIAS = { cmse: 'cms', compare: 'explore', obs: 'explore', sp: 'species', story: 'stories', rv: 'review', ai: 'mine', sent: 'mine', record: 'record' };
   FR.renderNav = (route) => {
     const r = FR.st.role, cur = ALIAS[route] || route;
-    FR.$('#tabs').innerHTML = '<span class="ind" id="ind"></span>' + TABS[r].map(t => t === '|' ? '<span class="sep"></span>' : `<a href="#${t[0]}"${cur === t[0] ? ' aria-current="page"' : ''}>${FR.ic(t[2])}<span>${t[1]}</span></a>`).join('');
+    const tabsFor = TABS[r].filter(t => t !== '|' ? (t[0] !== 'users' || FR.isAdmin) : true);
+    FR.$('#tabs').innerHTML = '<span class="ind" id="ind"></span>' + tabsFor.map(t => t === '|' ? '<span class="sep"></span>' : `<a href="#${t[0]}"${cur === t[0] ? ' aria-current="page"' : ''}>${FR.ic(t[2])}<span>${t[1]}</span></a>`).join('');
     FR.$('#tabbar').innerHTML = MTABS[r].map(t => t === 'rec' ? `<a class="fab" href="#record" aria-label="Record a find"><i>${FR.ic('add', 2.2)}</i><b>Record</b></a>` : `<a href="#${t[0]}"${cur === t[0] ? ' aria-current="page"' : ''}>${FR.ic(t[2])}<span>${t[1]}</span></a>`).join('');
     FR.$('#navRec').innerHTML = FR.ic('plus', 2) + 'Record a find';
-    FR.$('#roleLbl').textContent = ROLES[r].l;
-    FR.$('#roleDot').textContent = ROLES[r].ini;
-    FR.$('#roleMenu').innerHTML = '<div class="mh">View the prototype as</div>' + Object.keys(ROLES).map(k => `<button role="menuitemradio" aria-checked="${k === r}" data-role="${k}">${FR.ic(k === 'visitor' ? 'globe' : k === 'staff' ? 'shield' : 'user')}<span>${ROLES[k].l}<span class="d">${ROLES[k].d}</span></span></button>`).join('') +
-      '<div class="mh" style="border-top:1px solid var(--line);margin-top:6px;padding-top:10px">More</div><a href="#about">' + FR.ic('info') + 'About Fungal Roots</a><a href="#brand">' + FR.ic('grid') + 'Brand system</a>' +
-      (r !== 'visitor' ? '<button data-role="visitor" data-out="1">' + FR.ic('logout') + 'Sign out</button>' : '');
+    const me = FR.me;
+    FR.$('#roleLbl').textContent = me ? me.name.split(' ')[0] : 'Sign in';
+    FR.$('#roleDot').textContent = me ? FR.initials(me.name) : FR.ic('user');
+    if (!me) FR.$('#roleDot').innerHTML = FR.ic('user');
+    FR.$('#roleMenu').innerHTML = me
+      ? `<div class="mh">${FR.esc(me.name)}<span class="d" style="display:block;text-transform:none;letter-spacing:0;font-weight:500">${FR.esc(me.email)} · ${me.role === 'admin' ? 'Admin' : me.role === 'reviewer' ? 'Reviewer' : 'Contributor'}</span></div>`
+        + (r === 'contributor' ? `<a href="#mine">${FR.ic('list')}My finds</a><a href="#profile">${FR.ic('user')}Profile</a>` : `<a href="#review">${FR.ic('shield')}Review queue</a>`)
+        + (FR.isAdmin ? `<a href="#users">${FR.ic('users')}Users and logins</a>` : '')
+        + `<a href="#password">${FR.ic('lock')}Change password</a><button data-signout="1">${FR.ic('logout')}Sign out</button>`
+      : `<a href="#signin">${FR.ic('user')}Sign in</a><a href="#about">${FR.ic('info')}About Fungal Roots</a>`;
     requestAnimationFrame(moveInd);
     FR.renderMenu(cur);
     FR.netPill();
   };
   const DESC = { home: 'Start here', explore: 'Map of sightings', species: 'Fungi profiles', stories: 'Field notes and how-tos', about: 'Who we are', brand: 'Logo, colour and type', mine: 'Your record of finds', profile: 'Account and privacy', review: 'Verify sightings', dashboard: 'Charts and coverage', reports: 'Build and export reports', signin: 'Record and follow your finds' };
-  DESC.compare = 'Two districts side by side'; DESC.cms = 'Write and edit stories';
-  const MMENU = { visitor: ['home', 'explore', 'compare', 'species', 'stories', 'about', 'signin'], contributor: ['home', 'explore', 'mine', 'profile', 'compare', 'species', 'stories'], staff: ['review', 'dashboard', 'reports', 'cms', 'explore', 'compare', 'species'] };
+  DESC.compare = 'Two districts side by side'; DESC.cms = 'Write and edit stories'; DESC.users = 'Create and manage logins';
+  const MMENU = { visitor: ['home', 'explore', 'compare', 'species', 'stories', 'about', 'signin'], contributor: ['home', 'explore', 'mine', 'profile', 'compare', 'species', 'stories'], staff: ['review', 'dashboard', 'reports', 'cms', 'users', 'explore', 'compare', 'species'] };
   const LBL = { home: ['Home', 'home'], signin: ['Sign in', 'user'], compare: ['Compare districts', 'vs'] };
   Object.values(TABS).flat().forEach(t => { if (Array.isArray(t)) LBL[t[0]] = [t[1], t[2]]; });
   FR.renderMenu = (cur) => {
     const r = FR.st.role;
-    FR.$('#mmenu').innerHTML = `<ul class="mm-list">${MMENU[r].map((k, i) => `<li><a href="#${k}" style="--i:${i}"${cur === k ? ' aria-current="page"' : ''}><i>${FR.ic(LBL[k][1])}</i><span><b>${LBL[k][0]}</b><small>${DESC[k]}</small></span>${FR.ic('cr')}</a></li>`).join('')}</ul>
-      <div class="mm-sec"><h4>View the prototype as</h4><div class="mm-roles" role="radiogroup">${Object.keys(ROLES).map(k => `<button role="radio" aria-checked="${k === r}" data-role="${k}">${ROLES[k].l}</button>`).join('')}</div></div>
-      <div class="mm-sec"><a class="btn btn-ochre btn-block" href="#record">${FR.ic('plus', 2)}Record a find</a><div class="mm-foot"><a href="#about">About</a><a href="#brand">Brand system</a><span>Sample data prototype</span></div></div>`;
+    FR.$('#mmenu').innerHTML = `<ul class="mm-list">${MMENU[r].filter(k => k !== 'users' || FR.isAdmin).map((k, i) => `<li><a href="#${k}" style="--i:${i}"${cur === k ? ' aria-current="page"' : ''}><i>${FR.ic(LBL[k][1])}</i><span><b>${LBL[k][0]}</b><small>${DESC[k]}</small></span>${FR.ic('cr')}</a></li>`).join('')}</ul>
+      <div class="mm-sec">${FR.me ? `<h4>${FR.esc(FR.me.name)}</h4><div class="row" style="gap:8px"><a class="btn btn-line btn-sm" href="#password">${FR.ic('lock')}Password</a><button class="btn btn-line btn-sm" data-signout="1">${FR.ic('logout')}Sign out</button></div>` : `<a class="btn btn-line btn-block" href="#signin">${FR.ic('user')}Sign in</a>`}</div>
+      <div class="mm-sec"><a class="btn btn-ochre btn-block" href="#record">${FR.ic('plus', 2)}Record a find</a><div class="mm-foot"><a href="#about">About</a><a href="#brand">Brand system</a></div></div>`;
   };
   FR.menu = open => {
     document.body.classList.toggle('menu-open', open);
@@ -302,20 +309,11 @@ window.FR = (function () {
   try { new ResizeObserver(() => requestAnimationFrame(moveInd)).observe(FR.$('#tabs')); } catch (e) { }
   FR.$('#roleBtn').addEventListener('click', e => { e.stopPropagation(); const m = FR.$('#roleMenu'); m.classList.toggle('open'); FR.$('#roleBtn').setAttribute('aria-expanded', m.classList.contains('open')); });
   document.addEventListener('click', e => {
-    const b = e.target.closest('[data-role]');
-    if (b) { FR.setRole(b.dataset.role, b.dataset.out); FR.$('#roleMenu').classList.remove('open'); FR.menu(false); return; }
+    const so = e.target.closest('[data-signout]');
+    if (so) { FR.$('#roleMenu').classList.remove('open'); FR.menu(false); FR.signOut(); return; }
+    if (e.target.closest('#roleMenu a')) FR.$('#roleMenu').classList.remove('open');
     if (!e.target.closest('#role')) FR.$('#roleMenu').classList.remove('open');
   });
-  FR.setRole = (r, out) => {
-    FR.st.role = r; if (r !== 'visitor') FR.st.user = r; FR.save();
-    FR.toast(out ? 'Signed out' : 'Now viewing as ' + ROLES[r].l, r === 'staff' ? 'shield' : 'user');
-    const h = location.hash.slice(1).split('-')[0];
-    if (r === 'staff' && !['review', 'rv', 'dashboard', 'reports'].includes(h)) location.hash = 'review';
-    else if (r === 'contributor' && ['review', 'rv', 'dashboard', 'reports', 'signin'].includes(h)) location.hash = 'mine';
-    else if (r === 'visitor' && ['review', 'rv', 'dashboard', 'reports', 'mine', 'profile'].includes(h)) location.hash = 'home';
-    else FR.route();
-  };
-
   /* nav tone: dark glass over photography, light glass on paper */
   FR.heroEl = null;
   FR.tone = () => {
@@ -351,11 +349,12 @@ window.FR = (function () {
   window.addEventListener('hashchange', FR.route);
   FR.need = (role, app) => {
     const r = FR.st.role;
-    if (role === 'staff' && r !== 'staff') {
-      app.innerHTML = `<section class="auth"><div class="ph"><img src="img/land-horton.jpg" alt="Misty grassland at Horton Plains"></div><div class="f"><h1 style="font-size:clamp(36px,4vw,56px);margin:10px 0 14px">Review desk and research tools</h1><p class="lede">This area is for the Fungal Roots review team. In this prototype you can switch to the sample reviewer account.</p><div class="row" style="margin-top:18px"><button class="btn btn-forest" data-role="staff">${FR.ic('shield')}View as staff (demo)</button><a class="btn btn-line" href="#home">Back to site</a></div></div></section>`;
+    if (r === 'visitor') { FR.afterSignIn = location.hash.slice(1); location.hash = 'signin'; return false; }
+    if (FR.me && FR.me.mustChangePassword) { location.hash = 'password'; return false; }
+    if ((role === 'staff' && r !== 'staff') || (role === 'admin' && !FR.isAdmin)) {
+      app.innerHTML = `<section class="auth"><div class="ph"><img src="img/land-horton.jpg" alt="Misty grassland at Horton Plains"></div><div class="f"><h1 style="font-size:clamp(36px,4vw,56px);margin:10px 0 14px">${role === 'admin' ? 'Admin only' : 'Review team only'}</h1><p class="lede">${role === 'admin' ? 'Logins and roles are managed by a Fungal Roots admin.' : 'This area is for the Fungal Roots review team. Ask an admin if you need reviewer access.'}</p><div class="row" style="margin-top:18px"><a class="btn btn-line" href="#home">Back to site</a></div></div></section>`;
       return false;
     }
-    if (role === 'contributor' && r === 'visitor') { location.hash = 'signin'; return false; }
     return true;
   };
 
