@@ -269,6 +269,17 @@ window.FR = (function () {
     staff: [['explore', 'Explore', 'map'], ['review', 'Review', 'shield'], 'rec', ['dashboard', 'Research', 'chart'], ['reports', 'Reports', 'file']]
   };
   const ALIAS = { cmse: 'cms', compare: 'explore', obs: 'explore', sp: 'species', story: 'stories', rv: 'review', ai: 'mine', sent: 'mine', record: 'record' };
+  /* Numbers in stat tiles count up once when they appear. Skipped when the person prefers reduced motion. */
+  FR.countUps = (root) => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    (root || document).querySelectorAll('.kpi b.num:not([data-cu])').forEach(el => {
+      el.dataset.cu = '1'; const t = el.textContent.trim(); if (!/^\d{1,6}$/.test(t)) return;
+      const to = +t; if (to < 2) return; const t0 = performance.now(), dur = 650;
+      const tick = now => { const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = Math.round(to * e); if (k < 1) requestAnimationFrame(tick); else el.textContent = to; };
+      el.textContent = '0'; requestAnimationFrame(tick);
+    });
+  };
+  try { new MutationObserver(() => FR.countUps()).observe(document.getElementById('app') || document.body, { childList: true, subtree: true }); } catch (e) { }
   FR.paintDot = () => {
     const me = FR.me, dot = FR.$('#roleDot'), src = FR.avatarSrc && FR.avatarSrc(me);
     if (!me) dot.innerHTML = FR.ic('user');

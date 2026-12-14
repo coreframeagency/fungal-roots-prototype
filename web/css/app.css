@@ -1397,3 +1397,9 @@ body.camfs-on{overflow:hidden}
 .av-mask{position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 0 3px rgba(255,255,255,.85);pointer-events:none}
 .av-hint{margin:0}
 .av-crop input[type=range]{width:240px;accent-color:var(--moss)}
+
+/* small motion: press states and pins that settle in */
+.btn:active,.ibtn:active,.pill:active,.seg button:active,.choice button:active{transform:scale(.97)}
+.pin img,.clus{animation:pinIn .42s var(--spring) backwards}
+@keyframes pinIn{from{opacity:0;transform:translateY(-14px) scale(.6)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.pin img,.clus{animation:none}}
