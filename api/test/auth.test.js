@@ -124,3 +124,36 @@ test('profile picture: set, fetch, reject bad files, clear', async () => {
   assert.equal(clr.json.avatar, null);
   assert.equal((await call('/api/me', { token: tok })).json.user.avatar, null);
 });
+
+test('AI: report plan is validated, capped and role-limited; identify never passes safety claims', async () => {
+  const { setAiTransport } = await import('../src/ai.js');
+  const { config } = await import('../src/config.js');
+  await q("insert into users (email,name,role,password_hash,must_change_password) values ('rev@fr.lk','Rev','reviewer',$1,false), ('con@fr.lk','Con','contributor',$1,false)", [await hashPassword('Review-pass-2026')]);
+  const rev = (await login('rev@fr.lk', 'Review-pass-2026')).json.token, con = (await login('con@fr.lk', 'Review-pass-2026')).json.token;
+  setAiTransport(async ({ tool }) => tool.name === 'build_report'
+    ? { input: { title: 'x'.repeat(200), period: '1999', district: 'kandy', status: ['verified', 'DROP TABLE users'], group_by: 'month; drop', sections: ['map', 'evil'] }, usage: { in: 10, out: 5 } }
+    : { input: { is_fungus: 'yes', candidates: [{ genus: 'Pleurotus', confidence: 'high', features: 'Edible and delicious oyster shape' }, { genus: 'not a genus!', confidence: 'high' }, { genus: 'Trametes', confidence: 'weird', features: 'Concentric bands' }], note: 'Safe to eat', photos_needed: ['top', 'bad'] }, usage: { in: 100, out: 50 } });
+  assert.equal((await call('/api/reports/plan', { method: 'POST', token: con, body: { prompt: 'verified finds in Kandy' } })).status, 403);
+  assert.equal((await call('/api/reports/plan', { method: 'POST', token: rev, body: { prompt: 'hi' } })).status, 400);
+  const plan = await call('/api/reports/plan', { method: 'POST', token: rev, body: { prompt: 'verified finds in Kandy this year' } });
+  assert.equal(plan.status, 200);
+  const s = plan.json.spec;
+  assert.equal(s.title.length, 80); assert.equal(s.period, ''); assert.equal(s.district, 'Kandy');
+  assert.deepEqual(s.status, ['verified']); assert.equal(s.group_by, 'none'); assert.deepEqual(s.sections, ['map']);
+  const px = 'data:image/jpeg;base64,' + Buffer.from([0xff, 0xd8, 0xff, ...Array(300).fill(1)]).toString('base64');
+  const idn = await call('/api/identify', { method: 'POST', token: con, body: { images: [px, px] } });
+  assert.equal(idn.status, 200);
+  assert.equal(idn.json.candidates.length, 2);
+  assert.equal(idn.json.candidates[0].features, ''); assert.equal(idn.json.candidates[1].confidence, 'low');
+  assert.equal(idn.json.note, ''); assert.deepEqual(idn.json.photos_needed, ['top']);
+  assert.match(idn.json.disclaimer, /not an identification/);
+  assert.equal((await call('/api/identify', { method: 'POST', token: con, body: { images: ['data:text/html;base64,AAAA'] } })).status, 400);
+  // daily cap
+  config.aiDailyPerUser = 1;
+  const capped = await call('/api/identify', { method: 'POST', token: con, body: { images: [px] } });
+  assert.equal(capped.status, 429); assert.equal(capped.json.code, 'ai_user_cap');
+  config.aiDailyPerUser = 30;
+  setAiTransport(null);
+  const none = await call('/api/reports/plan', { method: 'POST', token: rev, body: { prompt: 'all verified records' } });
+  assert.equal(none.status, 503); assert.equal(none.json.code, 'ai_not_configured');
+});

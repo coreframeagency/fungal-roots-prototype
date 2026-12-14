@@ -24,3 +24,7 @@ services:
         sync: false
       - key: MAPTILER_KEY
         sync: false
+      - key: AI_API_KEY
+        sync: false
+      - key: AI_PROVIDER
+        value: anthropic

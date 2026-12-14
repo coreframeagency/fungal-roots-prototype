@@ -16,7 +16,10 @@ Set these in Render (service `fungal-roots`, Environment). Never commit them.
 | Variable | For | Where |
 |---|---|---|
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | Photo storage | Cloudflare → R2 → Manage API tokens (object read and write on one bucket) |
-| `AI_API_KEY` | Genus suggestion from photos | The client's own AI provider account, so they can top it up |
+| `AI_API_KEY` | Photo suggestions and report setup | The client's own AI account (billing in their name). We create the key and hand it over. Anthropic by default |
+| `AI_PROVIDER` | `anthropic` (default) or `openai` | Optional. For `openai`, also set `AI_MODEL` |
+| `AI_MODEL_REPORTS`, `AI_MODEL_VISION` | Which models | Optional. Defaults: a small fast model for reports, a stronger one for photos |
+| `AI_DAILY_PER_USER`, `AI_MONTHLY_TOTAL` | Spending caps (requests) | Optional. Defaults 30 per person per day, 3000 a month for the whole site |
 | `MAPTILER_KEY` | Satellite imagery only | maptiler.com → API keys. Restrict it to the site domain and the app. The key is public by design, so the domain restriction is the protection |
 | `PMTILES_URL` | Street map of Sri Lanka (self-hosted) | See `docs/MAP-TILES.md`. A public URL to one `.pmtiles` file on Cloudflare R2 |
 | `TERRAIN_TILES_URL` | Height data for 3D | Optional. Defaults to the free public AWS terrain tiles. Replace to self-host |

@@ -196,18 +196,34 @@
   /* ---------------- REPORT BUILDER ---------------- */
   const csvOf = L => { const cols = ['id', 'date', 'district', 'province', 'place', 'lat', 'lon', 'public_lat', 'public_lon', 'gps_accuracy_m', 'habitat', 'substrate', 'status', 'expert_taxon', 'ai_top_suggestion', 'ai_confidence', 'reviewer', 'contributor', 'location_hidden']; const q = v => { const s = String(v == null ? '' : v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }; return cols.join(',') + '\n' + L.map(o => { const p = FR.pubLL(o); return [o.id, o.date, o.district, FR.PROVINCE[o.district] || '', o.place, o.lat, o.lon, p[0], p[1], o.acc || '', o.habitat, o.substrate, o.status, o.status === 'verified' ? FR.idName(o) : '', FR.aiName(o), o.conf || '', o.rev || '', o.by, FR.exactPublic(o) ? 'no' : 'yes'].map(q).join(','); }).join('\n'); };
   const geoOf = L => JSON.stringify({ type: 'FeatureCollection', name: 'fungal_roots_demo', features: L.map(o => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [o.lon, o.lat] }, properties: { id: o.id, date: o.date, district: o.district, status: o.status, expert_taxon: o.status === 'verified' ? FR.idName(o) : null, ai_suggestion: FR.aiName(o), ai_confidence: o.conf || null, habitat: o.habitat, substrate: o.substrate, gps_accuracy_m: o.acc || null, location_hidden: !FR.exactPublic(o) } })) });
+  const GROUP_LBL = { district: 'district', province: 'province', status: 'status', habitat: 'habitat', substrate: 'substrate', month: 'month', taxon: 'expert-verified taxon' };
+  const breakdown = (L, g) => {
+    const key = o => g === 'district' ? o.district : g === 'province' ? (FR.PROVINCE[o.district] || 'Unknown') : g === 'status' ? (FR.STATUS[o.status] || {}).t : g === 'habitat' ? o.habitat : g === 'substrate' ? o.substrate : g === 'month' ? o.date.slice(0, 7) : g === 'taxon' ? (o.status === 'verified' ? FR.idName(o) : null) : null;
+    const m = {}; L.forEach(o => { const k = key(o); if (k) m[k] = (m[k] || 0) + 1; });
+    let rows = Object.entries(m); rows = g === 'month' ? rows.sort((a, b) => a[0] < b[0] ? -1 : 1) : rows.sort((a, b) => b[1] - a[1]);
+    const mx = Math.max(1, ...rows.map(r => r[1]));
+    if (!rows.length) return `<h2>Records by ${GROUP_LBL[g]}</h2><p class="small">No records match this scope.</p>`;
+    return `<h2>Records by ${GROUP_LBL[g]}</h2><div class="bars">${rows.map(([k, n]) => `<div class="bar"><span>${esc(g === 'month' ? FR.MON[+k.slice(5) - 1] + ' ' + k.slice(0, 4) : k)}</span><i style="--w:${(n / mx * 100).toFixed(1)}%"></i><b class="num">${n}</b></div>`).join('')}</div>${g === 'taxon' ? '<p class="small">Only expert-verified records are counted here. AI suggestions are never counted as identifications.</p>' : ''}`;
+  };
   V.reports = (app) => {
     if (!FR.need('staff', app)) return;
     FR.title = 'Report builder';
     const all = FR.allObs(); const dn = FR.districts.features.map(x => x.properties.name).sort();
-    const R = FR.repF || (FR.repF = { title: 'Fungal records summary', period: '', district: '', status: ['verified', 'review', 'ai', 'evidence'], sec: { map: true, district: true, taxa: true, method: true } });
+    const R = FR.repF || (FR.repF = { title: 'Fungal records summary', period: '', district: '', status: ['verified', 'review', 'ai', 'evidence'], group: 'none', sec: { map: true, district: true, taxa: true, method: true } });
     app.innerHTML = `<section class="page-top grain paper" style="padding-bottom:60px"><div class="wrap">
       ${staffHead('Report builder', 'Research portal', `<a class="btn btn-line btn-sm" href="#dashboard">${ic('chart')}Dashboard</a>`)}
       <div class="rep">
         <div>
+          <div class="panel ask" id="askP"><h3>${ic('spark', 2)}Ask for a report</h3>
+            <p class="small" style="margin:0 0 10px">Say what you need in a sentence. The scope below is set for you, and you can change anything.</p>
+            <textarea class="input" id="ask" rows="3" maxlength="400" placeholder="e.g. Verified finds in Kandy and Matale over the last 12 months, by habitat" aria-label="Describe the report"></textarea>
+            <div class="ask-ex" id="askEx">${['Verified records in Central Province by month', 'Unverified finds in 2026 by district', 'Records on living trees, last 12 months'].map(t => `<button type="button" class="pill">${esc(t)}</button>`).join('')}</div>
+            <div class="row" style="justify-content:space-between;gap:10px;margin-top:10px"><span class="small" id="askNote" role="status" style="min-height:20px;flex:1"></span><button class="btn btn-forest btn-sm" id="askGo">${ic('spark', 2)}Set up report</button></div>
+          </div>
           <div class="panel"><h3>Scope</h3>
             <div class="field"><label for="rt">Title</label><input class="input" id="rt" value="${esc(R.title)}" maxlength="80"></div>
             <div class="field"><label for="rp">Period</label><select id="rp"><option value="">All time</option><option value="12m">Last 12 months</option><option value="2026">2026</option><option value="2025">2025</option></select></div>
+            <div class="field"><label for="rg">Breakdown</label><select id="rg"><option value="none">None</option><option value="district">By district</option><option value="province">By province</option><option value="status">By status</option><option value="habitat">By habitat</option><option value="substrate">By substrate</option><option value="month">By month</option><option value="taxon">By expert-verified taxon</option></select></div>
             <div class="field"><label for="rd">District</label><select id="rd"><option value="">All districts</option>${dn.map(n => `<option>${esc(n)}</option>`).join('')}</select></div>
             <div class="field"><span class="lab">Include records</span>${['verified', 'review', 'ai', 'evidence', 'duplicate'].map(k => `<label class="check"><input type="checkbox" data-st="${k}" ${R.status.includes(k) ? 'checked' : ''}><span>${FR.STATUS[k].t}</span></label>`).join('')}</div>
             <label class="check" style="opacity:.75"><input type="checkbox" checked disabled><span>Keep AI suggestions separate from expert IDs<small>Always on. Reports never count guesses as identifications.</small></span></label>
@@ -221,7 +237,7 @@
         </div>
         <div><div class="sheetdoc" id="doc"></div><div class="code" id="csvp" style="margin-top:16px"></div></div>
       </div></div></section>`;
-    $('#rp').value = R.period; $('#rd').value = R.district;
+    $('#rp').value = R.period; $('#rd').value = R.district; $('#rg').value = R.group || 'none';
     let L = [];
     const build = (forFile) => {
       L = applyF(all, { period: R.period, district: R.district, status: R.status });
@@ -233,12 +249,31 @@
       ${R.sec.map ? `<h2>Coverage</h2><div class="fig" style="height:340px;background:#f4efe3;position:relative">${mapSvg}</div>` : ''}
       ${R.sec.district ? `<h2>Records by district</h2><div class="scroll"><table><thead><tr><th>District</th><th>Province</th><th class="r">Verified</th><th class="r">Not yet verified</th></tr></thead><tbody>${Object.entries(dist).sort((a, b) => (b[1].v + b[1].u) - (a[1].v + a[1].u)).map(([k, c]) => `<tr><td>${esc(k)}</td><td>${esc(FR.PROVINCE[k] || '')}</td><td class="r num">${c.v}</td><td class="r num">${c.u}</td></tr>`).join('')}</tbody></table></div>` : ''}
       ${R.sec.taxa ? `<h2>Taxa</h2><div class="scroll"><table><thead><tr><th>Taxon</th><th class="r">Expert verified</th><th class="r">AI-suggested (unverified)</th></tr></thead><tbody>${T.map(([k, c]) => `<tr><td><i>${esc(FR.SPECIES[k].name)}</i></td><td class="r num">${c.v}</td><td class="r num">${c.a}</td></tr>`).join('')}</tbody></table></div>` : ''}
+      ${R.group && R.group !== 'none' ? breakdown(L, R.group) : ''}
       ${R.sec.method ? `<h2>Method and caveats</h2><p>Records are submitted by contributors with photos and GPS or manual pins. AI suggestions are provisional and reported separately; only records confirmed by the review team count as identifications. Sensitive locations are generalised in public outputs. Photo identification never indicates edibility.</p>` : ''}`;
     };
     const draw = () => { $('#doc').innerHTML = build(false); const c = csvOf(L); $('#csvp').textContent = c.split('\n').slice(0, 7).join('\n') + (L.length > 6 ? `\n… ${L.length - 6} more rows` : ''); };
     $('#rt').oninput = e => { R.title = e.target.value; draw(); };
     $('#rp').onchange = e => { R.period = e.target.value; draw(); };
     $('#rd').onchange = e => { R.district = e.target.value; draw(); };
+    $('#rg').onchange = e => { R.group = e.target.value; draw(); };
+    /* AI: sentence → report setup. The server returns a checked form; nothing the model writes is run as a query. */
+    const askNote = (t, bad) => { const n = $('#askNote'); n.textContent = t; n.style.color = bad ? 'var(--rust)' : 'var(--muted)'; };
+    FR.api('/ai/status').then(r => { if (!r.configured) { askNote('AI is not connected yet. An admin adds the AI key on the server. You can still set the scope by hand.'); $('#askGo').disabled = true; } }).catch(() => { });
+    $$('#askEx .pill').forEach(b => b.onclick = () => { $('#ask').value = b.textContent; $('#ask').focus(); });
+    $('#askGo').onclick = async () => {
+      const prompt = $('#ask').value.trim(); if (prompt.length < 4) { askNote('Write a sentence about what you need.', true); return $('#ask').focus(); }
+      const btn = $('#askGo'); btn.disabled = true; btn.innerHTML = 'Setting up'; askNote('');
+      try {
+        const { spec } = await FR.api('/reports/plan', { method: 'POST', body: { prompt } });
+        R.title = spec.title; R.period = spec.period; R.district = spec.district; R.status = spec.status; R.group = spec.group_by;
+        Object.keys(R.sec).forEach(k => R.sec[k] = spec.sections.includes(k));
+        $('#rt').value = R.title; $('#rp').value = R.period; $('#rd').value = R.district; $('#rg').value = R.group;
+        $$('[data-st]').forEach(c => c.checked = R.status.includes(c.dataset.st)); $$('[data-sec]').forEach(c => c.checked = !!R.sec[c.dataset.sec]);
+        draw(); askNote(spec.unsupported ? 'Set up the closest match. ' + spec.unsupported : 'Report set up. Check the scope and adjust it.');
+      } catch (x) { askNote(x.message, true); }
+      btn.disabled = false; btn.innerHTML = ic('spark', 2) + 'Set up report';
+    };
     $$('[data-st]').forEach(c => c.onchange = () => { R.status = $$('[data-st]:checked').map(x => x.dataset.st); draw(); });
     $$('[data-sec]').forEach(c => c.onchange = () => { R.sec[c.dataset.sec] = c.checked; draw(); });
     const fname = ext => (R.title || 'report').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + FR.today() + '.' + ext;

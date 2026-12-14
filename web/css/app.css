@@ -1403,3 +1403,15 @@ body.camfs-on{overflow:hidden}
 .pin img,.clus{animation:pinIn .42s var(--spring) backwards}
 @keyframes pinIn{from{opacity:0;transform:translateY(-14px) scale(.6)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.pin img,.clus{animation:none}}
+
+/* report ask panel and breakdown bars */
+.ask textarea{resize:vertical;min-height:84px}
+.ask-ex{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.ask-ex .pill{font-size:13px;min-height:32px;padding:0 12px;text-align:left}
+.bars{display:grid;gap:8px;margin:10px 0 6px}
+.bar{display:grid;grid-template-columns:minmax(110px,170px) minmax(0,1fr) 40px;align-items:center;gap:12px;font-size:14px}
+.bar i{display:block;height:14px;border-radius:7px;background:var(--sage-3);position:relative;overflow:hidden}
+.bar i::after{content:"";position:absolute;inset:0 auto 0 0;width:var(--w);border-radius:7px;background:var(--moss);transform-origin:left;animation:barGrow .6s var(--ease-out) backwards}
+.bar b{text-align:right}
+@keyframes barGrow{from{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){.bar i::after{animation:none}}
