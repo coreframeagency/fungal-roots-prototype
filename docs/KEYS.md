@@ -33,3 +33,13 @@ Not needed. The map is MapLibre (open source). Streets and place names come from
 
 - Google Play Console: USD 25 once, in the Fungal Roots name. Add COREFRAME as a user.
 - Apple Developer Program: USD 99 a year, in the Fungal Roots name. Add COREFRAME as an admin.
+
+## Domain: fungalroots.com
+
+The web app and the API share one address, so no CORS setting is needed for the website.
+
+1. In Render, open the `fungal-roots` service, then Settings, then Custom Domains. Add `fungalroots.com` and `www.fungalroots.com`.
+2. At the domain registrar, add the records Render shows. Usually an `A` record for the root and a `CNAME` for `www`. Render issues the HTTPS certificate on its own once DNS resolves.
+3. Redirect `www` to the root, or the root to `www`, in Render. Pick one and keep it.
+4. If photos or tiles use their own subdomain (for example `tiles.fungalroots.com` on Cloudflare R2), add it to `PMTILES_URL`. The security policy in `api/src/hardening.js` allows exactly the hosts set in the environment.
+5. Sending email from the domain (for password resets and reports, later) needs SPF, DKIM and DMARC records from the email provider.

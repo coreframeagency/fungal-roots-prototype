@@ -18,6 +18,7 @@ services:
         sync: false
       - key: ADMIN_NAME
         sync: false
+      # Web is same-origin on fungalroots.com. These two are the Android and iOS app shells.
       - key: CORS_ORIGINS
         value: capacitor://localhost,https://localhost
       - key: PMTILES_URL
