@@ -128,8 +128,8 @@ test('profile picture: set, fetch, reject bad files, clear', async () => {
 test('AI: report plan is validated, capped and role-limited; identify never passes safety claims', async () => {
   const { setAiTransport } = await import('../src/ai.js');
   const { config } = await import('../src/config.js');
-  await q("insert into users (email,name,role,password_hash,must_change_password) values ('rev@fr.lk','Rev','reviewer',$1,false), ('con@fr.lk','Con','contributor',$1,false)", [await hashPassword('Review-pass-2026')]);
-  const rev = (await login('rev@fr.lk', 'Review-pass-2026')).json.token, con = (await login('con@fr.lk', 'Review-pass-2026')).json.token;
+  await q("insert into users (email,name,role,password_hash,must_change_password) values ('rev1@fr.lk','Rev','reviewer',$1,false), ('con@fr.lk','Con','contributor',$1,false)", [await hashPassword('Review-pass-2026')]);
+  const rev = (await login('rev1@fr.lk', 'Review-pass-2026')).json.token, con = (await login('con@fr.lk', 'Review-pass-2026')).json.token;
   setAiTransport(async ({ tool }) => tool.name === 'build_report'
     ? { input: { title: 'x'.repeat(200), period: '1999', district: 'kandy', status: ['verified', 'DROP TABLE users'], group_by: 'month; drop', sections: ['map', 'evil'] }, usage: { in: 10, out: 5 } }
     : { input: { is_fungus: 'yes', candidates: [{ genus: 'Pleurotus', confidence: 'high', features: 'Edible and delicious oyster shape' }, { genus: 'not a genus!', confidence: 'high' }, { genus: 'Trametes', confidence: 'weird', features: 'Concentric bands' }], note: 'Safe to eat', photos_needed: ['top', 'bad'] }, usage: { in: 100, out: 50 } });
@@ -194,4 +194,51 @@ test('admin: self sign-up needs approval, settings, audit, health, sign-out ever
   const h = (await call('/api/admin/health', { token: adm })).json;
   assert.equal(h.ok, true); assert.ok(h.users.total >= 3); assert.equal(typeof h.services.ai, 'boolean');
   await call('/api/admin/settings', { method: 'PUT', token: adm, body: { signup: false } });
+});
+
+test('observations: create, location privacy, review rules, soft delete', async () => {
+  const pw = await hashPassword('Field-notes-2026');
+  await q("insert into users (email,name,role,password_hash,must_change_password) values ('recorder@fr.lk','Malith Dias','contributor',$1,false),('checker@fr.lk','Dihini Perera','reviewer',$1,false),('recorder2@fr.lk','Other Person','contributor',$1,false)", [pw]);
+  const rec = (await login('recorder@fr.lk', 'Field-notes-2026')).json.token;
+  const rev = (await login('checker@fr.lk', 'Field-notes-2026')).json.token;
+  const rec2 = (await login('recorder2@fr.lk', 'Field-notes-2026')).json.token;
+  const rec0 = { lat: 6.8797, lon: 79.9351, date: '2026-11-30', place: 'Talangama wetland', district: 'colombo', habitat: 'Wetland edge', substrate: 'Living tree', ai: ['pleurotus', 'lentinus'], conf: 'low' };
+
+  assert.equal((await call('/api/observations', { method: 'POST', body: rec0 })).status, 401);
+  assert.equal((await call('/api/observations', { method: 'POST', token: rec, body: { ...rec0, lat: 51.5, lon: -0.1 } })).status, 400);
+  assert.equal((await call('/api/observations', { method: 'POST', token: rec, body: { ...rec0, date: '2099-01-01' } })).status, 400);
+
+  const made = await call('/api/observations', { method: 'POST', token: rec, body: rec0 });
+  assert.equal(made.status, 201);
+  const o = made.json.observation;
+  assert.match(o.id, /^FR-\d{4}$/); assert.equal(o.status, 'ai'); assert.equal(o.district, 'Colombo'); assert.equal(o.lat, 6.8797); // recorder sees exact
+
+  // anonymous and other contributors only see a rounded point and a short name
+  const pub = (await call('/api/observations')).json.observations.find(x => x.id === o.id);
+  assert.equal(pub.approx, true); assert.equal(pub.lat, 6.9); assert.equal(pub.lon, 79.95); assert.equal(pub.by, 'Malith D.');
+  const other = (await call('/api/observations/' + o.id, { token: rec2 })).json.observation;
+  assert.equal(other.approx, true);
+  // staff see exact
+  assert.equal((await call('/api/observations/' + o.id, { token: rev })).json.observation.lat, 6.8797);
+
+  // contributors cannot review; reviewers need a genus to verify and a note to reject
+  assert.equal((await call(`/api/observations/${o.id}/review`, { method: 'PATCH', token: rec, body: { status: 'verified', sp: 'pleurotus' } })).status, 403);
+  assert.equal((await call(`/api/observations/${o.id}/review`, { method: 'PATCH', token: rev, body: { status: 'verified' } })).status, 400);
+  assert.equal((await call(`/api/observations/${o.id}/review`, { method: 'PATCH', token: rev, body: { status: 'rejected' } })).status, 400);
+  const ver = await call(`/api/observations/${o.id}/review`, { method: 'PATCH', token: rev, body: { status: 'verified', sp: 'Pleurotus' } });
+  assert.equal(ver.status, 200); assert.equal(ver.json.observation.sp, 'pleurotus');
+
+  // exact only goes public when the recorder allowed it and the species is not sensitive
+  const ex = (await call('/api/observations', { method: 'POST', token: rec, body: { ...rec0, exact: true } })).json.observation;
+  assert.equal((await call('/api/observations')).json.observations.find(x => x.id === ex.id).approx, false);
+  await call(`/api/observations/${ex.id}/review`, { method: 'PATCH', token: rev, body: { status: 'verified', sp: 'pleurotus', sensitive: true } });
+  assert.equal((await call('/api/observations')).json.observations.find(x => x.id === ex.id).approx, true);
+
+  // my records, delete rules
+  assert.equal((await call('/api/me/observations', { token: rec })).json.observations.length, 2);
+  assert.equal((await call('/api/observations/' + o.id, { method: 'DELETE', token: rec })).status, 403); // verified
+  const fresh = (await call('/api/observations', { method: 'POST', token: rec, body: rec0 })).json.observation;
+  assert.equal((await call('/api/observations/' + fresh.id, { method: 'DELETE', token: rec2 })).status, 403);
+  assert.equal((await call('/api/observations/' + fresh.id, { method: 'DELETE', token: rec })).status, 200);
+  assert.equal((await call('/api/observations/' + fresh.id)).status, 404);
 });

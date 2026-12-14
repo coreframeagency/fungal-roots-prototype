@@ -5,6 +5,7 @@ import { config } from './config.js';
 import { clearSettingsCache, getSettings, saveSettings, validateSettings } from './settings.js';
 import { AiError, aiConfigured, callTool, checkCaps, logUsage } from './ai.js';
 import { DISTRICTS, identifyTool, reportTool, validateIdentify, validateReport } from './spec.js';
+import { obsApi } from './observations.js';
 import { checkPasswordStrength, hashPassword, hashToken, isEmail, tempPassword, verifyPassword } from './security.js';
 
 const ROLES = ['contributor', 'reviewer', 'admin'];
@@ -276,3 +277,4 @@ admin.post('/users/:id/reset-password', wrap(async (req, res) => {
 }));
 
 api.use('/admin', admin);
+api.use(obsApi);
