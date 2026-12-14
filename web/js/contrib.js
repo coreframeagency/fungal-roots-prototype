@@ -59,10 +59,25 @@
           <p class="small" id="sErr" role="alert" style="color:var(--rust);min-height:20px;margin:6px 0 10px"></p>
           <button class="btn btn-forest btn-block" type="submit" id="sBtn" style="min-height:54px">Sign in ${ic('ar', 2)}</button>
         </form>
-        <p class="sform-disclaimer">Logins are created by the Fungal Roots team. If you need one, or forgot your password, ask your project coordinator.</p>
+        ${FR.site.signup ? `<p class="sform-disclaimer">New here? <button type="button" class="linkbtn" id="reqAcc">Request an account</button>. An admin approves each one. Forgot your password? Ask your project coordinator.</p>` : `<p class="sform-disclaimer">Logins are created by the Fungal Roots team. If you need one, or forgot your password, ask your project coordinator.</p>`}
       </div></div></section>`;
     FR.heroEl = $('#hero');
     wireEyes(app);
+    if ($('#reqAcc')) $('#reqAcc').onclick = () => FR.dialog(`<h3>Request an account</h3><p class="small">Tell us who you are. An admin checks each request and you can sign in once it is approved.</p>
+      <form id="rq" novalidate style="margin-top:14px">
+        <div class="field"><label for="rqN">Full name</label><input class="input" id="rqN" autocomplete="name" maxlength="120" required></div>
+        <div class="field"><label for="rqE">Email</label><input class="input" id="rqE" type="email" autocomplete="email" inputmode="email" required></div>
+        <div class="field"><label for="rqP">Choose a password</label><input class="input" id="rqP" type="password" autocomplete="new-password" required><p class="small" style="margin:6px 0 0;color:var(--muted)">At least 10 characters, with letters and a number.</p></div>
+        <p class="small" id="rqErr" role="alert" style="color:var(--rust);min-height:20px;margin:0 0 8px"></p>
+        <div class="row" style="justify-content:flex-end;gap:8px"><button type="button" class="btn btn-line" data-close>Cancel</button><button class="btn btn-forest" id="rqB">Send request</button></div>
+      </form>`, box => {
+      box.querySelector('#rq').onsubmit = async e => {
+        e.preventDefault(); const err = box.querySelector('#rqErr'), btn = box.querySelector('#rqB'); err.textContent = ''; btn.disabled = true;
+        try { const r = await FR.api('/auth/signup', { method: 'POST', body: { name: box.querySelector('#rqN').value.trim(), email: box.querySelector('#rqE').value.trim(), password: box.querySelector('#rqP').value } });
+          box.innerHTML = `<h3>Request sent</h3><p class="small">${esc(r.message)}</p><div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn btn-forest" data-close>Done</button></div>`; }
+        catch (x) { err.textContent = x.message; btn.disabled = false; shake(box.querySelector('#rq')); }
+      };
+    });
     $('#em').focus({ preventScroll: true });
     $('#sf').onsubmit = async e => {
       e.preventDefault();

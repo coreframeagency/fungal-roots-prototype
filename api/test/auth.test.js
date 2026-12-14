@@ -149,11 +149,49 @@ test('AI: report plan is validated, capped and role-limited; identify never pass
   assert.match(idn.json.disclaimer, /not an identification/);
   assert.equal((await call('/api/identify', { method: 'POST', token: con, body: { images: ['data:text/html;base64,AAAA'] } })).status, 400);
   // daily cap
-  config.aiDailyPerUser = 1;
+  config.aiDailyPerUser = 1; (await import('../src/settings.js')).clearSettingsCache();
   const capped = await call('/api/identify', { method: 'POST', token: con, body: { images: [px] } });
   assert.equal(capped.status, 429); assert.equal(capped.json.code, 'ai_user_cap');
-  config.aiDailyPerUser = 30;
+  config.aiDailyPerUser = 30; (await import('../src/settings.js')).clearSettingsCache();
   setAiTransport(null);
   const none = await call('/api/reports/plan', { method: 'POST', token: rev, body: { prompt: 'all verified records' } });
   assert.equal(none.status, 503); assert.equal(none.json.code, 'ai_not_configured');
+});
+
+test('admin: self sign-up needs approval, settings, audit, health, sign-out everywhere', async () => {
+  await q("insert into users (email,name,role,password_hash,must_change_password) values ('root@fr.lk','Root','admin',$1,false)", [await hashPassword('Root-pass-2026')]);
+  const adm = (await login('root@fr.lk', 'Root-pass-2026')).json.token;
+  const body = { name: 'Sunil Perera', email: 'sunil@example.com', password: 'Mushroom-trail-77' };
+  assert.equal((await call('/api/auth/signup', { method: 'POST', body })).status, 403); // closed by default
+  assert.equal((await call('/api/admin/settings', { method: 'PUT', token: adm, body: { signup: 'yes' } })).status, 400);
+  assert.equal((await call('/api/admin/settings', { method: 'PUT', token: adm, body: { signup: true, banner: 'Survey week 12 to 19 Jan' } })).status, 200);
+  assert.equal((await call('/api/config')).json.site.signup, true);
+  assert.equal((await call('/api/auth/signup', { method: 'POST', body: { ...body, password: 'short' } })).status, 400);
+  const first = await call('/api/auth/signup', { method: 'POST', body });
+  const again = await call('/api/auth/signup', { method: 'POST', body });
+  assert.equal(first.status, 202); assert.equal(again.status, 202); assert.deepEqual(first.json, again.json);
+  const pend = await login('sunil@example.com', 'Mushroom-trail-77');
+  assert.equal(pend.status, 403); assert.equal(pend.json.code, 'pending_approval');
+  assert.equal((await login('sunil@example.com', 'wrong-password-1')).status, 401);
+  const list = (await call('/api/admin/users', { token: adm })).json.users;
+  const nim = list.find(u => u.email === 'sunil@example.com');
+  assert.equal(nim.approval, 'pending'); assert.equal(nim.active, false);
+  assert.equal((await call(`/api/admin/users/${nim.id}/approve`, { method: 'POST', token: adm })).status, 200);
+  const ok = await login('sunil@example.com', 'Mushroom-trail-77');
+  assert.equal(ok.status, 200); assert.equal(ok.json.user.role, 'contributor');
+  const so = await call(`/api/admin/users/${nim.id}/sign-out`, { method: 'POST', token: adm });
+  assert.ok(so.json.ended >= 1);
+  assert.equal((await call('/api/me', { token: ok.json.token })).json.user, null);
+  await call('/api/auth/signup', { method: 'POST', body: { name: 'Kamal', email: 'kamal@example.com', password: 'Mushroom-trail-88' } });
+  const kam = (await call('/api/admin/users', { token: adm })).json.users.find(u => u.email === 'kamal@example.com');
+  assert.equal((await call(`/api/admin/users/${kam.id}/reject`, { method: 'POST', token: adm })).status, 200);
+  assert.equal((await login('kamal@example.com', 'Mushroom-trail-88')).json.code, 'rejected');
+  const aud = await call('/api/admin/audit?limit=20', { token: adm });
+  const acts = aud.json.events.map(e => e.action);
+  assert.ok(acts.includes('user.approve') && acts.includes('user.reject') && acts.includes('settings.update') && acts.includes('user.signup'));
+  assert.equal((await call('/api/admin/audit?action=user.reject', { token: adm })).json.events.every(e => e.action === 'user.reject'), true);
+  assert.equal((await call('/api/admin/audit', { token: ok.json.token })).status, 401);
+  const h = (await call('/api/admin/health', { token: adm })).json;
+  assert.equal(h.ok, true); assert.ok(h.users.total >= 3); assert.equal(typeof h.services.ai, 'boolean');
+  await call('/api/admin/settings', { method: 'PUT', token: adm, body: { signup: false } });
 });

@@ -19,7 +19,7 @@
     const latest = all.slice(0, 10);
     const stAll = FR.allStories(); const sid = k => stAll.find(x => x.id === k) || stAll[0]; const st = [sid('monsoon'), sid('slime'), sid('safety'), sid('underside'), sid('moss')];
     app.innerHTML = `
-    <section class="hero" id="hero">
+    <section class="hero" id="hero">${FR.bannerHTML()}
       <picture><img src="img/hero-final.webp" alt="Fungal Roots Sri Lanka logo over moss-covered rocks" fetchpriority="high"></picture>
       
       <div class="hero-ui">

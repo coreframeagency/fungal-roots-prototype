@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { q, pool } from './db.js';
 import { audit, clearCookie, createSession, readToken, requireAuth, requireRole } from './auth.js';
 import { config } from './config.js';
+import { clearSettingsCache, getSettings, saveSettings, validateSettings } from './settings.js';
 import { AiError, aiConfigured, callTool, checkCaps, logUsage } from './ai.js';
 import { DISTRICTS, identifyTool, reportTool, validateIdentify, validateReport } from './spec.js';
 import { checkPasswordStrength, hashPassword, hashToken, isEmail, tempPassword, verifyPassword } from './security.js';
@@ -15,10 +16,11 @@ export const api = Router();
 api.get('/health', wrap(async (_req, res) => { await q('select 1'); res.json({ ok: true }); }));
 
 /* Public map settings. The MapTiler key is meant to be public; restrict it to our domains in the MapTiler dashboard. */
-api.get('/config', (_req, res) => {
-  res.set('cache-control', 'public, max-age=300');
-  res.json({ map: { pmtiles: config.pmtilesUrl || null, satellite: config.maptilerKey ? { key: config.maptilerKey } : null, terrain: config.terrainUrl || null } });
-});
+api.get('/config', wrap(async (_req, res) => {
+  res.set('cache-control', 'public, max-age=60');
+  const st = await getSettings();
+  res.json({ site: { signup: !!st.signup, banner: st.banner || '' }, map: { pmtiles: config.pmtilesUrl || null, satellite: config.maptilerKey ? { key: config.maptilerKey } : null, terrain: config.terrainUrl || null } });
+}));
 
 /* ---------- sign in / out ---------- */
 api.post('/auth/login', wrap(async (req, res) => {
@@ -30,7 +32,10 @@ api.post('/auth/login', wrap(async (req, res) => {
   const u = rows[0];
   if (!u) { await verifyPassword(password, 'scrypt$AAAAAAAAAAAAAAAAAAAAAA==$' + 'A'.repeat(86) + '=='); return bad(); }
   if (u.locked_until && u.locked_until > new Date()) return res.status(429).json({ error: 'Too many attempts. Try again in a few minutes.' });
-  if (!u.active || !(await verifyPassword(password, u.password_hash))) {
+  const pwOk = await verifyPassword(password, u.password_hash);
+  if (pwOk && u.approval === 'pending') return res.status(403).json({ error: 'Your request is waiting for approval. You will be able to sign in once an admin approves it.', code: 'pending_approval' });
+  if (pwOk && u.approval === 'rejected') return res.status(403).json({ error: 'This request was not approved. Contact the Fungal Roots team.', code: 'rejected' });
+  if (!u.active || !pwOk) {
     const fails = u.failed_logins + 1;
     await q('update users set failed_logins = $2, locked_until = $3 where id = $1',
       [u.id, fails >= 8 ? 0 : fails, fails >= 8 ? new Date(Date.now() + 15 * 60e3) : null]);
@@ -39,6 +44,26 @@ api.post('/auth/login', wrap(async (req, res) => {
   await q('update users set failed_logins = 0, locked_until = null, last_login_at = now() where id = $1', [u.id]);
   const { token } = await createSession(res, u.id, req.headers['user-agent']);
   res.json({ user: publicUser(u), token });
+}));
+
+/* Self sign-up: only when an admin has turned it on. The account stays inactive until an admin approves it. */
+const signupHits = new Map();
+api.post('/auth/signup', wrap(async (req, res) => {
+  if (!(await getSettings()).signup) return res.status(403).json({ error: 'Sign-up is closed. Ask the Fungal Roots team for a login.' });
+  const ip = req.ip, now = Date.now(); const hits = (signupHits.get(ip) || []).filter(t => now - t < 3600e3);
+  if (hits.length >= 5) return res.status(429).json({ error: 'Too many requests from this network. Try again later.' });
+  const name = String(req.body?.name || '').trim(), email = String(req.body?.email || '').trim(), password = String(req.body?.password || '');
+  if (name.length < 2 || name.length > 120) return res.status(400).json({ error: 'Enter your full name.' });
+  if (!isEmail(email)) return res.status(400).json({ error: 'Enter a valid email address.' });
+  const weak = checkPasswordStrength(password); if (weak) return res.status(400).json({ error: weak });
+  hits.push(now); signupHits.set(ip, hits);
+  const dup = await q('select 1 from users where lower(email) = lower($1)', [email]);
+  // Same answer whether or not the email exists, so this cannot be used to find who has an account.
+  if (!dup.rows.length) {
+    const { rows } = await q("insert into users (email, name, role, password_hash, must_change_password, active, approval) values ($1, $2, 'contributor', $3, false, false, 'pending') returning id", [email, name, await hashPassword(password)]);
+    await audit(rows[0].id, 'user.signup', rows[0].id, { email });
+  }
+  res.status(202).json({ ok: true, message: 'Request received. An admin will approve it, then you can sign in.' });
 }));
 
 api.post('/auth/logout', wrap(async (req, res) => {
@@ -132,10 +157,60 @@ admin.use(requireRole('admin'));
 
 admin.get('/users', wrap(async (_req, res) => {
   const { rows } = await q(
-    `select id, email, name, role, active, must_change_password, created_at, last_login_at,
+    `select id, email, name, role, active, approval, must_change_password, created_at, last_login_at,
             case when avatar_at is null then null else (extract(epoch from avatar_at) * 1000)::bigint end as avatar
        from users order by created_at desc`);
   res.json({ users: rows });
+}));
+
+admin.post('/users/:id/approve', wrap(async (req, res) => {
+  const { rows } = await q("update users set approval = 'approved', active = true where id = $1 and approval <> 'approved' returning *", [req.params.id]);
+  if (!rows[0]) return res.status(404).json({ error: 'No pending request found.' });
+  await audit(req.user.id, 'user.approve', rows[0].id, { email: rows[0].email });
+  res.json({ user: publicUser(rows[0]) });
+}));
+admin.post('/users/:id/reject', wrap(async (req, res) => {
+  const { rows } = await q("update users set approval = 'rejected', active = false where id = $1 and approval = 'pending' returning *", [req.params.id]);
+  if (!rows[0]) return res.status(404).json({ error: 'No pending request found.' });
+  await audit(req.user.id, 'user.reject', rows[0].id, { email: rows[0].email });
+  res.json({ ok: true });
+}));
+admin.post('/users/:id/sign-out', wrap(async (req, res) => {
+  const { rowCount } = await q('delete from sessions where user_id = $1', [req.params.id]);
+  await audit(req.user.id, 'user.sign_out_everywhere', req.params.id, { sessions: rowCount });
+  res.json({ ended: rowCount });
+}));
+
+admin.get('/audit', wrap(async (req, res) => {
+  const lim = Math.min(200, Math.max(1, parseInt(req.query.limit, 10) || 50));
+  const action = String(req.query.action || '').slice(0, 60), before = parseInt(req.query.before, 10) || null;
+  const { rows } = await q(
+    `select a.id, a.at, a.action, a.target_id, a.detail, a.actor_id, u.name as actor_name, t.name as target_name
+       from audit_log a left join users u on u.id = a.actor_id left join users t on t.id = a.target_id
+      where ($1 = '' or a.action like $1 || '%') and ($2::bigint is null or a.id < $2)
+      order by a.id desc limit $3`, [action, before, lim]);
+  res.json({ events: rows, next: rows.length === lim ? rows[rows.length - 1].id : null });
+}));
+
+admin.get('/settings', wrap(async (_req, res) => { clearSettingsCache(); res.json({ settings: await getSettings() }); }));
+admin.put('/settings', wrap(async (req, res) => {
+  const { out, err } = validateSettings(req.body);
+  if (err.length) return res.status(400).json({ error: 'These settings are not valid: ' + err.join(', ') + '.' });
+  await saveSettings(out, req.user.id);
+  await audit(req.user.id, 'settings.update', null, out);
+  res.json({ settings: await getSettings() });
+}));
+
+admin.get('/health', wrap(async (_req, res) => {
+  const u = (await q("select count(*)::int total, count(*) filter (where active)::int active, count(*) filter (where approval = 'pending')::int pending from users")).rows[0];
+  const ai = (await q("select kind, count(*)::int n, coalesce(sum(tokens_in),0)::bigint tin, coalesce(sum(tokens_out),0)::bigint tout from ai_usage where at > date_trunc('month', now()) group by kind")).rows;
+  const st = await getSettings();
+  res.json({
+    ok: true, node: process.version, uptimeMinutes: Math.round(process.uptime() / 60),
+    users: u,
+    ai: { configured: aiConfigured(), provider: config.aiProvider, caps: { daily: st.aiDailyPerUser, monthly: st.aiMonthlyTotal }, month: ai.map(r => ({ kind: r.kind, requests: r.n, tokensIn: Number(r.tin), tokensOut: Number(r.tout) })) },
+    services: { streetMap: !!config.pmtilesUrl, satellite: !!config.maptilerKey, terrain: !!config.terrainUrl, ai: aiConfigured(), photoStorage: false }
+  });
 }));
 
 admin.post('/users', wrap(async (req, res) => {

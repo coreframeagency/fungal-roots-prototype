@@ -54,19 +54,21 @@
     let users = [], filter = 'all', query = '';
     app.innerHTML = `<section class="page-top grain paper" style="min-height:100vh;padding-bottom:64px"><div class="wrap">
       <div class="staff-top"><div><h1 style="font-size:clamp(36px,4.4vw,60px)">Users and logins</h1><p class="small" style="margin-top:8px;color:var(--muted)">Create logins, set roles, reset passwords and turn off access.</p></div><div class="row"><button class="btn btn-forest" id="addU">${ic('plus', 2)}New login</button></div></div>
-      <div class="kpis" id="uk" style="margin-bottom:24px"></div>
+      <div class="atabs" id="at" role="tablist" aria-label="Admin sections">${[['logins', 'Logins'], ['requests', 'Requests'], ['activity', 'Activity'], ['settings', 'Settings'], ['health', 'System']].map(t => `<button role="tab" class="atab${t[0] === 'logins' ? ' on' : ''}" data-t="${t[0]}" aria-selected="${t[0] === 'logins'}">${t[1]}${t[0] === 'requests' ? '<span class="abadge" id="reqN" hidden></span>' : ''}</button>`).join('')}</div>
+      <div id="tabLogins"><div class="kpis" id="uk" style="margin-bottom:24px"></div>
       <div class="fbar"><div class="pills" id="uf">${[['all', 'All'], ['contributor', 'Contributors'], ['reviewer', 'Reviewers'], ['admin', 'Admins'], ['off', 'Turned off']].map(t => `<button class="pill${t[0] === filter ? ' on' : ''}" data-f="${t[0]}">${t[1]}</button>`).join('')}</div><div class="search" style="flex:1;min-width:200px">${ic('search')}<input id="uq" type="search" placeholder="Search name or email" aria-label="Search users"></div></div>
-      <div class="qtable"><table><thead><tr><th>Person</th><th>Role</th><th class="hm">Status</th><th class="hm">Last sign-in</th><th class="hm">Created</th><th><span class="sr">Actions</span></th></tr></thead><tbody id="ub"><tr><td colspan="6"><div class="empty" style="padding:32px">Loading users</div></td></tr></tbody></table></div>
+      <div class="qtable"><table><thead><tr><th>Person</th><th>Role</th><th class="hm">Status</th><th class="hm">Last sign-in</th><th class="hm">Created</th><th><span class="sr">Actions</span></th></tr></thead><tbody id="ub"><tr><td colspan="6"><div class="empty" style="padding:32px">Loading users</div></td></tr></tbody></table></div></div>
+      <div id="tabOther" hidden></div>
     </div></section>`;
 
     const load = async () => {
-      try { users = (await FR.api('/admin/users')).users; draw(); }
+      try { users = (await FR.api('/admin/users')).users; const pn = users.filter(u => u.approval === 'pending').length; $('#reqN').hidden = !pn; $('#reqN').textContent = pn; draw(); }
       catch (x) { $('#ub').innerHTML = `<tr><td colspan="6"><div class="empty" style="padding:32px">${ic('alert')}<b>Users could not load</b>${esc(x.message)}</div></td></tr>`; }
     };
     const draw = () => {
-      const count = k => users.filter(u => u.active && u.role === k).length;
+      const count = k => users.filter(u => u.active && u.role === k).length; const approved = users.filter(u => u.approval === 'approved');
       $('#uk').innerHTML = `<div class="kpi"><span>Active logins</span><b class="num">${users.filter(u => u.active).length}</b></div><div class="kpi"><span>Contributors</span><b class="num">${count('contributor')}</b></div><div class="kpi"><span>Reviewers</span><b class="num">${count('reviewer')}</b></div><div class="kpi"><span>Admins</span><b class="num">${count('admin')}</b></div><div class="kpi"><span>Waiting for first sign-in</span><b class="num">${users.filter(u => u.active && u.must_change_password).length}</b></div>`;
-      const L = users.filter(u => (filter === 'all' || (filter === 'off' ? !u.active : u.active && u.role === filter)) && (!query || (u.name + ' ' + u.email).toLowerCase().includes(query)));
+      const L = users.filter(u => u.approval === 'approved' && (filter === 'all' || (filter === 'off' ? !u.active : u.active && u.role === filter)) && (!query || (u.name + ' ' + u.email).toLowerCase().includes(query)));
       $('#ub').innerHTML = L.length ? L.map(u => {
         const self = FR.me && u.id === FR.me.id;
         const status = !u.active ? '<span class="chip" style="background:rgba(19,32,25,.08)">Turned off</span>' : u.must_change_password ? '<span class="chip" style="background:rgba(208,148,47,.16);color:#7a5210">Temporary password</span>' : '<span class="chip" style="background:var(--sage-3);color:var(--moss)">Active</span>';
@@ -74,7 +76,7 @@
           <td><div class="person"><i>${u.avatar ? `<img src="${esc(FR.avatarSrc(u))}" alt="">` : esc(FR.initials(u.name))}</i><span><b>${esc(u.name)}${self ? ' <span class="small" style="color:var(--muted)">(you)</span>' : ''}</b><small>${esc(u.email)}</small></span></div></td>
           <td><select class="rsel" data-act="role" aria-label="Role for ${esc(u.name)}"${self ? ' disabled title="You cannot change your own role"' : ''}>${Object.keys(ROLE).map(k => `<option value="${k}"${k === u.role ? ' selected' : ''}>${ROLE[k]}</option>`).join('')}</select></td>
           <td class="hm">${status}</td><td class="hm">${when(u.last_login_at)}</td><td class="hm">${when(u.created_at)}</td>
-          <td><div class="row" style="justify-content:flex-end;gap:6px;flex-wrap:nowrap"><button class="btn btn-line btn-sm" data-act="reset">${ic('lock')}Reset password</button>${self ? '' : `<button class="btn btn-line btn-sm" data-act="toggle">${u.active ? 'Turn off' : 'Turn on'}</button>`}</div></td></tr>`;
+          <td><div class="row" style="justify-content:flex-end;gap:6px;flex-wrap:nowrap"><button class="btn btn-line btn-sm" data-act="reset">${ic('lock')}Reset password</button><button class="btn btn-line btn-sm" data-act="signout" title="Sign this person out on every device">${ic('logout')}Sign out</button>${self ? '' : `<button class="btn btn-line btn-sm" data-act="toggle">${u.active ? 'Turn off' : 'Turn on'}</button>`}</div></td></tr>`;
       }).join('') : `<tr><td colspan="6"><div class="empty" style="padding:32px">${ic('users')}<b>${users.length ? 'No one matches' : 'No logins yet'}</b>${users.length ? 'Try another filter or search.' : 'Create the first one with New login.'}</div></td></tr>`;
     };
     const patch = async (u, body, okMsg) => {
@@ -99,6 +101,10 @@
         FR.dialog(`<h3>Turn off ${esc(u.name)}?</h3><p class="small">They are signed out everywhere and cannot sign in. Their records stay. You can turn the login back on later.</p><div class="row" style="justify-content:flex-end;gap:8px;margin-top:16px"><button class="btn btn-line" data-close>Cancel</button><button class="btn btn-forest" id="offY">Turn off</button></div>`,
           box => box.querySelector('#offY').onclick = () => { FR.closeDlg(); patch(u, { active: false }, `${u.name} is turned off`); });
       }
+      if (b.dataset.act === 'signout') {
+        FR.api(`/admin/users/${u.id}/sign-out`, { method: 'POST' }).then(r => FR.toast(r.ended ? `${u.name} was signed out on ${r.ended} device${r.ended > 1 ? 's' : ''}` : `${u.name} had no active sessions`, 'check')).catch(x => FR.toast(x.message, 'alert'));
+        return;
+      }
       if (b.dataset.act === 'reset') {
         FR.dialog(`<h3>Reset password for ${esc(u.name)}?</h3><p class="small">A new temporary password replaces the current one and they are signed out on every device.</p><div class="row" style="justify-content:flex-end;gap:8px;margin-top:16px"><button class="btn btn-line" data-close>Cancel</button><button class="btn btn-forest" id="rsY">Reset password</button></div>`,
           box => box.querySelector('#rsY').onclick = async () => {
@@ -106,6 +112,70 @@
             catch (x) { FR.closeDlg(); FR.toast(x.message, 'alert'); }
           });
       }
+    });
+
+    /* ---------- other admin sections ---------- */
+    const body = () => $('#tabOther');
+    const fmtT = d => new Date(d).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    const ACT = { 'user.create': 'Created a login', 'user.update': 'Changed a login', 'user.reset_password': 'Reset a password', 'user.signup': 'Requested an account', 'user.approve': 'Approved an account', 'user.reject': 'Declined an account', 'user.sign_out_everywhere': 'Signed someone out everywhere', 'settings.update': 'Changed site settings', 'avatar.set': 'Changed profile picture', 'avatar.clear': 'Removed profile picture', 'ai.report_plan': 'Asked AI to set up a report', 'auth.password_change': 'Changed password' };
+    const tabs = {
+      requests() {
+        const P = users.filter(u => u.approval === 'pending');
+        body().innerHTML = `<p class="small" style="margin:0 0 14px;color:var(--muted)">${FR.site.signup ? 'Account requests from the sign-in page. Nothing is active until you approve it.' : 'Sign-up is closed, so new requests cannot arrive. Turn it on under Settings.'}</p>`
+          + (P.length ? `<div class="qtable"><table><thead><tr><th>Person</th><th class="hm">Requested</th><th><span class="sr">Actions</span></th></tr></thead><tbody>${P.map(u => `<tr data-id="${u.id}"><td><div class="person"><i>${esc(FR.initials(u.name))}</i><span><b>${esc(u.name)}</b><small>${esc(u.email)}</small></span></div></td><td class="hm">${when(u.created_at)}</td><td><div class="row" style="justify-content:flex-end;gap:6px"><button class="btn btn-forest btn-sm" data-rq="approve">${ic('check', 2)}Approve</button><button class="btn btn-line btn-sm" data-rq="reject">Decline</button></div></td></tr>`).join('')}</tbody></table></div>`
+            : `<div class="empty" style="padding:40px">${ic('check')}<b>No requests waiting</b>New requests show here.</div>`);
+        body().onclick = async e => {
+          const b = e.target.closest('[data-rq]'); if (!b) return; const u = P.find(x => x.id === b.closest('tr').dataset.id); b.disabled = true;
+          try { await FR.api(`/admin/users/${u.id}/${b.dataset.rq}`, { method: 'POST' }); FR.toast(b.dataset.rq === 'approve' ? `${u.name} can sign in now` : `${u.name} was declined`, 'check'); await load(); tabs.requests(); } catch (x) { FR.toast(x.message, 'alert'); b.disabled = false; }
+        };
+      },
+      async activity() {
+        let events = [], next = null;
+        const row = e => `<tr><td class="num hm" style="white-space:nowrap">${fmtT(e.at)}</td><td>${esc(e.actor_name || 'System')}</td><td>${esc(ACT[e.action] || e.action)}${e.target_name ? ` <span class="small" style="color:var(--muted)">· ${esc(e.target_name)}</span>` : ''}</td></tr>`;
+        body().innerHTML = `<div class="fbar"><div class="pills" id="af">${[['', 'Everything'], ['user.', 'Logins'], ['settings.', 'Settings'], ['ai.', 'AI']].map((t, i) => `<button class="pill${i ? '' : ' on'}" data-a="${t[0]}">${t[1]}</button>`).join('')}</div></div><div class="qtable"><table><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead><tbody id="ab"><tr><td colspan="3"><div class="empty" style="padding:28px">Loading</div></td></tr></tbody></table></div><div style="text-align:center;margin-top:14px"><button class="btn btn-line btn-sm" id="am" hidden>Show older</button></div>`;
+        const go = async (action, more) => {
+          try { const r = await FR.api(`/admin/audit?limit=40&action=${encodeURIComponent(action)}${more && next ? '&before=' + next : ''}`); events = more ? events.concat(r.events) : r.events; next = r.next;
+            $('#ab').innerHTML = events.length ? events.map(row).join('') : `<tr><td colspan="3"><div class="empty" style="padding:28px">${ic('log')}<b>Nothing here yet</b></div></td></tr>`; $('#am').hidden = !next; }
+          catch (x) { $('#ab').innerHTML = `<tr><td colspan="3"><div class="empty" style="padding:28px"><b>Could not load</b>${esc(x.message)}</div></td></tr>`; }
+        };
+        let cur = ''; $$('#af .pill').forEach(b => b.onclick = () => { cur = b.dataset.a; $$('#af .pill').forEach(x => x.classList.toggle('on', x === b)); go(cur); });
+        $('#am').onclick = () => go(cur, true); go('');
+      },
+      async settings() {
+        body().innerHTML = '<div class="empty" style="padding:28px">Loading</div>';
+        let st; try { st = (await FR.api('/admin/settings')).settings; } catch (x) { body().innerHTML = `<div class="empty"><b>Could not load</b>${esc(x.message)}</div>`; return; }
+        body().innerHTML = `<div class="setg">
+          <div class="panel"><h3>Sign-up</h3>
+            <button class="switch-row" role="switch" aria-checked="${!!st.signup}" id="sSign"><span style="display:flex;gap:12px;align-items:center">${ic('users')}<span class="t"><b>Let people request an account</b><span>Adds “Request an account” to the sign-in page. Each request waits for your approval under Requests.</span></span></span><span class="light-sw"><span class="sw" style="${st.signup ? 'background:var(--forest)' : ''}"></span></span></button></div>
+          <div class="panel"><h3>Announcement</h3><p class="small" style="margin:0 0 10px">Shown as a small dismissible note on the home page. Leave empty for none.</p>
+            <div class="field"><label for="sBan">Text</label><input class="input" id="sBan" maxlength="160" value="${esc(st.banner)}" placeholder="e.g. Survey week: 12 to 19 January"></div></div>
+          <div class="panel"><h3>AI limits</h3><p class="small" style="margin:0 0 10px">Requests for photo suggestions and report set-up. These caps stop a runaway cost.</p>
+            <div class="field"><label for="sDay">Per person, per day</label><input class="input" id="sDay" type="number" min="0" max="500" value="${st.aiDailyPerUser}"></div>
+            <div class="field"><label for="sMon">Whole site, per month</label><input class="input" id="sMon" type="number" min="0" max="100000" value="${st.aiMonthlyTotal}"></div></div>
+          <div class="row" style="justify-content:flex-end"><span class="small" id="sMsg" role="status" style="flex:1;color:var(--muted)"></span><button class="btn btn-forest" id="sSave">Save settings</button></div></div>`;
+        let signup = !!st.signup; $('#sSign').onclick = e => { signup = !signup; e.currentTarget.setAttribute('aria-checked', signup); e.currentTarget.querySelector('.sw').style.background = signup ? 'var(--forest)' : ''; };
+        $('#sSave').onclick = async () => {
+          const btn = $('#sSave'); btn.disabled = true;
+          try { const r = await FR.api('/admin/settings', { method: 'PUT', body: { signup, banner: $('#sBan').value, aiDailyPerUser: +$('#sDay').value, aiMonthlyTotal: +$('#sMon').value } }); FR.site.signup = r.settings.signup; FR.site.banner = r.settings.banner; $('#sMsg').textContent = 'Saved.'; FR.toast('Settings saved', 'check'); }
+          catch (x) { $('#sMsg').textContent = x.message; $('#sMsg').style.color = 'var(--rust)'; }
+          btn.disabled = false;
+        };
+      },
+      async health() {
+        body().innerHTML = '<div class="empty" style="padding:28px">Checking</div>';
+        let h; try { h = await FR.api('/admin/health'); } catch (x) { body().innerHTML = `<div class="empty"><b>Could not load</b>${esc(x.message)}</div>`; return; }
+        const svc = [['Street map', h.services.streetMap, 'Set PMTILES_URL'], ['Satellite imagery', h.services.satellite, 'Set MAPTILER_KEY'], ['3D terrain', h.services.terrain, 'Set TERRAIN_TILES_URL'], ['AI', h.services.ai, 'Set AI_API_KEY'], ['Photo storage', h.services.photoStorage, 'Not built yet. Needs the R2 keys']];
+        const used = k => (h.ai.month.find(m => m.kind === k) || { requests: 0 }).requests;
+        body().innerHTML = `<div class="kpis" style="margin-bottom:20px"><div class="kpi"><span>Logins</span><b class="num">${h.users.active}</b><small>${h.users.total} total</small></div><div class="kpi"><span>Waiting for approval</span><b class="num">${h.users.pending}</b></div><div class="kpi"><span>AI requests this month</span><b class="num">${used('report') + used('identify')}</b><small>cap ${h.ai.caps.monthly}</small></div><div class="kpi"><span>Server up for</span><b class="num">${h.uptimeMinutes}</b><small>minutes</small></div></div>
+          <div class="panel"><h3>Connected services</h3><div class="svc">${svc.map(([n, ok, fix]) => `<div class="svc-r"><span class="svc-d ${ok ? 'ok' : ''}"></span><b>${n}</b><span class="small" style="color:var(--muted)">${ok ? 'Connected' : fix}</span></div>`).join('')}</div></div>
+          <p class="small" style="color:var(--muted)">Database reachable. Server ${esc(h.node)}. AI provider: ${esc(h.ai.provider)}.</p>`;
+      }
+    };
+    $('#at').addEventListener('click', e => {
+      const b = e.target.closest('.atab'); if (!b) return; const t = b.dataset.t;
+      $$('#at .atab').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); });
+      $('#tabLogins').hidden = t !== 'logins'; $('#addU').hidden = t !== 'logins'; body().hidden = t === 'logins'; body().onclick = null;
+      if (t !== 'logins') tabs[t]();
     });
     load();
   };

@@ -1415,3 +1415,23 @@ body.camfs-on{overflow:hidden}
 .bar b{text-align:right}
 @keyframes barGrow{from{transform:scaleX(0)}}
 @media (prefers-reduced-motion:reduce){.bar i::after{animation:none}}
+
+/* site banner and link-style button */
+.site-banner{position:absolute;z-index:6;top:calc(var(--navh) + 24px);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;max-width:min(560px,calc(100% - 32px));padding:10px 8px 10px 18px;border-radius:999px;background:rgba(246,241,230,.94);color:var(--forest);font-size:14px;font-weight:600;box-shadow:0 12px 30px -14px rgba(0,0,0,.5);animation:pop var(--t-base) var(--ease-out)}
+.site-banner button{flex:none;width:30px;height:30px;border-radius:50%;border:0;background:rgba(19,32,25,.08);color:inherit;display:grid;place-items:center}
+.site-banner svg{width:14px;height:14px}
+.linkbtn{background:none;border:0;padding:0;font:inherit;font-weight:700;color:var(--moss);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+
+/* admin tabs, settings, system */
+.atabs{display:flex;gap:6px;margin:6px 0 22px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.atabs::-webkit-scrollbar{display:none}
+.atab{position:relative;flex:none;padding:12px 16px;border:0;background:none;font:inherit;font-weight:600;color:var(--muted);border-bottom:3px solid transparent;margin-bottom:-1px;display:inline-flex;gap:8px;align-items:center;transition:color var(--t-base),border-color var(--t-base)}
+.atab:hover{color:var(--forest)}
+.atab.on{color:var(--forest);border-bottom-color:var(--ochre)}
+.abadge{min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--ochre);color:var(--ochre-ink);font-size:13px;font-weight:700;display:inline-grid;place-items:center}
+.setg{display:grid;gap:16px;max-width:680px}
+.svc{display:grid;gap:2px}
+.svc-r{display:grid;grid-template-columns:14px minmax(120px,200px) 1fr;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.svc-r:first-child{border-top:0}
+.svc-d{width:10px;height:10px;border-radius:50%;background:var(--rust)}
+.svc-d.ok{background:var(--moss-2)}

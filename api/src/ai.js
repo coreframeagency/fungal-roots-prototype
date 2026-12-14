@@ -2,6 +2,7 @@
    The model never writes SQL or free-form instructions we run: it fills a fixed schema, and the server validates every field. */
 import { config } from './config.js';
 import { q } from './db.js';
+import { getSettings } from './settings.js';
 
 let transport = null; // tests replace this
 export const setAiTransport = fn => { transport = fn; };
@@ -13,10 +14,11 @@ export class AiError extends Error {
 
 /* Per-user daily cap and a monthly cap for the whole site, so a bug or a leaked login cannot run up a bill. */
 export async function checkCaps(userId) {
+  const cap = await getSettings();
   const day = await q("select count(*)::int n from ai_usage where user_id = $1 and at > now() - interval '1 day'", [userId]);
-  if (day.rows[0].n >= config.aiDailyPerUser) throw new AiError(429, 'You have reached today’s limit for AI requests. Try again tomorrow.', 'ai_user_cap');
+  if (day.rows[0].n >= cap.aiDailyPerUser) throw new AiError(429, 'You have reached today’s limit for AI requests. Try again tomorrow.', 'ai_user_cap');
   const mon = await q("select count(*)::int n from ai_usage where at > date_trunc('month', now())");
-  if (mon.rows[0].n >= config.aiMonthlyTotal) throw new AiError(429, 'The monthly AI limit has been reached. An admin can raise it.', 'ai_site_cap');
+  if (mon.rows[0].n >= cap.aiMonthlyTotal) throw new AiError(429, 'The monthly AI limit has been reached. An admin can raise it.', 'ai_site_cap');
 }
 
 /* Ask the model to fill `tool` (a JSON schema). Returns the filled object. */
