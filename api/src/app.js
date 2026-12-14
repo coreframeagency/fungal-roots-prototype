@@ -11,6 +11,7 @@ export function buildApp() {
   app.use(securityHeaders());
   // Photos for identification are a few hundred KB; everything else is small.
   app.use('/api/identify', express.json({ limit: '1mb' }));
+  app.use(/^\/api\/observations\/[^/]+\/photos$/, express.json({ limit: '1.2mb' }));
   app.use(express.json({ limit: '100kb' }));
 
   // The app shell (Capacitor) calls from another origin, so the API allows a short list.

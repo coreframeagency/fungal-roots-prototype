@@ -203,7 +203,7 @@ test('observations: create, location privacy, review rules, soft delete', async 
   const rec = (await login('recorder@fr.lk', 'Field-notes-2026')).json.token;
   const rev = (await login('checker@fr.lk', 'Field-notes-2026')).json.token;
   const rec2 = (await login('recorder2@fr.lk', 'Field-notes-2026')).json.token;
-  const rec0 = { lat: 6.8797, lon: 79.9351, date: '2026-11-30', place: 'Talangama wetland', district: 'colombo', habitat: 'Wetland edge', substrate: 'Living tree', ai: ['pleurotus', 'lentinus'], conf: 'low' };
+  const rec0 = { lat: 6.8797, lon: 79.9351, date: '2026-11-30', place: 'Talangama wetland', district: 'colombo', habitat: 'Wetland edge', substrate: 'Living tree', clientId: 'draft-1', ai: ['forged'], conf: 'high' };
 
   assert.equal((await call('/api/observations', { method: 'POST', body: rec0 })).status, 401);
   assert.equal((await call('/api/observations', { method: 'POST', token: rec, body: { ...rec0, lat: 51.5, lon: -0.1 } })).status, 400);
@@ -212,33 +212,82 @@ test('observations: create, location privacy, review rules, soft delete', async 
   const made = await call('/api/observations', { method: 'POST', token: rec, body: rec0 });
   assert.equal(made.status, 201);
   const o = made.json.observation;
-  assert.match(o.id, /^FR-\d{4}$/); assert.equal(o.status, 'ai'); assert.equal(o.district, 'Colombo'); assert.equal(o.lat, 6.8797); // recorder sees exact
+  assert.match(o.id, /^FR-\d{4}$/); assert.equal(o.status, 'review'); assert.deepEqual(o.ai, []); assert.equal(o.conf, null); // the browser cannot forge an AI suggestion
+  assert.equal(o.district, 'Colombo'); assert.equal(o.lat, 6.8797);
+  // sending the same draft again (a retry after a dropped connection) does not create a second record
+  const again = await call('/api/observations', { method: 'POST', token: rec, body: rec0 });
+  assert.equal(again.status, 200); assert.equal(again.json.observation.id, o.id);
 
   // anonymous and other contributors only see a rounded point and a short name
   const pub = (await call('/api/observations')).json.observations.find(x => x.id === o.id);
   assert.equal(pub.approx, true); assert.equal(pub.lat, 6.9); assert.equal(pub.lon, 79.95); assert.equal(pub.by, 'Malith D.');
-  const other = (await call('/api/observations/' + o.id, { token: rec2 })).json.observation;
-  assert.equal(other.approx, true);
-  // staff see exact
+  assert.equal((await call('/api/observations/' + o.id, { token: rec2 })).json.observation.approx, true);
   assert.equal((await call('/api/observations/' + o.id, { token: rev })).json.observation.lat, 6.8797);
+
+  // photos: JPEG only, location data removed, owner only, four at most
+  const seg = (m, payload) => Buffer.concat([Buffer.from([0xff, m, (payload.length + 2) >> 8, (payload.length + 2) & 255]), payload]);
+  const exif = seg(0xe1, Buffer.from('Exif\0\0GPSLatitudeSECRETSPOT'));
+  const sof = seg(0xc0, Buffer.from([8, 0, 10, 0, 12, 1, 1, 0x11, 0]));
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8]), seg(0xe0, Buffer.from('JFIF\0\x01\x01\0\0\x01\0\x01\0\0')), exif, seg(0xfe, Buffer.from('shot at home')), sof, seg(0xda, Buffer.from([1, 1, 0, 0, 63, 0])), Buffer.from([1, 2, 3, 4, 5]), Buffer.from([0xff, 0xd9])]);
+  const up = img => call(`/api/observations/${o.id}/photos`, { method: 'POST', token: rec, body: { kind: 'top', image: img } });
+  assert.equal((await call(`/api/observations/${o.id}/photos`, { method: 'POST', token: rec2, body: { kind: 'top', image: 'data:image/jpeg;base64,' + jpeg.toString('base64') } })).status, 404);
+  assert.equal((await up('data:image/png;base64,AAAA')).status, 400);
+  assert.equal((await up('data:image/jpeg;base64,' + Buffer.from('not a jpeg at all').toString('base64'))).status, 400);
+  assert.equal((await up('data:image/jpeg;base64,' + jpeg.toString('base64'))).status, 201);
+  const got = await fetch(`${base}/api/observations/${o.id}/photos/0`);
+  const body = Buffer.from(await got.arrayBuffer());
+  assert.equal(got.status, 200); assert.equal(got.headers.get('content-type'), 'image/jpeg');
+  assert.ok(!body.includes('GPSLatitude') && !body.includes('shot at home'), 'metadata is removed'); assert.ok(body.includes('JFIF'));
+  for (let k = 0; k < 3; k++) await up('data:image/jpeg;base64,' + jpeg.toString('base64'));
+  assert.equal((await up('data:image/jpeg;base64,' + jpeg.toString('base64'))).status, 409);
+  assert.equal((await call('/api/observations')).json.observations.find(x => x.id === o.id).photos.length, 4);
+
+  // AI on the stored photos: suggestion only, the status moves to ai but nothing is verified
+  const { setAiTransport } = await import('../src/ai.js');
+  assert.equal((await call(`/api/observations/${o.id}/identify`, { method: 'POST', token: rec })).status, 503);
+  setAiTransport(async () => ({ input: { is_fungus: 'yes', candidates: [{ genus: 'Pleurotus', confidence: 'medium', features: 'Shelf-like fan shape' }, { genus: 'Lentinus', confidence: 'low' }] }, usage: { in: 100, out: 20 } }));
+  assert.equal((await call(`/api/observations/${o.id}/identify`, { method: 'POST', token: rec2 })).status, 404);
+  const idn = await call(`/api/observations/${o.id}/identify`, { method: 'POST', token: rec });
+  setAiTransport(null);
+  assert.equal(idn.status, 200); assert.deepEqual(idn.json.observation.ai, ['pleurotus', 'lentinus']); assert.equal(idn.json.observation.conf, 'moderate'); assert.equal(idn.json.observation.status, 'ai');
+  assert.equal(idn.json.observation.sp, null);
 
   // contributors cannot review; reviewers need a genus to verify and a note to reject
   assert.equal((await call(`/api/observations/${o.id}/review`, { method: 'PATCH', token: rec, body: { status: 'verified', sp: 'pleurotus' } })).status, 403);
   assert.equal((await call(`/api/observations/${o.id}/review`, { method: 'PATCH', token: rev, body: { status: 'verified' } })).status, 400);
   assert.equal((await call(`/api/observations/${o.id}/review`, { method: 'PATCH', token: rev, body: { status: 'rejected' } })).status, 400);
-  const ver = await call(`/api/observations/${o.id}/review`, { method: 'PATCH', token: rev, body: { status: 'verified', sp: 'Pleurotus' } });
-  assert.equal(ver.status, 200); assert.equal(ver.json.observation.sp, 'pleurotus');
+  assert.equal((await call(`/api/observations/${o.id}/review`, { method: 'PATCH', token: rev, body: { status: 'evidence' } })).status, 400);
+  assert.equal((await call(`/api/observations/${o.id}/review`, { method: 'PATCH', token: rev, body: { status: 'duplicate', dupOf: 'FR-9999' } })).status, 400);
+  const ver = await call(`/api/observations/${o.id}/review`, { method: 'PATCH', token: rev, body: { status: 'verified', sp: 'Pleurotus', certainty: 'Confirmed', note: 'Fan-shaped cap, decurrent gills' } });
+  assert.equal(ver.status, 200); assert.equal(ver.json.observation.sp, 'pleurotus'); assert.equal(ver.json.observation.rev, 'Dihini Perera');
+  // verified records are locked for the recorder
+  assert.equal((await up('data:image/jpeg;base64,' + jpeg.toString('base64'))).status, 409);
+  const hist = (await call('/api/observations/' + o.id, { token: rec })).json.events.map(e => e.a);
+  assert.ok(hist[0] === 'Submitted' && hist.some(h => h.startsWith('AI suggested Pleurotus')) && hist.some(h => h.startsWith('Verified as pleurotus (confirmed)')), hist.join(' | '));
+  assert.equal((await call('/api/observations/' + o.id, { token: rec2 })).json.events, undefined); // history is for staff and the recorder only
 
   // exact only goes public when the recorder allowed it and the species is not sensitive
-  const ex = (await call('/api/observations', { method: 'POST', token: rec, body: { ...rec0, exact: true } })).json.observation;
+  const ex = (await call('/api/observations', { method: 'POST', token: rec, body: { ...rec0, clientId: 'draft-2', exact: true } })).json.observation;
   assert.equal((await call('/api/observations')).json.observations.find(x => x.id === ex.id).approx, false);
   await call(`/api/observations/${ex.id}/review`, { method: 'PATCH', token: rev, body: { status: 'verified', sp: 'pleurotus', sensitive: true } });
   assert.equal((await call('/api/observations')).json.observations.find(x => x.id === ex.id).approx, true);
 
+  // rejected records leave the public list but stay visible to staff and the recorder; their photos too
+  const rj = (await call('/api/observations', { method: 'POST', token: rec, body: { ...rec0, clientId: 'draft-3' } })).json.observation;
+  await call(`/api/observations/${rj.id}/photos`, { method: 'POST', token: rec, body: { kind: 'top', image: 'data:image/jpeg;base64,' + jpeg.toString('base64') } });
+  await call(`/api/observations/${rj.id}/review`, { method: 'PATCH', token: rev, body: { status: 'rejected', note: 'Not a fungus: a lichen-free bark patch' } });
+  assert.equal((await call('/api/observations')).json.observations.some(x => x.id === rj.id), false);
+  assert.equal((await call('/api/observations', { token: rev })).json.observations.some(x => x.id === rj.id), true);
+  assert.equal((await fetch(`${base}/api/observations/${rj.id}/photos/0`)).status, 404);
+  assert.equal((await fetch(`${base}/api/observations/${rj.id}/photos/0`, { headers: { authorization: 'Bearer ' + rev } })).status, 200);
+  const dp = (await call('/api/observations', { method: 'POST', token: rec, body: { ...rec0, clientId: 'draft-4' } })).json.observation;
+  const dd = await call(`/api/observations/${dp.id}/review`, { method: 'PATCH', token: rev, body: { status: 'duplicate', dupOf: o.id } });
+  assert.equal(dd.status, 200); assert.equal(dd.json.observation.dupOf, o.id);
+
   // my records, delete rules
-  assert.equal((await call('/api/me/observations', { token: rec })).json.observations.length, 2);
+  assert.equal((await call('/api/me/observations', { token: rec })).json.observations.length, 4);
   assert.equal((await call('/api/observations/' + o.id, { method: 'DELETE', token: rec })).status, 403); // verified
-  const fresh = (await call('/api/observations', { method: 'POST', token: rec, body: rec0 })).json.observation;
+  const fresh = (await call('/api/observations', { method: 'POST', token: rec, body: { ...rec0, clientId: 'draft-5' } })).json.observation;
   assert.equal((await call('/api/observations/' + fresh.id, { method: 'DELETE', token: rec2 })).status, 403);
   assert.equal((await call('/api/observations/' + fresh.id, { method: 'DELETE', token: rec })).status, 200);
   assert.equal((await call('/api/observations/' + fresh.id)).status, 404);

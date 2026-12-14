@@ -4,7 +4,7 @@ import { audit, clearCookie, createSession, readToken, requireAuth, requireRole 
 import { config } from './config.js';
 import { clearSettingsCache, getSettings, saveSettings, validateSettings } from './settings.js';
 import { AiError, aiConfigured, callTool, checkCaps, logUsage } from './ai.js';
-import { DISTRICTS, identifyTool, reportTool, validateIdentify, validateReport } from './spec.js';
+import { DISTRICTS, IDENTIFY_SYSTEM, identifyTool, reportTool, validateIdentify, validateReport } from './spec.js';
 import { obsApi } from './observations.js';
 import { checkPasswordStrength, hashPassword, hashToken, isEmail, tempPassword, verifyPassword } from './security.js';
 
@@ -119,7 +119,7 @@ api.post('/auth/change-password', requireAuth, wrap(async (req, res) => {
 }));
 
 /* ---------- AI ---------- */
-const aiWrap = fn => wrap(async (req, res) => {
+export const aiWrap = fn => wrap(async (req, res) => {
   try { await fn(req, res); } catch (e) { if (e instanceof AiError) return res.status(e.status).json({ error: e.message, code: e.code }); throw e; }
 });
 api.get('/ai/status', requireAuth, (_req, res) => res.json({ configured: aiConfigured() }));
@@ -148,7 +148,7 @@ api.post('/identify', requireAuth, aiWrap(async (req, res) => {
   }
   content.push({ type: 'text', text: 'Photos of one fungus specimen (top, underside, habitat where available). Suggest likely genera.' });
   await checkCaps(req.user.id);
-  const system = 'You help a Sri Lankan fungi recording project. Suggest up to three likely genera from the photos, with honest confidence. Use "low" when features are not visible. Never state or imply whether anything is edible, safe, or poisonous. Say which extra photos would help. If it does not look like a fungus, say so.';
+  const system = IDENTIFY_SYSTEM;
   const { input, usage } = await callTool({ model: config.aiModelVision, system, content, tool: identifyTool, maxTokens: 700 });
   await logUsage(req.user.id, 'identify', usage);
   res.json(validateIdentify(input));

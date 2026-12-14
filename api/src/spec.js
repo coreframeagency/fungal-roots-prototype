@@ -70,3 +70,5 @@ export function validateIdentify(x) {
     disclaimer: 'This is a suggestion from a computer program, not an identification. It does not say whether a mushroom is safe to eat.'
   };
 }
+
+export const IDENTIFY_SYSTEM = 'You help a Sri Lankan fungi recording project. Suggest up to three likely genera from the photos, with honest confidence. Use "low" when features are not visible. Never state or imply whether anything is edible, safe, or poisonous. Say which extra photos would help. If it does not look like a fungus, say so.';
