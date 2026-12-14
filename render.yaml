@@ -20,3 +20,7 @@ services:
         sync: false
       - key: CORS_ORIGINS
         value: capacitor://localhost,https://localhost
+      - key: PMTILES_URL
+        sync: false
+      - key: MAPTILER_KEY
+        sync: false

@@ -55,7 +55,7 @@
     const fill = n => { if (o.hl) return n === o.hl ? '#e7ad4b' : (o.theme === 'dark' ? '#23493a' : '#e9e2d0'); if (!o.counts) return T.land; const c = o.counts[n] || 0; if (!c) return o.theme === 'dark' ? '#23493a' : '#efe9da'; const t = c / max; return o.theme === 'dark' ? `rgb(${Math.round(42 + t * 166)},${Math.round(86 + t * 62)},${Math.round(64 - t * 17)})` : `rgb(${Math.round(197 - t * 150)},${Math.round(207 - t * 120)},${Math.round(174 - t * 110)})`; };
     const paths = FR.districtPaths().map(p => `<path class="d" d="${p.d}" style="fill:${fill(p.name)};stroke:${T.edge}"><title>${FR.esc(p.name)}${o.counts ? ' · ' + (o.counts[p.name] || 0) + ' records' : ''}</title></path>`).join('');
     const r = (vb[2] / 120);
-    const pins = o.pins ? o.obs.map(ob => { const ll = FR.pubLL(ob); const [x, y] = px(ll[1], ll[0]); const c = (FR.STATUS[ob.status] || FR.STATUS.review).col; return `<g class="p" data-id="${ob.id}" tabindex="${o.interactive ? 0 : -1}" role="${o.interactive ? 'button' : 'img'}" aria-label="${FR.esc(FR.dispName(ob) + ', ' + ob.place)}"><circle r="${r * 2.4}" cx="${x}" cy="${y}" fill="${c}" opacity=".25"/><circle r="${r * 1.15}" cx="${x}" cy="${y}" fill="${c}" stroke="#fff" stroke-width="${r * .45}"/></g>`; }).join('') : '';
+    const pins = o.pins ? o.obs.map(ob => { const ll = FR.mapLL(ob); const [x, y] = px(ll[1], ll[0]); const c = (FR.STATUS[ob.status] || FR.STATUS.review).col; return `<g class="p" data-id="${ob.id}" tabindex="${o.interactive ? 0 : -1}" role="${o.interactive ? 'button' : 'img'}" aria-label="${FR.esc(FR.dispName(ob) + ', ' + ob.place)}"><circle r="${r * 2.4}" cx="${x}" cy="${y}" fill="${c}" opacity=".25"/><circle r="${r * 1.15}" cx="${x}" cy="${y}" fill="${c}" stroke="#fff" stroke-width="${r * .45}"/></g>`; }).join('') : '';
     const pt = o.point ? (() => { const [x, y] = px(o.point[1], o.point[0]); return `<g><circle cx="${x}" cy="${y}" r="${r * 5}" fill="rgba(231,173,75,.25)"/><circle cx="${x}" cy="${y}" r="${r * 1.6}" fill="#e7ad4b" stroke="#fff" stroke-width="${r * .5}"/></g>`; })() : '';
     el.innerHTML = `<svg class="svgmap" viewBox="${vb.join(' ')}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Map of Sri Lanka districts">${paths}${pins}${pt}</svg>`;
     const svg = el.firstChild;
@@ -82,6 +82,67 @@
   FR.circle = (lon, lat, m, n) => { n = n || 64; const pts = []; const dLat = m / 111320, dLon = m / (111320 * Math.cos(lat * Math.PI / 180)); for (let i = 0; i <= n; i++) { const a = i / n * 2 * Math.PI; pts.push([lon + dLon * Math.cos(a), lat + dLat * Math.sin(a)]); } return { type: 'Feature', geometry: { type: 'Polygon', coordinates: [pts] }, properties: {} }; };
   const graticule = (step) => { const f = []; for (let x = 79.5; x <= 82; x += step) f.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[x, 5.8], [x, 10]] } }); for (let y = 5.8; y <= 10; y += step) f.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[79.4, y], [82.1, y]] } }); return { type: 'FeatureCollection', features: f }; };
 
+
+  /* ---------- base map: streets, terrain, satellite (each only when its source is configured) ---------- */
+  let proto = false;
+  const flavorOf = theme => theme === 'night' ? 'dark' : 'light';
+  FR.addBase = (map, theme) => {
+    const cfg = FR.mapCfg || {};
+    const has = { streets: false, terrain: false, sat: false };
+    if (cfg.terrain) {
+      map.addSource('dem', { type: 'raster-dem', tiles: [cfg.terrain], encoding: 'terrarium', tileSize: 256, maxzoom: 14, attribution: 'Terrain: Mapzen, NASA SRTM' });
+      has.terrain = true;
+    }
+    if (cfg.satellite && cfg.satellite.key) {
+      map.addSource('sat', { type: 'raster', tiles: ['https://api.maptiler.com/tiles/satellite-v2/{z}/{x}/{y}.jpg?key=' + encodeURIComponent(cfg.satellite.key)], tileSize: 512, maxzoom: 20, attribution: '© MapTiler © OpenStreetMap contributors' });
+      map.addLayer({ id: 'sat', type: 'raster', source: 'sat', layout: { visibility: 'none' } });
+      has.sat = true;
+    }
+    if (cfg.pmtiles && window.FRTiles) {
+      if (!proto) { maplibregl.addProtocol('pmtiles', new FRTiles.Protocol().tile); proto = true; }
+      map.addSource('basemap', { type: 'vector', url: 'pmtiles://' + cfg.pmtiles, attribution: '© OpenStreetMap contributors, Protomaps' });
+      FRTiles.layers('basemap', FRTiles.namedFlavor(flavorOf(theme)), { lang: 'en' }).forEach(l => map.addLayer(l));
+      has.streets = true;
+    }
+    map.__has = has;
+    return has;
+  };
+  /* Re-skin the street layers when the paper / night switch changes. */
+  FR.restyleBase = (map, theme) => {
+    if (!map.__has || !map.__has.streets) return;
+    const hidden = map.__base === 'sat';
+    map.getStyle().layers.filter(l => l.source === 'basemap').forEach(l => map.removeLayer(l.id));
+    const before = map.getLayer('ext') ? 'ext' : undefined;
+    FRTiles.layers('basemap', FRTiles.namedFlavor(flavorOf(theme)), { lang: 'en' }).forEach(l => { if (hidden) l.layout = Object.assign({}, l.layout, { visibility: 'none' }); map.addLayer(l, before); });
+    try { map.setSprite(new URL('map-assets/sprites/v4/' + flavorOf(theme), document.baseURI).href); } catch (e) { }
+  };
+  /* base: 'streets' | 'sat'. Satellite hides the vector layers and the district fill; boundaries stay. */
+  FR.setBase = (map, which) => {
+    const h = map.__has || {}; if (which === 'sat' && !h.sat) return false;
+    const vis = (id, v) => { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', v ? 'visible' : 'none'); };
+    map.getStyle().layers.forEach(l => { if (l.source === 'basemap') vis(l.id, which !== 'sat'); });
+    vis('sat', which === 'sat'); map.__base = which;
+    return true;
+  };
+  /* Tilt the map and drape it over real terrain. */
+  FR.set3D = (map, on, o) => {
+    const h = map.__has || {};
+    if (h.terrain) {
+      if (!map.getLayer('hillshade')) map.addLayer({ id: 'hillshade', type: 'hillshade', source: 'dem', paint: { 'hillshade-exaggeration': .45, 'hillshade-shadow-color': 'rgba(19,32,25,.55)', 'hillshade-highlight-color': 'rgba(255,255,255,.35)' } }, map.getLayer('edge') ? 'edge' : undefined);
+      map.setTerrain(on ? { source: 'dem', exaggeration: 1.5 } : null);
+    }
+    o = o || {};
+    map.easeTo({ pitch: on ? (o.pitch || 62) : 0, bearing: on ? (o.bearing == null ? -20 : o.bearing) : 0, zoom: on ? Math.max(map.getZoom(), o.zoom || 8) : map.getZoom(), center: o.center, duration: 1100 });
+    map.__3d = on;
+  };
+  /* "See in 3D": fly to the public position of a sighting with terrain on. */
+  FR.see3D = (map, o) => {
+    const ll = FR.mapLL(o);
+    if (FR._pop) FR._pop.remove();
+    map.__3d = true; if ((map.__has || {}).terrain) map.setTerrain({ source: 'dem', exaggeration: 1.5 });
+    map.flyTo({ center: [ll[1], ll[0]], zoom: 13.4, pitch: 68, bearing: -35, speed: .8, curve: 1.5, essential: true });
+  };
+
   FR.glMap = (el, opt) => new Promise(resolve => {
     opt = Object.assign({ theme: 'night', grid: false }, opt || {});
     if (!FR.glOK()) return resolve(null);
@@ -91,7 +152,7 @@
     try {
       map = new maplibregl.Map({
         container: el, attributionControl: false, bounds: opt.center ? undefined : FR.BOUNDS, center: opt.center, zoom: opt.zoom, fitBoundsOptions: { padding: opt.pad || 40 }, maxBounds: [[77.5, 4.5], [84, 11.2]], minZoom: 4.5, maxZoom: 15.5, dragRotate: true, pitchWithRotate: true, maxPitch: 70,
-        style: { version: 8, sources: {}, layers: [{ id: 'sea', type: 'background', paint: { 'background-color': T.sea } }] }
+        style: { version: 8, glyphs: new URL('map-assets/', document.baseURI).href + 'fonts/{fontstack}/{range}.pbf', sprite: new URL('map-assets/sprites/v4/' + (opt.theme === 'night' ? 'dark' : 'light'), document.baseURI).href, sources: {}, layers: [{ id: 'sea', type: 'background', paint: { 'background-color': T.sea } }] }
       });
     } catch (e) { return fail(); }
     const to = setTimeout(fail, 9000);
@@ -101,16 +162,17 @@
       map.addSource('dist', { type: 'geojson', data: FR.districts });
       if (opt.grid) { map.addSource('grat', { type: 'geojson', data: graticule(0.01) }); }
       map.addLayer({ id: 'land', type: 'fill', source: 'dist', paint: { 'fill-color': T.land, 'fill-opacity': 1 } });
+      FR.addBase(map, opt.theme);
       if (opt.grid) map.addLayer({ id: 'grat', type: 'line', source: 'grat', paint: { 'line-color': T.edge, 'line-width': .5, 'line-opacity': .45 } });
       map.addLayer({ id: 'ext', type: 'fill-extrusion', source: 'dist', layout: { visibility: 'none' }, paint: { 'fill-extrusion-color': ['interpolate', ['linear'], ['coalesce', ['get', 'n'], 0], 0, T.land, 1, T.ext[0], 5, T.ext[1], 10, T.ext[2]], 'fill-extrusion-height': ['*', ['coalesce', ['get', 'n'], 0], 5200], 'fill-extrusion-base': 0, 'fill-extrusion-opacity': .92, 'fill-extrusion-vertical-gradient': true } });
       map.addLayer({ id: 'edge', type: 'line', source: 'dist', paint: { 'line-color': T.edge, 'line-width': ['interpolate', ['linear'], ['zoom'], 6, .6, 11, 1.6] } });
       map.addLayer({ id: 'hl', type: 'line', source: 'dist', filter: ['==', ['get', 'name'], ''], paint: { 'line-color': '#e7ad4b', 'line-width': 2.2 } });
-      map.__theme = opt.theme;
+      map.__theme = opt.theme; el.__map = map;
       resolve(map);
     });
   });
   FR.setTheme = (map, theme) => {
-    const T = THEMES[theme]; map.__theme = theme;
+    const T = THEMES[theme]; map.__theme = theme; FR.restyleBase(map, theme);
     map.setPaintProperty('sea', 'background-color', T.sea); map.setPaintProperty('land', 'fill-color', T.land); map.setPaintProperty('edge', 'line-color', T.edge);
     if (map.getLayer('grat')) map.setPaintProperty('grat', 'line-color', T.edge);
     map.setPaintProperty('ext', 'fill-extrusion-color', ['interpolate', ['linear'], ['coalesce', ['get', 'n'], 0], 0, T.land, 1, T.ext[0], 5, T.ext[1], 10, T.ext[2]]);
@@ -120,7 +182,7 @@
     const fc = { type: 'FeatureCollection', features: FR.districts.features.map(f => ({ type: 'Feature', geometry: f.geometry, properties: { name: f.properties.name, n: counts[f.properties.name] || 0 } })) };
     map.getSource('dist').setData(fc);
   };
-  FR.toFC = list => ({ type: 'FeatureCollection', features: list.map(o => { const ll = FR.pubLL(o); return { type: 'Feature', properties: { id: o.id, st: o.status }, geometry: { type: 'Point', coordinates: [ll[1], ll[0]] } }; }) });
+  FR.toFC = list => ({ type: 'FeatureCollection', features: list.map(o => { const ll = FR.mapLL(o); return { type: 'Feature', properties: { id: o.id, st: o.status }, geometry: { type: 'Point', coordinates: [ll[1], ll[0]] } }; }) });
 
   /* observation layer: clustered HTML photo pins + heatmap */
   FR.obsLayer = (map, opts) => {
@@ -166,13 +228,13 @@
       density(on) { map.setLayoutProperty('heat', 'visibility', on ? 'visible' : 'none'); },
       hide(h) { hidden = h; sched(); },
       highlight(id, on) { const m = markers[id]; if (m) m.getElement().classList.toggle('hl', on); },
-      focus(o) { const ll = FR.pubLL(o); if (FR._pop) FR._pop.remove(); FR.fitCountry(map, 650); setTimeout(() => FR.openPop(map, o, [ll[1], ll[0]]), 700); }
+      focus(o) { const ll = FR.mapLL(o); if (FR._pop) FR._pop.remove(); FR.fitCountry(map, 650); setTimeout(() => FR.openPop(map, o, [ll[1], ll[0]]), 700); }
     };
   };
   FR.openPop = (map, o, coords) => {
     if (!o) return;
     if (FR._pop) FR._pop.remove();
-    const html = `<div class="pop"><div class="ph"><img src="${FR.esc(FR.thumb(o))}" alt=""></div><div class="in"><b>${FR.esc(FR.dispName(o))}</b><div class="small">${FR.esc(o.place)} · ${FR.fmtD(o.date)}${o.sensitive ? ' · approx. location' : ''}</div><div class="row">${FR.chip(o.status)}<a class="btn btn-forest btn-sm" href="#obs-${o.id}">View ${FR.ic('ar')}</a></div></div></div>`;
+    const html = `<div class="pop"><div class="ph"><img src="${FR.esc(FR.thumb(o))}" alt=""></div><div class="in"><b>${FR.esc(FR.dispName(o))}</b><div class="small">${FR.esc(o.place)} · ${FR.fmtD(o.date)}${FR.mapLL(o)[0] !== o.lat ? ' · approx. location' : ''}</div><div class="row">${FR.chip(o.status)}<a class="btn btn-forest btn-sm" href="#obs-${o.id}">View ${FR.ic('ar')}</a><button class="btn btn-line btn-sm" data-see3d="${o.id}">See in 3D</button></div></div></div>`;
     const open = () => { FR._pop = new maplibregl.Popup({ offset: 34, maxWidth: '300px', closeButton: true }).setLngLat(coords).setHTML(html).addTo(map); };
     if (window.innerWidth < 861) { map.easeTo({ center: coords, offset: [0, 120], duration: 450 }); setTimeout(open, 470); } else open();
   };

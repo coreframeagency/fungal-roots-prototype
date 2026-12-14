@@ -201,7 +201,11 @@ window.FR = (function () {
   FR.idName = o => (FR.SPECIES[o.sp] || {}).name || 'Unidentified';
   FR.aiName = o => o.ai && o.ai[0] ? (FR.SPECIES[o.ai[0]] || {}).name : 'No suggestion';
   FR.dispName = o => o.status === 'verified' ? FR.idName(o) : (o.ai && o.ai[0] ? FR.aiName(o) : 'Unidentified');
-  FR.pubLL = o => o.sensitive || o.hide ? [Math.round(o.lat * 20) / 20, Math.round(o.lon * 20) / 20] : [o.lat, o.lon];
+  /* Location policy: public views are approximate (about 5 km) unless the contributor chose to show the exact point and the species is not flagged sensitive.
+     Reviewers, admins and the person who recorded it always see the exact point. */
+  FR.exactPublic = o => o.exact === true && !o.sensitive;
+  FR.pubLL = o => FR.exactPublic(o) ? [o.lat, o.lon] : [Math.round(o.lat * 20) / 20, Math.round(o.lon * 20) / 20];
+  FR.mapLL = o => (FR.st.role === 'staff' || (FR.me && o.by && o.by === FR.me.name)) ? [o.lat, o.lon] : FR.pubLL(o);
 
   /* ---------- offline field mode ---------- */
   FR.offline = () => !!FR.st.fieldMode || (typeof navigator.onLine === 'boolean' && !navigator.onLine);

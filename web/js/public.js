@@ -118,20 +118,22 @@
         <div class="mapc" id="mapc"></div>
         <div class="loading" id="mload"><div style="display:grid;gap:12px;justify-items:center;color:rgba(255,255,255,.7);font-size:14px"><div class="spin"></div>Loading map</div></div>
         <div class="ex-mobile-top"><div class="search">${ic('search')}<input id="q2" type="search" placeholder="Search sightings" aria-label="Search sightings" autocomplete="off"></div><button class="ibtn" id="fBtn" aria-label="Filters" aria-expanded="false">${ic('filter')}<span class="fcount" id="fc"></span></button><button class="ibtn" id="lBtn" aria-label="Map layers" aria-expanded="false" aria-controls="layers">${ic('layers')}</button><button class="ibtn" id="gBtn" aria-label="Photo gallery" aria-pressed="false">${ic('grid')}</button></div>
-        <div class="mctl tr">
+        <div class="mchips" id="chips" role="group" aria-label="Quick filters"><button class="mchip" data-chip="s:verified" aria-pressed="false">Verified</button><button class="mchip" data-chip="s:review" aria-pressed="false">Needs review</button><button class="mchip" data-chip="t:90" aria-pressed="false">Last 90 days</button><button class="mchip" id="chipMe" aria-pressed="false">${ic('gps')}Near me</button></div>
+        <div class="mctl tr" id="ltr">
+          <button class="lpill glass-f" id="lPill" aria-expanded="false" aria-controls="layers">${ic('layers')}<span>Layers</span></button>
           <div class="lcard glass-f" id="layers">
-            <div class="lc-head"><b>Map layers</b><div class="stylesw" role="group" aria-label="Map style"><button aria-pressed="true" data-th="paper">${ic('sun')}Paper</button><button aria-pressed="false" data-th="night">${ic('moon')}Night</button></div></div>
+            <div class="lc-head"><b>Layers</b><button class="lcx" id="lcX" aria-label="Hide map layers">${ic('x', 2)}</button><div class="stylesw" role="group" aria-label="Map style"><button aria-pressed="true" data-th="paper">${ic('sun')}Paper</button><button aria-pressed="false" data-th="night">${ic('moon')}Night</button></div></div>
             <div class="ltiles">
               <button class="ltile" aria-pressed="true" data-l="districts"><span class="pv" data-pv="districts"></span><span class="lt"><b>Districts</b><small>Boundaries, labels</small></span><i class="ck">${ic('check', 3)}</i></button>
               <button class="ltile" aria-pressed="false" data-l="density"><span class="pv" data-pv="density"></span><span class="lt"><b>Density</b><small>Where finds cluster</small></span><i class="ck">${ic('check', 3)}</i></button>
               <button class="ltile" aria-pressed="false" data-l="relief"><span class="pv" data-pv="relief"></span><span class="lt"><b>3D relief</b><small>Height = sightings</small></span><i class="ck">${ic('check', 3)}</i></button>
-              <button class="ltile" aria-pressed="false" data-l="sat"><span class="pv pv-sat"></span><span class="lock">Needs key</span><span class="lt"><b>Satellite</b><small>Production only</small></span></button>
+              <button class="ltile" aria-pressed="false" data-l="sat"><span class="pv pv-sat"></span><span class="lock" id="satLock">Needs key</span><span class="lt"><b>Satellite</b><small>Real imagery</small></span><i class="ck">${ic('check', 3)}</i></button>
             </div>
             ${FR.st.role === 'staff' ? `<button class="ltile wide" aria-pressed="false" data-l="rings"><span class="pv pv-rings"><i></i><i></i><i></i></span><span class="lt"><b>Review rings</b><small>Where unreviewed finds pile up</small></span><i class="ck">${ic('check', 3)}</i></button>` : ''}
             <div class="lacts"><button class="tourb" id="tourB" aria-pressed="false">${ic('nav', 2)}<span>Fly-through</span></button><button class="tourb" id="tlB" aria-pressed="false">${ic('clock', 2)}<span>Timeline</span></button></div>
           </div>
         </div>
-        <div class="mctl br"><div class="zoom glass-f"><button id="zi" aria-label="Zoom in">${ic('add', 2)}</button><button id="zo" aria-label="Zoom out">${ic('minus', 2)}</button><button id="zr" aria-label="Reset view">${ic('target')}</button><button id="zme" aria-label="Near me">${ic('gps')}</button></div></div>
+        <div class="mctl br"><div class="zoom glass-f"><button id="zi" aria-label="Zoom in">${ic('add', 2)}</button><button id="zo" aria-label="Zoom out">${ic('minus', 2)}</button><button id="z3" class="z3" aria-label="Tilt the map to 3D" aria-pressed="false">3D</button><button id="zr" aria-label="Reset view">${ic('target')}</button><button id="zme" aria-label="Near me">${ic('gps')}</button></div></div>
         <div class="mctl bl"><div class="legend glass-f">${['verified', 'ai', 'review', 'evidence'].map(k => `<span><i style="background:${FR.STATUS[k].col}"></i>${FR.STATUS[k].t}</span>`).join('')}<span style="opacity:.6;font-size:13px;margin-top:4px">Boundaries: geoBoundaries, CC BY 4.0</span></div></div>
         <div class="map-note glass-d" id="mnote"></div>
         <section class="gview" id="gview" aria-label="Photo gallery"></section>
@@ -176,9 +178,10 @@
       if (layer) { layer.set(filtered); FR.setCounts(map, count(filtered, 'district')); map.setFilter('hl', ['==', ['get', 'name'], f.d || '']); if (f.d) { const c = FR.centroids()[f.d]; if (c) map.flyTo({ center: c, zoom: 8.6, duration: 900 }); } }
       else if (svgEl) drawSvg();
     };
-    const clear = () => { Object.keys(f).forEach(k => f[k] = ''); if (el('tRange')) { el('tRange').value = el('tRange').max; tlLabel(); } ['fD', 'fT', 'fS', 'fH', 'fP'].forEach(i => el(i).value = ''); el('q').value = el('q2').value = ''; apply(); if (map) FR.fitCountry(map, 500); };
+    const syncChips = () => $$('#chips [data-chip]').forEach(b => { const [k, v] = b.dataset.chip.split(':'); b.setAttribute('aria-pressed', f[k] === v); });
+    const clear = () => { Object.keys(f).forEach(k => f[k] = ''); syncChips(); if (el('tRange')) { el('tRange').value = el('tRange').max; tlLabel(); } ['fD', 'fT', 'fS', 'fH', 'fP'].forEach(i => el(i).value = ''); el('q').value = el('q2').value = ''; apply(); if (map) FR.fitCountry(map, 500); };
     el('clr').onclick = clear;
-    [['fD', 'd'], ['fT', 't'], ['fS', 's'], ['fH', 'h'], ['fP', 'p']].forEach(([i, k]) => el(i).onchange = e => { f[k] = e.target.value; apply(); });
+    [['fD', 'd'], ['fT', 't'], ['fS', 's'], ['fH', 'h'], ['fP', 'p']].forEach(([i, k]) => el(i).onchange = e => { f[k] = e.target.value; syncChips(); apply(); });
     let qt; const onQ = e => { clearTimeout(qt); qt = setTimeout(() => { f.q = e.target.value.trim().toLowerCase(); el('q').value = el('q2').value = e.target.value; apply(); if (f.q && panel.classList.contains('min')) panel.classList.remove('min'); }, 160); };
     el('q').oninput = onQ; el('q2').oninput = onQ;
     $$('.ex-seg .seg button').forEach(b => b.onclick = () => { listMode = b.dataset.v === 'list'; $$('.ex-seg .seg button').forEach(x => x.setAttribute('aria-pressed', x === b)); setGallery(listMode); });
@@ -196,6 +199,19 @@
     placeFilters(); const mq = matchMedia('(max-width:860px)'); const onMq = () => placeFilters(); mq.addEventListener('change', onMq); FR.cleanup.push(() => mq.removeEventListener('change', onMq));
     const fs = open => { el('fsheet').classList.toggle('open', open); el('fBtn').setAttribute('aria-expanded', open); if (open) { layersOpen(false); el('fsX').focus(); } };
     const layersOpen = open => { el('layers').classList.toggle('open', open); el('lBtn').setAttribute('aria-expanded', open); };
+    /* Desktop: the Layers box collapses to a small pill and remembers how it was left. */
+    const LKEY = 'fr-layers-box';
+    const lget = () => { try { return localStorage.getItem(LKEY) === 'closed'; } catch (e) { return false; } };
+    const lcollapse = closed => { el('ltr').classList.toggle('lclosed', closed); el('lPill').setAttribute('aria-expanded', !closed); try { localStorage.setItem(LKEY, closed ? 'closed' : 'open'); } catch (e) { } if (map) setTimeout(() => map.resize(), 260); };
+    el('ltr').classList.toggle('lclosed', lget()); el('lPill').setAttribute('aria-expanded', !lget());
+    el('lcX').onclick = () => { if (mob()) layersOpen(false); else { lcollapse(true); el('lPill').focus(); } };
+    el('lPill').onclick = () => { lcollapse(false); el('lcX').focus(); };
+    /* Quick filter chips drive the same filters as the panel. */
+    $$('#chips [data-chip]').forEach(b => b.onclick = () => {
+      const [k, v] = b.dataset.chip.split(':'), on = b.getAttribute('aria-pressed') !== 'true';
+      $$('#chips [data-chip^="' + k + ':"]').forEach(x => x.setAttribute('aria-pressed', 'false'));
+      b.setAttribute('aria-pressed', on); f[k] = on ? v : ''; el(k === 's' ? 'fS' : 'fT').value = f[k]; apply();
+    });
     el('fBtn').onclick = () => fs(true); el('fsX').onclick = () => fs(false); el('fsGo').onclick = () => { fs(false); sheet(true); };
     el('fsClr').onclick = () => clear();
     el('fsheet').addEventListener('click', e => { if (e.target.id === 'fsheet') fs(false); });
@@ -237,6 +253,7 @@
     FR.cleanup.push(tStop);
     renderList(); tlLabel();
     el('mapc').classList.add('paper-map');
+    const seeHandler = e => { const b = e.target.closest('[data-see3d]'); if (!b || !map) return; e.preventDefault(); const o = FR.get(b.dataset.see3d); if (!o) return; el('z3').setAttribute('aria-pressed', 'true'); FR.see3D(map, o); };
     FR.glMap(el('mapc'), { theme: 'paper', pad: matchMedia('(max-width:860px)').matches ? 20 : 60 }).then(m => {
       el('mload').remove();
       if (!m) { el('mapc').classList.add('offline-map'); drawSvg(); note('Showing the offline map. Interactive 3D needs WebGL.'); el('zi').onclick = () => el('mapc').zoom && el('mapc').zoom(.8); el('zo').onclick = () => el('mapc').zoom && el('mapc').zoom(1.25); el('zr').onclick = drawSvg; const nogl = () => note('This view needs WebGL, which this browser has turned off.', 3000); $$('#layers .ltile, #tourB, #zme').forEach(b => b.onclick = nogl); return; }
@@ -253,6 +270,13 @@
       apply();
       el('zi').onclick = () => map.zoomIn(); el('zo').onclick = () => map.zoomOut();
       el('zr').onclick = () => { stopTour(); if (FR._pop) FR._pop.remove(); FR.fitCountry(map, 500); };
+      const has = map.__has || {};
+      if (has.sat) { el('satLock').remove(); }
+      if (!has.terrain) { el('z3').title = 'Terrain data is not connected yet'; }
+      el('z3').onclick = () => { stopTour(); const on = !map.__3d; el('z3').setAttribute('aria-pressed', on); FR.set3D(map, on); note(has.terrain ? (on ? (mob() ? '3D on. Twist with two fingers to turn and tilt.' : '3D on. Right-drag to turn and tilt.') : '3D off.') : (on ? 'Tilted view. Real terrain switches on once the terrain source is connected.' : '3D off.'), 3200); };
+      document.addEventListener('click', seeHandler);
+      FR.cleanup.push(() => document.removeEventListener('click', seeHandler));
+      el('chipMe').onclick = () => { el('zme').click(); };
       let meMk = null;
       el('zme').onclick = () => {
         const show = (la, lo, demo) => { if (meMk) meMk.remove(); const e = document.createElement('div'); e.innerHTML = '<span style="display:block;width:18px;height:18px;border-radius:50%;background:#e7ad4b;border:3px solid #fff;box-shadow:0 0 0 8px rgba(231,173,75,.3)"></span>'; meMk = new maplibregl.Marker({ element: e }).setLngLat([lo, la]).addTo(map); map.flyTo({ center: [lo, la], zoom: 10.5, duration: 1200 }); note(demo ? 'Location is blocked here, so this is a demo position near Kandy.' : 'Showing sightings near you.', 3000); };
@@ -268,7 +292,7 @@
         if (mob()) { layersOpen(false); sheet(false); }
         let k = 0;
         const next = () => { if (!touring) return; if (k >= stops.length) { stopTour(); if (FR._pop) FR._pop.remove(); FR.fitCountry(map, 1200); return; }
-          const o = stops[k++]; const ll = FR.pubLL(o); if (FR._pop) FR._pop.remove();
+          const o = stops[k++]; const ll = FR.mapLL(o); if (FR._pop) FR._pop.remove();
           map.flyTo({ center: [ll[1], ll[0]], zoom: 11.2, pitch: 62, bearing: -40 + k * 28, speed: .7, curve: 1.6, essential: true });
           map.once('moveend', () => { if (!touring) return; FR.openPop(map, o, [ll[1], ll[0]]); tourT = setTimeout(next, 2800); }); };
         next();
@@ -276,7 +300,10 @@
       $$('.stylesw button').forEach(b => b.onclick = () => { $$('.stylesw button').forEach(x => x.setAttribute('aria-pressed', x === b)); FR.setTheme(map, b.dataset.th); el('mapc').classList.toggle('paper-map', b.dataset.th === 'paper'); });
       $$('#layers .ltile').forEach(b => b.onclick = () => {
         const on = b.getAttribute('aria-pressed') !== 'true', l = b.dataset.l;
-        if (l === 'sat') { b.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'translateX(0)' }], { duration: 300 }); note('Satellite and terrain imagery switch on once a map tile service (e.g. MapTiler) is connected.', 4200); return; }
+        if (l === 'sat') {
+          if (!has.sat) { b.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'translateX(0)' }], { duration: 300 }); note('Satellite imagery switches on once a MapTiler key is added to the server.', 4200); return; }
+          FR.setBase(map, on ? 'sat' : 'streets'); b.setAttribute('aria-pressed', on); return;
+        }
         b.setAttribute('aria-pressed', on);
         if (l === 'rings') { ringsOn = on; rings.set(filtered, on); if (on) note('Rings show where unreviewed finds pile up. Tap one to open the queue.', 3600); }
         if (l === 'districts') { map.setLayoutProperty('edge', 'visibility', on ? 'visible' : 'none'); FR.distLabels(map, on); }
@@ -354,7 +381,7 @@
     ${related.length ? `<section class="band tight" style="padding-top:0"><div class="wrap"><div class="between" style="margin-bottom:18px"><h2 style="font-size:clamp(26px,3vw,40px)">Related sightings</h2><a class="btn btn-line btn-sm" href="#sp-${o.sp}">Species profile ${ic('ar')}</a></div></div><div class="scroll-x" style="padding:0 max(4vw,18px)">${related.map(FR.findCard).join('')}</div></section>` : ''}
     ${FR.footer()}`;
     FR.heroEl = $('#hero');
-    const ll = FR.pubLL(o);
+    const ll = FR.mapLL(o);
     FR.svgMap($('#dmap'), { obs: [], pins: false, theme: 'dark', focus: ll, focusSpan: 120, point: ll });
     const gs = $('#gs'); let gi = 0;
     const go = i => { gi = (i + ph.length) % ph.length; gs.scrollTo({ left: gi * gs.clientWidth, behavior: 'smooth' }); };

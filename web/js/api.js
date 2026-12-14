@@ -36,6 +36,10 @@
     FR.save();
   };
 
+  /* Public map settings (tile sources). Missing or failing config just means the plain district map. */
+  FR.mapCfg = { pmtiles: null, satellite: null, terrain: null };
+  FR.loadConfig = async () => { try { const c = await FR.api('/config'); if (c && c.map) FR.mapCfg = c.map; } catch (e) { } };
+
   FR.loadSession = async () => {
     try { const { user } = await FR.api('/me'); FR.applyUser(user); }
     catch (e) { FR.applyUser(null); }

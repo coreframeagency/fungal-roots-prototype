@@ -306,7 +306,7 @@
         $('#nt').oninput = e => d.notes = e.target.value;
         $('#cs').onchange = e => { d.consent = e.target.checked; $('#sub').disabled = !(d.substrate && d.consent); };
         $('#sub').onclick = () => {
-          const off = FR.offline(); const o = JSON.parse(JSON.stringify(d)); o.status = off ? 'queued' : 'ai'; o.aiPending = true; o.sensitive = o.hide; o.sp = null; o.submitted = FR.nowStamp(); delete o.step;
+          const off = FR.offline(); const o = JSON.parse(JSON.stringify(d)); o.status = off ? 'queued' : 'ai'; o.aiPending = true; o.exact = !o.hide; o.sp = null; o.submitted = FR.nowStamp(); delete o.step;
           const i = FR.st.mine.findIndex(x => x.id === o.id); const previous = i >= 0 ? FR.st.mine.splice(i, 1)[0] : null;
           FR.st.mine.unshift(o);
           if (!FR.save()) { FR.st.mine.shift(); if (previous) FR.st.mine.splice(i, 0, previous); return; }

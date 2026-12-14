@@ -1281,3 +1281,32 @@ tr.off .person b,tr.off .person small{opacity:.55}
 .tmp-meta dt{color:var(--muted)}.tmp-meta dd{margin:0;word-break:break-all}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media (max-width:900px){.sform-in{padding-bottom:128px}}
+
+/* map: collapsible layers, chips, 3D */
+.lpill{display:none;align-items:center;gap:8px;min-height:44px;padding:0 16px 0 12px;border-radius:999px;color:#eef2e6;font-weight:600;font-size:14px;transition:transform var(--t-fast) var(--ease-out)}
+.lpill:active{transform:scale(.96)}
+.lpill svg{width:18px;height:18px}
+.mctl.tr.lclosed .lcard{display:none}
+.mctl.tr.lclosed .lpill{display:inline-flex}
+.lcx{width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:50%;background:rgba(255,255,255,.08);color:inherit;margin-left:auto;transition:background var(--t-base),transform var(--t-fast) var(--ease-out)}
+.lcx:hover{background:rgba(255,255,255,.16)}
+.lcx:active{transform:scale(.9)}
+.lcx svg{width:16px;height:16px}
+.lc-head{gap:8px}
+.mchips{position:absolute;z-index:4;top:calc(var(--navh) + 22px);left:16px;display:flex;gap:8px;max-width:calc(100% - 360px);flex-wrap:wrap}
+.mchip{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 16px;border-radius:999px;border:1px solid rgba(19,32,25,.14);background:rgba(246,241,230,.94);color:var(--forest);font-weight:600;font-size:14px;box-shadow:0 6px 18px -10px rgba(0,0,0,.4);transition:transform var(--t-fast) var(--ease-out),background var(--t-base),color var(--t-base),border-color var(--t-base)}
+.mchip svg{width:16px;height:16px}
+.mchip:active{transform:scale(.95)}
+.mchip[aria-pressed=true]{background:var(--forest);color:var(--ivory);border-color:var(--forest)}
+.z3{font-weight:700;font-size:14px;letter-spacing:.02em}
+.z3[aria-pressed=true]{background:var(--ochre);color:#2a1b04}
+@media (max-width:860px){
+  .mchips{top:132px;left:12px;right:12px;max-width:none;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:4px}
+  .mchips::-webkit-scrollbar{display:none}
+  .mchip{flex:none}
+  .mctl.tr{top:184px}
+  .lpill{display:none!important}
+}
+@media (prefers-reduced-motion:reduce){.mchip,.lpill,.lcx{transition:none}}
+@media (min-width:861px){.lcard{width:320px}}
+.lc-head b{white-space:nowrap}

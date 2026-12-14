@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { q, pool } from './db.js';
 import { audit, clearCookie, createSession, readToken, requireAuth, requireRole } from './auth.js';
+import { config } from './config.js';
 import { checkPasswordStrength, hashPassword, hashToken, isEmail, tempPassword, verifyPassword } from './security.js';
 
 const ROLES = ['contributor', 'reviewer', 'admin'];
@@ -10,6 +11,12 @@ const wrap = fn => (req, res, next) => fn(req, res, next).catch(next);
 export const api = Router();
 
 api.get('/health', wrap(async (_req, res) => { await q('select 1'); res.json({ ok: true }); }));
+
+/* Public map settings. The MapTiler key is meant to be public; restrict it to our domains in the MapTiler dashboard. */
+api.get('/config', (_req, res) => {
+  res.set('cache-control', 'public, max-age=300');
+  res.json({ map: { pmtiles: config.pmtilesUrl || null, satellite: config.maptilerKey ? { key: config.maptilerKey } : null, terrain: config.terrainUrl || null } });
+});
 
 /* ---------- sign in / out ---------- */
 api.post('/auth/login', wrap(async (req, res) => {

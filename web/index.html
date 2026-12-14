@@ -25,7 +25,7 @@
 <link rel="preload" href="fonts/nourd-medium.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/glacial-indifference-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/fonts.css">
-<link rel="stylesheet" href="css/map.css">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
 <link rel="stylesheet" href="css/app.css">
 <link rel="preload" as="image" href="img/hero.jpg">
 <link rel="preload" as="image" href="img/logo-white.png">
@@ -75,7 +75,8 @@
 <div class="dlg" id="dlg" role="dialog" aria-modal="true"><div class="box" id="dlgBox"></div></div>
 <input type="file" id="fileIn" accept="image/*" capture="environment" hidden>
 
-<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.js" defer></script>
+<script src="vendor/maplibre-gl.js" defer></script>
+<script src="vendor/frtiles.js" defer></script>
 <script src="js/core.js" defer></script>
 <script src="js/api.js" defer></script>
 <script src="js/maps.js" defer></script>

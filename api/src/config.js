@@ -8,5 +8,8 @@ export const config = {
   adminEmail: env.ADMIN_EMAIL || '',
   adminPassword: env.ADMIN_PASSWORD || '',
   adminName: env.ADMIN_NAME || 'Administrator',
+  pmtilesUrl: env.PMTILES_URL || '',
+  maptilerKey: env.MAPTILER_KEY || '',
+  terrainUrl: env.TERRAIN_TILES_URL || 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png',
   production: env.NODE_ENV === 'production'
 };
