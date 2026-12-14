@@ -1,6 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 
+process.env.NODE_ENV = 'test';
 process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgres://postgres@localhost:5433/fr_test';
 const { pool, q } = await import('../src/db.js');
 const { migrate } = await import('../src/migrate.js');
@@ -241,4 +242,17 @@ test('observations: create, location privacy, review rules, soft delete', async 
   assert.equal((await call('/api/observations/' + fresh.id, { method: 'DELETE', token: rec2 })).status, 403);
   assert.equal((await call('/api/observations/' + fresh.id, { method: 'DELETE', token: rec })).status, 200);
   assert.equal((await call('/api/observations/' + fresh.id)).status, 404);
+});
+
+test('security headers and API caching', async () => {
+  const r = await fetch(base + '/api/health');
+  assert.match(r.headers.get('content-security-policy'), /default-src 'self'/);
+  assert.match(r.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+  assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(r.headers.get('x-frame-options'), 'DENY');
+  assert.equal(r.headers.get('cache-control'), 'no-store');
+  assert.equal(r.headers.get('x-powered-by'), null);
+  // writes from another site are refused even with a valid cookie
+  const bad = await fetch(base + '/api/auth/logout', { method: 'POST', headers: { origin: 'https://evil.example' } });
+  assert.equal(bad.status, 403);
 });

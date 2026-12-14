@@ -3,7 +3,7 @@ import { config } from './config.js';
 
 export const pool = new pg.Pool({
   connectionString: config.databaseUrl,
-  ssl: config.production ? { rejectUnauthorized: false } : undefined,
+  ssl: config.production ? { rejectUnauthorized: true } : undefined,
   max: 10
 });
 

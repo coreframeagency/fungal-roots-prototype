@@ -126,8 +126,9 @@ p{margin:0 0 1em}
 
 /* mobile tab bar */
 .tabbar{display:none}
-@media (max-width:1080px){.tabs a span{display:none}.tabs a{padding:0 12px}}
-@media (max-width:860px){
+@media (max-width:1080px){.tabs a{padding:0 8px;font-size:13px}.role .lbl{display:none}}
+/* phone and app: burger and bottom tab bar. Tablet and up keep the full web nav. */
+@media (max-width:700px),(max-height:480px) and (max-width:960px){
   .nav{inset:10px 10px auto;height:56px}
   .tabs,.nav .rec,.role .lbl{display:none}
   .brand img{height:36px}
@@ -761,7 +762,7 @@ pre,.scroll{overflow-x:auto;max-width:100%}
 .mm-roles button[aria-checked=true]{background:rgba(246,241,230,.94);color:var(--forest)}
 .mm-foot{position:relative;display:flex;gap:16px;flex-wrap:wrap;margin-top:16px;font-size:14px;opacity:.75}
 .mm-foot a{text-decoration:none}
-@media (max-width:1240px){
+@media (max-width:700px),(max-height:480px) and (max-width:960px){
   .tabs,.role{display:none}
   .burger{display:inline-block}
   .nav-r{margin-left:auto}
@@ -1458,6 +1459,8 @@ body.camfs-on{overflow:hidden}
 @media (max-width:720px){.qtable td:last-child{min-width:128px}.acts .btn-sm{flex:1 1 100%}}
 /* crowded staff nav, table rows, camera prompt */
 @media (max-width:1500px){.tabs a svg{display:none}.tabs a{padding:0 12px}.tabs .sep{margin:0 4px}}
+@media (max-width:1080px){.tabs a{padding:0 8px}.tabs{min-width:0;overflow-x:auto;scrollbar-width:none;margin:0 auto}.tabs::-webkit-scrollbar{display:none}.nav .brand small{display:none}}
 @media (min-width:721px){.acts{flex-wrap:nowrap}}
 .qtable td.hm,.qtable th.hm{white-space:nowrap}
 .cam-on{top:68%;transform:translate(-50%,-50%)}
+@media (min-width:701px) and (max-width:900px){.tabs{-webkit-mask-image:linear-gradient(90deg,#000 90%,transparent);mask-image:linear-gradient(90deg,#000 90%,transparent)}}

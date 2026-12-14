@@ -40,9 +40,10 @@
   FR.mapCfg = { pmtiles: null, satellite: null, terrain: null };
   FR.site = { signup: false, banner: '' };
   FR.loadConfig = async () => { try { const c = await FR.api('/config'); if (c && c.map) FR.mapCfg = c.map; if (c && c.site) FR.site = c.site; } catch (e) { } };
+  document.addEventListener('click', e => { const x = e.target.closest('[data-banner-x]'); if (!x) return; try { sessionStorage.setItem('fr-banner', FR.site.banner); } catch (err) { } x.parentNode.remove(); });
   FR.bannerHTML = () => {
     let gone = false; try { gone = sessionStorage.getItem('fr-banner') === FR.site.banner; } catch (e) { }
-    return FR.site.banner && !gone ? `<div class="site-banner" id="siteBanner" role="status"><span>${FR.esc(FR.site.banner)}</span><button type="button" aria-label="Dismiss" onclick="try{sessionStorage.setItem('fr-banner',FR.site.banner)}catch(e){};this.parentNode.remove()">${FR.ic('x', 2.4)}</button></div>` : '';
+    return FR.site.banner && !gone ? `<div class="site-banner" id="siteBanner" role="status"><span>${FR.esc(FR.site.banner)}</span><button type="button" aria-label="Dismiss" data-banner-x>${FR.ic('x', 2.4)}</button></div>` : '';
   };
 
   FR.loadSession = async () => {

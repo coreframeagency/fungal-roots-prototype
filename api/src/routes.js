@@ -57,6 +57,8 @@ api.post('/auth/signup', wrap(async (req, res) => {
   if (name.length < 2 || name.length > 120) return res.status(400).json({ error: 'Enter your full name.' });
   if (!isEmail(email)) return res.status(400).json({ error: 'Enter a valid email address.' });
   const weak = checkPasswordStrength(password); if (weak) return res.status(400).json({ error: weak });
+  const backlog = await q("select count(*)::int n from users where approval = 'pending'");
+  if (backlog.rows[0].n >= 300) return res.status(503).json({ error: 'Sign-up is paused while we catch up. Try again later.' });
   hits.push(now); signupHits.set(ip, hits);
   const dup = await q('select 1 from users where lower(email) = lower($1)', [email]);
   // Same answer whether or not the email exists, so this cannot be used to find who has an account.

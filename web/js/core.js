@@ -351,10 +351,14 @@ window.FR = (function () {
   /* ---------- router ---------- */
   FR.views = {};
   FR.cleanup = [];
+  FR.views.notfound = app => {
+    FR.title = 'Page not found';
+    app.innerHTML = `<section class="page-top grain paper" style="min-height:100svh"><div class="wrap"><div class="empty" style="padding:64px 24px">${FR.ic('search')}<b>Page not found</b>The link may be old or mistyped.<div class="row" style="justify-content:center;margin-top:16px;gap:8px"><a class="btn btn-forest" href="#home">Go home</a><a class="btn btn-line" href="#explore">Open the map</a></div></div></div></section>`;
+  };
   FR.route = () => {
     let h = decodeURIComponent(location.hash.slice(1)) || 'home';
     const i = h.indexOf('-'); const key = i > 0 ? h.slice(0, i) : h; const param = i > 0 ? h.slice(i + 1) : '';
-    const view = FR.views[key] ? key : 'home';
+    const view = FR.views[key] ? key : (h === 'home' ? 'home' : 'notfound');
     FR.cleanup.forEach(f => { try { f(); } catch (e) { } }); FR.cleanup = [];
     if (document.body.classList.contains('menu-open')) FR.menu(false);
     const lb = document.getElementById('lbx'); if (lb) { lb.remove(); document.body.classList.remove('lbx-open'); }

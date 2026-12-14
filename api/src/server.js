@@ -22,6 +22,13 @@ await bootstrapAdmin();
 const app = buildApp();
 // One origin for web and API keeps cookies simple. The app shell uses bearer tokens.
 const web = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'web');
-if (existsSync(web)) app.use(express.static(web, { extensions: ['html'] }));
+if (existsSync(web)) {
+  app.use(express.static(web, { extensions: ['html'], index: 'index.html' }));
+  app.use((req, res) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return res.status(404).type('text').send('Not found');
+    if (req.accepts('html')) return res.status(404).sendFile(join(web, '404.html'));
+    res.status(404).type('text').send('Not found');
+  });
+}
 
 app.listen(config.port, () => console.log(`api on :${config.port}`));
