@@ -89,7 +89,7 @@
     });
     const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) pan = null; };
     stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
-    return { zoomIn: () => { const r = stage.getBoundingClientRect(); zoomAt(sc * 1.6, r.left + r.width / 2, r.top + r.height / 2, true); }, zoomOut: () => { const r = stage.getBoundingClientRect(); zoomAt(sc / 1.6, r.left + r.width / 2, r.top + r.height / 2, true); }, reset: () => reset(true), scale: () => sc };
+    return { zoomIn: () => { const r = stage.getBoundingClientRect(); zoomAt(sc * 1.6, r.left + r.width / 2, r.top + r.height / 2, true); }, zoomOut: () => { const r = stage.getBoundingClientRect(); zoomAt(sc / 1.6, r.left + r.width / 2, r.top + r.height / 2, true); }, reset: () => reset(true), scale: () => sc, state: () => ({ sc, tx, ty }) };
   };
   /* Simple full-screen photo viewer used wherever a photo should open large. */
   FR.zoomView = (list, i) => {

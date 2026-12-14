@@ -98,3 +98,29 @@ test('eight wrong passwords lock the account, bad inputs are refused', async () 
   assert.equal((await call('/api/auth/login', { method: 'POST', body: {} })).status, 401);
   assert.equal((await call('/api/admin/users')).status, 401);
 });
+
+test('profile picture: set, fetch, reject bad files, clear', async () => {
+  await q("insert into users (email,name,role,password_hash,must_change_password) values ('pic@fr.lk','Pic','contributor',$1,false)", [await hashPassword('Picture-pass-2026')]);
+  const tok = (await login('pic@fr.lk', 'Picture-pass-2026')).json.token;
+  // smallest valid-looking JPEG header + padding (content is not decoded server-side, magic bytes are checked)
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(600, 1)]);
+  const set = await call('/api/me/avatar', { method: 'PUT', token: tok, body: { image: 'data:image/jpeg;base64,' + jpeg.toString('base64') } });
+  assert.equal(set.status, 200);
+  assert.ok(set.json.avatar > 0);
+  const me = await call('/api/me', { token: tok });
+  assert.equal(me.json.user.avatar, set.json.avatar);
+  const id = me.json.user.id;
+  const img = await fetch(`${base}/api/users/${id}/avatar`, { headers: { authorization: 'Bearer ' + tok } });
+  assert.equal(img.status, 200);
+  assert.equal(img.headers.get('content-type'), 'image/jpeg');
+  assert.equal((await img.arrayBuffer()).byteLength, jpeg.length);
+  const anon = await fetch(`${base}/api/users/${id}/avatar`);
+  assert.equal(anon.status, 401);
+  const fake = await call('/api/me/avatar', { method: 'PUT', token: tok, body: { image: 'data:image/jpeg;base64,' + Buffer.alloc(600, 7).toString('base64') } });
+  assert.equal(fake.status, 400);
+  const svg = await call('/api/me/avatar', { method: 'PUT', token: tok, body: { image: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=' } });
+  assert.equal(svg.status, 400);
+  const clr = await call('/api/me/avatar', { method: 'DELETE', token: tok });
+  assert.equal(clr.json.avatar, null);
+  assert.equal((await call('/api/me', { token: tok })).json.user.avatar, null);
+});

@@ -269,6 +269,13 @@ window.FR = (function () {
     staff: [['explore', 'Explore', 'map'], ['review', 'Review', 'shield'], 'rec', ['dashboard', 'Research', 'chart'], ['reports', 'Reports', 'file']]
   };
   const ALIAS = { cmse: 'cms', compare: 'explore', obs: 'explore', sp: 'species', story: 'stories', rv: 'review', ai: 'mine', sent: 'mine', record: 'record' };
+  FR.paintDot = () => {
+    const me = FR.me, dot = FR.$('#roleDot'), src = FR.avatarSrc && FR.avatarSrc(me);
+    if (!me) dot.innerHTML = FR.ic('user');
+    else if (src) dot.innerHTML = `<img src="${FR.esc(src)}" alt="">`;
+    else dot.textContent = FR.initials(me.name);
+    dot.classList.toggle('has-img', !!src);
+  };
   FR.renderNav = (route) => {
     const r = FR.st.role, cur = ALIAS[route] || route;
     const tabsFor = TABS[r].filter(t => t !== '|' ? (t[0] !== 'users' || FR.isAdmin) : true);
@@ -277,13 +284,12 @@ window.FR = (function () {
     FR.$('#navRec').innerHTML = FR.ic('plus', 2) + 'Record a find';
     const me = FR.me;
     FR.$('#roleLbl').textContent = me ? me.name.split(' ')[0] : 'Sign in';
-    FR.$('#roleDot').textContent = me ? FR.initials(me.name) : FR.ic('user');
-    if (!me) FR.$('#roleDot').innerHTML = FR.ic('user');
+    FR.paintDot();
     FR.$('#roleMenu').innerHTML = me
       ? `<div class="mh">${FR.esc(me.name)}<span class="d" style="display:block;text-transform:none;letter-spacing:0;font-weight:500">${FR.esc(me.email)} · ${me.role === 'admin' ? 'Admin' : me.role === 'reviewer' ? 'Reviewer' : 'Contributor'}</span></div>`
         + (r === 'contributor' ? `<a href="#mine">${FR.ic('list')}My finds</a><a href="#profile">${FR.ic('user')}Profile</a>` : `<a href="#review">${FR.ic('shield')}Review queue</a>`)
         + (FR.isAdmin ? `<a href="#users">${FR.ic('users')}Users and logins</a>` : '')
-        + `<a href="#password">${FR.ic('lock')}Change password</a><button data-signout="1">${FR.ic('logout')}Sign out</button>`
+        + `<button data-avatar="1">${FR.ic('camera')}Profile picture</button><a href="#password">${FR.ic('lock')}Change password</a><button data-signout="1">${FR.ic('logout')}Sign out</button>`
       : `<a href="#signin">${FR.ic('user')}Sign in</a><a href="#about">${FR.ic('info')}About Fungal Roots</a>`;
     requestAnimationFrame(moveInd);
     FR.renderMenu(cur);
@@ -315,6 +321,7 @@ window.FR = (function () {
   document.addEventListener('click', e => {
     const so = e.target.closest('[data-signout]');
     if (so) { FR.$('#roleMenu').classList.remove('open'); FR.menu(false); FR.signOut(); return; }
+    if (e.target.closest('[data-avatar]')) { FR.$('#roleMenu').classList.remove('open'); FR.menu(false); FR.avatarDialog(); return; }
     if (e.target.closest('#roleMenu a')) FR.$('#roleMenu').classList.remove('open');
     if (!e.target.closest('#role')) FR.$('#roleMenu').classList.remove('open');
   });

@@ -5,7 +5,7 @@ import { config } from './config.js';
 import { checkPasswordStrength, hashPassword, hashToken, isEmail, tempPassword, verifyPassword } from './security.js';
 
 const ROLES = ['contributor', 'reviewer', 'admin'];
-const publicUser = u => ({ id: u.id, email: u.email, name: u.name, role: u.role, mustChangePassword: u.must_change_password });
+const publicUser = u => ({ id: u.id, email: u.email, name: u.name, role: u.role, mustChangePassword: u.must_change_password, avatar: u.avatar_at ? new Date(u.avatar_at).getTime() : null });
 const wrap = fn => (req, res, next) => fn(req, res, next).catch(next);
 
 export const api = Router();
@@ -50,6 +50,30 @@ api.get('/me', wrap(async (req, res) => {
   res.json({ user: req.user ? publicUser(req.user) : null });
 }));
 
+/* ---------- profile picture (small square JPEG, stored with the account) ---------- */
+const MAGIC = { 'image/jpeg': [0xff, 0xd8, 0xff], 'image/png': [0x89, 0x50, 0x4e, 0x47], 'image/webp': [0x52, 0x49, 0x46, 0x46] };
+api.put('/me/avatar', requireAuth, wrap(async (req, res) => {
+  const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(req.body?.image || ''));
+  if (!m) return res.status(400).json({ error: 'Send a JPG, PNG or WebP image.' });
+  const buf = Buffer.from(m[2], 'base64');
+  if (buf.length < 200 || buf.length > 80 * 1024) return res.status(400).json({ error: 'The picture is too large. Choose a smaller crop.' });
+  if (!MAGIC[m[1]].every((b, i) => buf[i] === b)) return res.status(400).json({ error: 'That file is not a valid image.' });
+  const { rows } = await q('update users set avatar = $2, avatar_type = $3, avatar_at = now() where id = $1 returning avatar_at', [req.user.id, buf, m[1]]);
+  await audit(req.user.id, 'avatar.set', req.user.id);
+  res.json({ avatar: new Date(rows[0].avatar_at).getTime() });
+}));
+api.delete('/me/avatar', requireAuth, wrap(async (req, res) => {
+  await q('update users set avatar = null, avatar_type = null, avatar_at = null where id = $1', [req.user.id]);
+  await audit(req.user.id, 'avatar.clear', req.user.id);
+  res.json({ avatar: null });
+}));
+api.get('/users/:id/avatar', requireAuth, wrap(async (req, res) => {
+  if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return res.status(404).end();
+  const { rows } = await q('select avatar, avatar_type from users where id = $1 and avatar is not null', [req.params.id]);
+  if (!rows[0]) return res.status(404).end();
+  res.set({ 'content-type': rows[0].avatar_type, 'cache-control': 'private, max-age=86400', 'x-content-type-options': 'nosniff' }).send(rows[0].avatar);
+}));
+
 api.post('/auth/change-password', requireAuth, wrap(async (req, res) => {
   const { current, next } = req.body || {};
   const { rows } = await q('select password_hash from users where id = $1', [req.user.id]);
@@ -70,7 +94,8 @@ admin.use(requireRole('admin'));
 
 admin.get('/users', wrap(async (_req, res) => {
   const { rows } = await q(
-    `select id, email, name, role, active, must_change_password, created_at, last_login_at
+    `select id, email, name, role, active, must_change_password, created_at, last_login_at,
+            case when avatar_at is null then null else (extract(epoch from avatar_at) * 1000)::bigint end as avatar
        from users order by created_at desc`);
   res.json({ users: rows });
 }));

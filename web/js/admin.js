@@ -71,7 +71,7 @@
         const self = FR.me && u.id === FR.me.id;
         const status = !u.active ? '<span class="chip" style="background:rgba(19,32,25,.08)">Turned off</span>' : u.must_change_password ? '<span class="chip" style="background:rgba(208,148,47,.16);color:#7a5210">Temporary password</span>' : '<span class="chip" style="background:var(--sage-3);color:var(--moss)">Active</span>';
         return `<tr data-id="${u.id}"${u.active ? '' : ' class="off"'}>
-          <td><div class="person"><i>${esc(FR.initials(u.name))}</i><span><b>${esc(u.name)}${self ? ' <span class="small" style="color:var(--muted)">(you)</span>' : ''}</b><small>${esc(u.email)}</small></span></div></td>
+          <td><div class="person"><i>${u.avatar ? `<img src="${esc(FR.avatarSrc(u))}" alt="">` : esc(FR.initials(u.name))}</i><span><b>${esc(u.name)}${self ? ' <span class="small" style="color:var(--muted)">(you)</span>' : ''}</b><small>${esc(u.email)}</small></span></div></td>
           <td><select class="rsel" data-act="role" aria-label="Role for ${esc(u.name)}"${self ? ' disabled title="You cannot change your own role"' : ''}>${Object.keys(ROLE).map(k => `<option value="${k}"${k === u.role ? ' selected' : ''}>${ROLE[k]}</option>`).join('')}</select></td>
           <td class="hm">${status}</td><td class="hm">${when(u.last_login_at)}</td><td class="hm">${when(u.created_at)}</td>
           <td><div class="row" style="justify-content:flex-end;gap:6px;flex-wrap:nowrap"><button class="btn btn-line btn-sm" data-act="reset">${ic('lock')}Reset password</button>${self ? '' : `<button class="btn btn-line btn-sm" data-act="toggle">${u.active ? 'Turn off' : 'Turn on'}</button>`}</div></td></tr>`;

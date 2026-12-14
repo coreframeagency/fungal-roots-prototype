@@ -39,7 +39,7 @@ export async function loadUser(req, _res, next) {
   const token = readToken(req);
   if (token) {
     const { rows } = await q(
-      `select u.id, u.email, u.name, u.role, u.must_change_password, u.active, s.id as session_id
+      `select u.id, u.email, u.name, u.role, u.must_change_password, u.active, u.avatar_at, s.id as session_id
          from sessions s join users u on u.id = s.user_id
         where s.token_hash = $1 and s.expires_at > now()`, [hashToken(token)]);
     if (rows[0] && rows[0].active) req.user = rows[0];

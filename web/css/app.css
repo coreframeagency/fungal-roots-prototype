@@ -1380,3 +1380,20 @@ body.camfs-on{overflow:hidden}
 /* sign-in and forms: a wrong answer shakes the whole box */
 .sform-in.shake,.flow-wrap .shake{animation:shake .38s var(--ease-in-out)}
 @media (prefers-reduced-motion:reduce){.shake,.zv,.zv.out{animation-duration:.01s}}
+
+/* profile picture */
+#roleDot.has-img{padding:0;overflow:hidden}
+#roleDot img{width:100%;height:100%;object-fit:cover;display:block;border-radius:50%}
+.person i{overflow:hidden}
+.person i img{width:100%;height:100%;object-fit:cover;display:block}
+.av-pick{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin:18px 0 6px}
+.av-now{width:96px;height:96px;border-radius:50%;overflow:hidden;background:var(--sage-3);color:var(--moss);display:grid;place-items:center;font-family:var(--serif);font-size:34px;font-weight:500;flex:none}
+.av-now img{width:100%;height:100%;object-fit:cover}
+.av-acts{display:grid;gap:8px;flex:1;min-width:170px}
+.av-acts .btn{justify-content:center;cursor:pointer}
+.av-crop{display:grid;justify-items:center;gap:10px;margin:18px 0 4px}
+.av-stage{position:relative;width:264px;height:264px;border-radius:50%;overflow:hidden;background:#0b1a12;cursor:grab;touch-action:none}
+.av-stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform-origin:center;user-select:none}
+.av-mask{position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 0 3px rgba(255,255,255,.85);pointer-events:none}
+.av-hint{margin:0}
+.av-crop input[type=range]{width:240px;accent-color:var(--moss)}
