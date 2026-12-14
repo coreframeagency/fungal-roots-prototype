@@ -384,6 +384,8 @@
     const ll = FR.mapLL(o);
     FR.svgMap($('#dmap'), { obs: [], pins: false, theme: 'dark', focus: ll, focusSpan: 120, point: ll });
     const gs = $('#gs'); let gi = 0;
+    gs.addEventListener('click', e => { const f = e.target.closest('figure'); if (!f) return; const k = [...gs.children].indexOf(f); FR.zoomView(ph.map(p => ({ src: p.src, label: p.label })), Math.max(0, k)); });
+    gs.style.cursor = 'zoom-in';
     const go = i => { gi = (i + ph.length) % ph.length; gs.scrollTo({ left: gi * gs.clientWidth, behavior: 'smooth' }); };
     gs.addEventListener('scroll', () => { const i = Math.round(gs.scrollLeft / gs.clientWidth); gi = i; $$('.obsh-thumbs button').forEach((b, j) => b.setAttribute('aria-current', j === i)); }, { passive: true });
     if ($('#gp')) { $('#gp').onclick = () => go(gi - 1); $('#gn').onclick = () => go(gi + 1); }

@@ -66,6 +66,52 @@
       <button class="v-yes" data-v="yes" aria-pressed="${mine === 'yes'}">${ic('check', 2.4)}<span>${L.yes}</span>${big ? '<kbd>→</kbd>' : ''}</button></div>`;
   };
 
+
+  /* ---------- zoom: pinch, wheel, double-tap, drag to pan ---------- */
+  FR.zoomable = (stage, img, o) => {
+    o = o || {}; const MAX = o.max || 5; let sc = 1, tx = 0, ty = 0; const pts = new Map(); let pinch = null, pan = null, lastTap = 0;
+    const apply = (anim) => { img.style.transition = anim ? 'transform .22s var(--ease-out)' : 'none'; img.style.transform = `translate(${tx}px,${ty}px) scale(${sc})`; stage.classList.toggle('zoomed', sc > 1.01); stage.dispatchEvent(new CustomEvent('zoomchange', { detail: sc })); };
+    const limit = () => { const w = img.offsetWidth * sc, h = img.offsetHeight * sc, lx = Math.max(0, (w - stage.clientWidth) / 2), ly = Math.max(0, (h - stage.clientHeight) / 2); tx = Math.min(lx, Math.max(-lx, tx)); ty = Math.min(ly, Math.max(-ly, ty)); };
+    const zoomAt = (ns, cx, cy, anim) => { ns = Math.min(MAX, Math.max(1, ns)); const r = stage.getBoundingClientRect(); const px = cx - (r.left + r.width / 2), py = cy - (r.top + r.height / 2); tx = px - (px - tx) * (ns / sc); ty = py - (py - ty) * (ns / sc); sc = ns; if (sc <= 1.01) { sc = 1; tx = ty = 0; } limit(); apply(anim); };
+    const reset = (anim) => { sc = 1; tx = ty = 0; apply(anim); };
+    stage.style.touchAction = 'none';
+    stage.addEventListener('wheel', e => { e.preventDefault(); const r = stage.getBoundingClientRect(); zoomAt(sc * Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0022)), e.clientX, e.clientY); }, { passive: false });
+    stage.addEventListener('pointerdown', e => {
+      if (e.target.closest('button')) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); stage.setPointerCapture && stage.setPointerCapture(e.pointerId);
+      if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: sc }; pan = null; }
+      else { pan = { x: e.clientX, y: e.clientY, tx, ty, moved: false }; const now = Date.now(); if (now - lastTap < 300) { sc > 1.01 ? reset(true) : zoomAt(2.6, e.clientX, e.clientY, true); lastTap = 0; } else lastTap = now; }
+    });
+    stage.addEventListener('pointermove', e => {
+      if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch && pts.size >= 2) { const [a, b] = [...pts.values()]; zoomAt(pinch.s * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d, (a.x + b.x) / 2, (a.y + b.y) / 2); }
+      else if (pan && sc > 1.01) { tx = pan.tx + e.clientX - pan.x; ty = pan.ty + e.clientY - pan.y; limit(); apply(); }
+    });
+    const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) pan = null; };
+    stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+    return { zoomIn: () => { const r = stage.getBoundingClientRect(); zoomAt(sc * 1.6, r.left + r.width / 2, r.top + r.height / 2, true); }, zoomOut: () => { const r = stage.getBoundingClientRect(); zoomAt(sc / 1.6, r.left + r.width / 2, r.top + r.height / 2, true); }, reset: () => reset(true), scale: () => sc };
+  };
+  /* Simple full-screen photo viewer used wherever a photo should open large. */
+  FR.zoomView = (list, i) => {
+    i = i || 0; let z = null;
+    const x = document.createElement('div'); x.className = 'zv'; x.setAttribute('role', 'dialog'); x.setAttribute('aria-modal', 'true'); x.setAttribute('aria-label', 'Photo viewer');
+    document.body.appendChild(x); document.body.classList.add('lbx-open');
+    const close = () => { document.removeEventListener('keydown', key); x.classList.add('out'); document.body.classList.remove('lbx-open'); setTimeout(() => x.remove(), 160); };
+    const draw = () => {
+      x.innerHTML = `<div class="zv-stage" id="zvS"><img class="zv-img" src="${esc(list[i].src)}" alt="${esc(list[i].label || 'Photo')}" draggable="false"></div>
+        <div class="zv-top"><span class="zv-cap">${esc(list[i].label || '')}${list.length > 1 ? ` <span class="num">${i + 1} / ${list.length}</span>` : ''}</span><button class="zv-b" id="zvX" aria-label="Close">${ic('x', 2)}</button></div>
+        <div class="zv-ctl"><button class="zv-b" id="zvM" aria-label="Zoom out">${ic('minus', 2)}</button><button class="zv-b" id="zvP" aria-label="Zoom in">${ic('add', 2)}</button>${list.length > 1 ? `<button class="zv-b" id="zvL" aria-label="Previous photo">${ic('cl', 2)}</button><button class="zv-b" id="zvR" aria-label="Next photo">${ic('cr', 2)}</button>` : ''}</div>
+        <p class="zv-hint">Pinch or double-tap to zoom. Drag to move.</p>`;
+      z = FR.zoomable($('#zvS', x), $('.zv-img', x));
+      $('#zvX', x).onclick = close; $('#zvP', x).onclick = z.zoomIn; $('#zvM', x).onclick = z.zoomOut;
+      if (list.length > 1) { $('#zvL', x).onclick = () => { i = (i - 1 + list.length) % list.length; draw(); }; $('#zvR', x).onclick = () => { i = (i + 1) % list.length; draw(); }; }
+      $('#zvS', x).addEventListener('click', e => { const r = $('.zv-img', x).getBoundingClientRect(); const outside = e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; if (outside && z.scale() <= 1.01) close(); });
+      const h = $('.zv-hint', x); setTimeout(() => h && h.classList.add('gone'), 2600);
+    };
+    const key = e => { if (e.key === 'Escape') close(); if (e.key === '+' || e.key === '=') z && z.zoomIn(); if (e.key === '-') z && z.zoomOut(); if (e.key === 'ArrowRight' && list.length > 1) { i = (i + 1) % list.length; draw(); } if (e.key === 'ArrowLeft' && list.length > 1) { i = (i - 1 + list.length) % list.length; draw(); } };
+    document.addEventListener('keydown', key); draw(); setTimeout(() => $('#zvX', x) && $('#zvX', x).focus(), 50);
+  };
+
   /* ---------- lightbox ---------- */
   function lightbox(list, i) {
     const x = overlay(); document.body.classList.add('lbx-open');
@@ -73,7 +119,7 @@
       const o = FR.get(list[i].id) || list[i]; const t = FR.tally(o); const s = FR.SPECIES[o.status === 'verified' ? o.sp : (o.ai || [])[0]] || {};
       x.innerHTML = `<div class="lb-stage"><img class="lb-bg" src="${esc(FR.thumb(o))}" alt=""><img class="lb-img fade-in" src="${esc(FR.thumb(o))}" alt="${esc(FR.dispName(o))}, ${esc(o.place)}">
           <button class="lb-nav l" id="lbP" aria-label="Previous photo">${ic('cl', 2)}</button><button class="lb-nav r" id="lbN" aria-label="Next photo">${ic('cr', 2)}</button>
-          <span class="lb-count num">${i + 1} / ${list.length}</span></div>
+          <span class="lb-count num">${i + 1} / ${list.length}</span><div class="lb-zoom"><button class="zv-b" id="lbZm" aria-label="Zoom out">${ic('minus', 2)}</button><button class="zv-b" id="lbZp" aria-label="Zoom in">${ic('add', 2)}</button></div></div>
         <aside class="lb-side">
           <div class="row" style="justify-content:space-between"><span>${FR.chip(o.status)}</span><button class="ibtn lb-x" id="lbX" aria-label="Close">${ic('x')}</button></div>
           <h2 class="taxon">${esc(FR.dispName(o))}</h2><p class="small" style="margin:4px 0 0">${esc(s.common || '')}</p>
@@ -92,7 +138,9 @@
       $('#lbX').onclick = close; $('#lbP').onclick = () => go(-1); $('#lbN').onclick = () => go(1);
       $$('.votes button', x).forEach(b => b.onclick = () => { FR.record(o, b.dataset.v); FR.toast(b.dataset.v === 'yes' ? (staff() ? 'Confirmed as a fungus' : 'Thanks — check added') : b.dataset.v === 'no' ? (staff() ? 'Marked not a fungus. Hidden from the public map.' : 'Thanks — flagged for the review team') : 'Marked not sure', b.dataset.v === 'no' ? 'x' : 'check'); draw(); });
       x.querySelectorAll('a').forEach(a => a.addEventListener('click', close));
-      swipe($('.lb-stage', x), () => go(1), () => go(-1));
+      const stg = $('.lb-stage', x), zz = FR.zoomable(stg, $('.lb-img', x));
+      $('#lbZp').onclick = zz.zoomIn; $('#lbZm').onclick = zz.zoomOut;
+      swipe(stg, () => { if (zz.scale() <= 1.01) go(1); }, () => { if (zz.scale() <= 1.01) go(-1); });
     };
     const go = d => { i = (i + d + list.length) % list.length; draw(); };
     if (keyH) document.removeEventListener('keydown', keyH);

@@ -76,7 +76,7 @@
         FR.toast('Signed in as ' + u.name, 'user');
         location.hash = landing();
       } catch (x) {
-        err.textContent = x.message; busy(btn, false, 'Sign in ' + ic('ar', 2)); $('#pw').select();
+        err.textContent = x.message; busy(btn, false, 'Sign in ' + ic('ar', 2)); shake($('.sform-in')); try { navigator.vibrate && navigator.vibrate([18, 40, 18]); } catch (e) { } $('#pw').select();
       }
     };
   };
@@ -115,7 +115,7 @@
         FR.me.mustChangePassword = false; FR.applyUser(FR.me);
         FR.toast('Password saved', 'check');
         location.hash = landing();
-      } catch (x) { err.textContent = x.message; busy(btn, false, 'Save password'); }
+      } catch (x) { err.textContent = x.message; busy(btn, false, 'Save password'); shake($('.sform-in')); }
     };
   };
 
@@ -174,6 +174,7 @@
         <div class="hint"><span class="glass-d">${empty < 0 && d.target == null ? 'All three photos added' : 'Now: ' + SLOTS[ci][0].toLowerCase()}</span><span class="glass-d num">${d.photos.filter(Boolean).length}/3</span></div>
         ${camOff ? `<button class="cam-on" id="camOn">${ic('camera', 2)}<span>${FR.camState === 'blocked' ? 'Try camera again' : 'Turn on camera'}</span></button>` : ''}
         ${FR.camState === 'blocked' && empty >= 0 ? `<p class="cam-note glass-d">Camera isn’t available here. Use your gallery or the sample photos.</p>` : ''}
+        <button class="vf-fs" id="fsOn" aria-label="Open full-screen camera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
         <div class="vf-ui"><button class="ibtn vfb" id="gal" aria-label="Choose from gallery">${ic('image')}</button><button class="shutter" id="shot" aria-label="${live ? 'Take photo' : 'Add photo'}">${ic('camera', 2)}</button>${live ? `<button class="ibtn vfb" id="flip" aria-label="Switch camera">${ic('refresh')}</button>` : `<button class="ibtn vfb" id="samp" aria-label="Use sample photos" title="Use sample photos (demo)">${ic('spark')}</button>`}</div></div>
         <div class="slots">${SLOTS.map((sl, i) => `<button class="slot${i === ci && (empty >= 0 || d.target != null) ? ' cur' : ''}" data-i="${i}" aria-label="${sl[0]} photo${d.photos[i] ? ', added. Tap to retake' : ''}">${d.photos[i] ? `<img src="${esc(d.photos[i].src)}" alt=""><span class="ok">${ic('check', 2.6)}</span><span class="x" role="button" data-x="${i}" aria-label="Remove">${ic('x', 2)}</span>` : `<span class="add">${ic('add', 1.8)}</span>`}<span class="lb">${ic(sl[1])}${sl[0]}</span></button>`).join('')}</div>
         <p class="small" style="display:flex;gap:8px;align-items:center">${ic('info')}All three are needed: the top, the underside (gills or pores), and where it grows.</p>
@@ -285,6 +286,60 @@
           if (d.photos.every(Boolean)) FR.stopCam();
           setTimeout(render, 160);
         };
+
+        /* ---- full-screen camera: one tap in, one tap out, shoot all three without leaving ---- */
+        const grab = () => {
+          const vv = $('#cam') || FR.camVideo; if (!vv || !vv.videoWidth) return null;
+          const k = Math.min(1, 1600 / Math.max(vv.videoWidth, vv.videoHeight)); const c = document.createElement('canvas'); c.width = Math.round(vv.videoWidth * k); c.height = Math.round(vv.videoHeight * k);
+          c.getContext('2d').drawImage(vv, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .82);
+        };
+        const closeFs = () => { const o = document.getElementById('camfs'); if (!o) return; o.classList.add('out'); document.body.classList.remove('camfs-on'); document.removeEventListener('keydown', fsKey); setTimeout(() => { o.remove(); render(); }, 180); };
+        const fsKey = e => { if (e.key === 'Escape') closeFs(); };
+        const openFs = async () => {
+          if (document.getElementById('camfs')) return;
+          if (!FR.camStream) { const ok = await FR.startCam(); if (!ok) { FR.toast('Camera isn’t available here. Use your gallery instead.', 'camera'); return; } }
+          if (!FR.camVideo || FR.camVideo.srcObject !== FR.camStream) { FR.camVideo = document.createElement('video'); FR.camVideo.id = 'cam'; FR.camVideo.setAttribute('playsinline', ''); FR.camVideo.muted = true; FR.camVideo.autoplay = true; FR.camVideo.srcObject = FR.camStream; }
+          const o = document.createElement('div'); o.id = 'camfs'; o.className = 'camfs'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-label', 'Camera');
+          const track = FR.camStream.getVideoTracks()[0]; const caps = (track && track.getCapabilities) ? track.getCapabilities() : {};
+          o.innerHTML = `<div class="cf-view" id="cfView"></div><div class="cf-ring" id="cfRing" hidden></div><div class="cf-flash" id="cfFlash"></div>
+            <div class="cf-top"><button class="cf-btn" id="cfBack" aria-label="Back to the form">${ic('al', 2.2)}</button><div class="cf-step" id="cfStep" aria-live="polite"></div>${caps.torch ? `<button class="cf-btn" id="cfTorch" aria-pressed="false" aria-label="Torch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg></button>` : '<span class="cf-sp"></span>'}</div>
+            <div class="cf-bottom"><div class="cf-slots" id="cfSlots"></div><div class="cf-row"><button class="cf-btn" id="cfGal" aria-label="Choose from gallery">${ic('image', 2)}</button><button class="cf-shot" id="cfShot" aria-label="Take photo"><i></i></button><button class="cf-btn" id="cfFlip" aria-label="Switch camera">${ic('refresh', 2)}</button></div></div>`;
+          document.body.appendChild(o); document.body.classList.add('camfs-on');
+          $('#cfView').appendChild(FR.camVideo); FR.camVideo.play().catch(() => { });
+          document.addEventListener('keydown', fsKey);
+          const nextAt = () => { if (d.target != null) return d.target; const c = d.photos.findIndex(p => !p); return c < 0 ? -1 : c; };
+          const paint = () => {
+            const at = nextAt();
+            $('#cfStep').innerHTML = at < 0 ? `<b>All three added</b>` : `<small>Photo ${d.photos.filter(Boolean).length + 1} of 3</small><b>${SLOTS[at][0]}</b>`;
+            $('#cfSlots').innerHTML = SLOTS.map((sl, i) => `<button class="cf-slot${i === at ? ' cur' : ''}${d.photos[i] ? ' has' : ''}" data-i="${i}" aria-label="${sl[0]}${d.photos[i] ? ', added. Tap to retake' : ''}">${d.photos[i] ? `<img src="${esc(d.photos[i].src)}" alt="">` : `<span>${ic(sl[1], 1.8)}</span>`}<em>${sl[0]}</em></button>`).join('');
+            $$('#cfSlots .cf-slot').forEach(b => b.onclick = () => { d.target = +b.dataset.i; paint(); });
+            $('#cfShot').disabled = false;
+          };
+          paint();
+          $('#cfBack').onclick = closeFs;
+          $('#cfShot').onclick = async () => {
+            const at = nextAt(); if (at < 0) { closeFs(); return; }
+            const sh = $('#cfShot'); sh.disabled = true;
+            const vv = FR.camVideo; for (let t = 0; !vv.videoWidth && t < 30; t++) await new Promise(r => setTimeout(r, 50));
+            const src = grab(); if (!src) { sh.disabled = false; FR.toast('The camera is not ready yet. Try again.', 'camera'); return; }
+            d.photos[at] = { src, label: SLOTS[at][0] }; d.sampleSp = null; d.target = null;
+            try { navigator.vibrate && navigator.vibrate(14); } catch (e) { }
+            const fl = $('#cfFlash'); fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go');
+            paint();
+            if (d.photos.every(Boolean)) { $('#cfStep').innerHTML = `<b>All three added</b>`; o.classList.add('done'); setTimeout(closeFs, 900); }
+          };
+          $('#cfGal').onclick = () => { const at = nextAt(); closeFs(); setTimeout(() => pick(at < 0 ? 0 : at), 260); };
+          $('#cfFlip').onclick = () => { FR.camFacing = FR.camFacing === 'user' ? 'environment' : 'user'; FR.stopCam(); FR.startCam().then(ok => { if (!ok) return closeFs(); FR.camVideo = null; const v = document.createElement('video'); v.id = 'cam'; v.setAttribute('playsinline', ''); v.muted = true; v.autoplay = true; v.srcObject = FR.camStream; FR.camVideo = v; $('#cfView').innerHTML = ''; $('#cfView').appendChild(v); v.play().catch(() => { }); }); };
+          if ($('#cfTorch')) $('#cfTorch').onclick = async e => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; try { await track.applyConstraints({ advanced: [{ torch: on }] }); e.currentTarget.setAttribute('aria-pressed', on); } catch (x) { FR.toast('Torch is not available on this camera.', 'info'); } };
+          $('#cfView').addEventListener('click', async e => {
+            const r = $('#cfRing'), b = e.currentTarget.getBoundingClientRect(); r.hidden = false; r.style.left = e.clientX + 'px'; r.style.top = e.clientY + 'px'; r.classList.remove('go'); void r.offsetWidth; r.classList.add('go');
+            try { if (caps.focusMode && track.applyConstraints) await track.applyConstraints({ advanced: [{ focusMode: 'single-shot', pointsOfInterest: [{ x: (e.clientX - b.left) / b.width, y: (e.clientY - b.top) / b.height }] }] }); } catch (x) { }
+          });
+          setTimeout(() => $('#cfShot') && $('#cfShot').focus(), 50);
+        };
+        FR.cleanup.push(() => { const o = document.getElementById('camfs'); if (o) o.remove(); document.body.classList.remove('camfs-on'); });
+        $('#fsOn').onclick = e => { e.stopPropagation(); openFs(); };
+        const vfEl = $('.viewfinder'); if (vfEl && vfEl.classList.contains('live')) vfEl.addEventListener('click', e => { if (!e.target.closest('button')) openFs(); });
         $('#shot').onclick = () => FR.camStream ? snap() : pick(cur());
         $('#gal').onclick = () => pick(cur());
         if ($('#samp')) $('#samp').onclick = sample; $('#samp2').onclick = sample;
