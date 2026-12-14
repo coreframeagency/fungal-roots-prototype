@@ -531,8 +531,8 @@
     <section class="band tight"><div class="wrap">
       <h2 style="margin-bottom:24px">Type</h2>
       <div class="typespec">
-        <div><div class="big">Aa<em style="font-weight:300">g</em></div><h3 style="margin-top:18px">Fraunces</h3><p class="small">Headlines, taxon names in italic, pull quotes. Soft optical axis for warmth.</p><p class="serif taxon" style="font-size:34px;margin:0">Trametes sp.</p></div>
-        <div style="background:var(--forest);color:var(--ivory)"><div class="big" style="font-family:var(--sans);font-weight:600">Aa</div><h3 style="margin-top:18px">Inter</h3><p style="opacity:.75;font-size:14px">Interface, body, data. Short sentences. Labels in sentence case.</p><p style="margin:0;font-weight:600">Record a find · Awaiting review · ±18 m</p></div>
+        <div><div class="big">Aa<em style="font-weight:300;font-style:normal">g</em></div><h3 style="margin-top:18px">Nourd</h3><p class="small">Headlines, the wordmark and species names. Geometric caps with even weight, from the same foundry as the body face.</p><p class="serif taxon" style="font-size:34px;margin:0">Trametes sp.</p></div>
+        <div style="background:var(--forest);color:var(--ivory)"><div class="big" style="font-family:var(--sans);font-weight:600">Aa</div><h3 style="margin-top:18px">Glacial Indifference</h3><p style="opacity:.75;font-size:14px">Interface, body, data. Short sentences. Labels in sentence case.</p><p style="margin:0;font-weight:600">Record a find · Awaiting review · ±18 m</p></div>
       </div>
     </div></section>
     <section class="band tight"><div class="wrap">
@@ -608,20 +608,20 @@
   const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
   FR.shareCard = async (o) => {
     const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
-    try { await Promise.all([document.fonts.load('italic 400 96px Fraunces'), document.fonts.load('600 32px Inter'), document.fonts.load('400 34px Inter')]); } catch (e) { }
+    try { await Promise.all([document.fonts.load('600 96px Nourd'), document.fonts.load('700 32px "Glacial Indifference"'), document.fonts.load('400 34px "Glacial Indifference"')]); } catch (e) { }
     const ph = await loadImg(FR.thumb(o)); const mk = await loadImg('img/mark-white.png');
     const s = Math.max(W / ph.width, H / ph.height); x.drawImage(ph, (W - ph.width * s) / 2, (H - ph.height * s) / 2, ph.width * s, ph.height * s);
     let g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(8,22,14,.55)'); g.addColorStop(.22, 'rgba(8,22,14,0)'); g.addColorStop(.5, 'rgba(8,22,14,.05)'); g.addColorStop(1, 'rgba(8,22,14,.94)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
     const mh = 96, mw = mk.width * mh / mk.height; x.drawImage(mk, 64, 56, mw, mh);
-    x.fillStyle = '#f6f1e6'; x.font = '700 30px Inter, sans-serif'; x.fillText('FUNGAL ROOTS', 64 + mw + 22, 100); x.font = '500 20px Inter, sans-serif'; x.fillStyle = 'rgba(246,241,230,.8)'; x.fillText('S R I   L A N K A', 66 + mw + 22, 132);
+    x.fillStyle = '#f6f1e6'; x.font = '700 30px Nourd, sans-serif'; x.fillText('FUNGAL ROOTS', 64 + mw + 22, 100); x.font = '500 20px "Glacial Indifference", sans-serif'; x.fillStyle = 'rgba(246,241,230,.8)'; x.fillText('S R I   L A N K A', 66 + mw + 22, 132);
     const st = FR.STATUS[o.status] || FR.STATUS.review; const label = o.status === 'verified' ? 'Expert verified' : o.status === 'ai' ? 'AI suggestion · not verified' : st.t;
-    x.font = '600 30px Inter, sans-serif'; const tw = x.measureText(label).width; const py = H - 430;
+    x.font = '600 30px "Glacial Indifference", sans-serif'; const tw = x.measureText(label).width; const py = H - 430;
     x.fillStyle = o.status === 'verified' ? '#dcebdc' : o.status === 'ai' ? '#fbeccd' : '#dfe3d1'; rr(x, 64, py, tw + 56, 58, 29); x.fill();
     x.fillStyle = o.status === 'verified' ? '#1f5435' : o.status === 'ai' ? '#7a5210' : '#3e4b3a'; x.fillText(label, 92, py + 39);
-    x.fillStyle = '#ffffff'; let fs = 104; x.font = `italic 400 ${fs}px Fraunces, Georgia, serif`; const nm = FR.dispName(o); while (x.measureText(nm).width > W - 128 && fs > 60) { fs -= 4; x.font = `italic 400 ${fs}px Fraunces, Georgia, serif`; } x.fillText(nm, 60, H - 250);
-    const sp = FR.SPECIES[o.status === 'verified' ? o.sp : (o.ai || [])[0]]; x.font = '400 36px Inter, sans-serif'; x.fillStyle = 'rgba(246,241,230,.85)'; if (sp) x.fillText(sp.common, 64, H - 190);
-    x.font = '600 32px Inter, sans-serif'; x.fillStyle = '#e7ad4b'; x.fillText(o.place + ', ' + o.district + '  ·  ' + FR.fmtD(o.date), 64, H - 120);
-    x.font = '400 24px Inter, sans-serif'; x.fillStyle = 'rgba(246,241,230,.6)'; x.fillText('Sample record ' + o.id + '  ·  Never eat wild mushrooms based on a photo', 64, H - 64);
+    x.fillStyle = '#ffffff'; let fs = 104; x.font = `600 ${fs}px Nourd, sans-serif`; const nm = FR.dispName(o); while (x.measureText(nm).width > W - 128 && fs > 60) { fs -= 4; x.font = `600 ${fs}px Nourd, sans-serif`; } x.fillText(nm, 60, H - 250);
+    const sp = FR.SPECIES[o.status === 'verified' ? o.sp : (o.ai || [])[0]]; x.font = '400 36px "Glacial Indifference", sans-serif'; x.fillStyle = 'rgba(246,241,230,.85)'; if (sp) x.fillText(sp.common, 64, H - 190);
+    x.font = '600 32px "Glacial Indifference", sans-serif'; x.fillStyle = '#e7ad4b'; x.fillText(o.place + ', ' + o.district + '  ·  ' + FR.fmtD(o.date), 64, H - 120);
+    x.font = '400 24px "Glacial Indifference", sans-serif'; x.fillStyle = 'rgba(246,241,230,.6)'; x.fillText('Sample record ' + o.id + '  ·  Never eat wild mushrooms based on a photo', 64, H - 64);
     return c;
   };
   function rr(x, a, b, w, h, r) { x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); }

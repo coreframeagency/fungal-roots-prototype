@@ -1,0 +1,9 @@
+/* Brand type. Headings: Nourd (Hanken Design Co., licensed). Body: Glacial Indifference (SIL OFL). Self-hosted so the app works offline. */
+@font-face{font-family:"Nourd";font-weight:300;font-style:normal;font-display:swap;src:url(../fonts/nourd-light.woff2) format("woff2")}
+@font-face{font-family:"Nourd";font-weight:400;font-style:normal;font-display:swap;src:url(../fonts/nourd-regular.woff2) format("woff2")}
+@font-face{font-family:"Nourd";font-weight:500;font-style:normal;font-display:swap;src:url(../fonts/nourd-medium.woff2) format("woff2")}
+@font-face{font-family:"Nourd";font-weight:600;font-style:normal;font-display:swap;src:url(../fonts/nourd-semi_bold.woff2) format("woff2")}
+@font-face{font-family:"Nourd";font-weight:700;font-style:normal;font-display:swap;src:url(../fonts/nourd-bold.woff2) format("woff2")}
+@font-face{font-family:"Nourd";font-weight:800;font-style:normal;font-display:swap;src:url(../fonts/nourd-heavy.woff2) format("woff2")}
+@font-face{font-family:"Glacial Indifference";font-weight:400;font-style:normal;font-display:swap;src:url(../fonts/glacial-indifference-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Glacial Indifference";font-weight:700;font-style:normal;font-display:swap;src:url(../fonts/glacial-indifference-latin-700-normal.woff2) format("woff2")}

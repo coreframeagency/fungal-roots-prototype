@@ -2,7 +2,7 @@
 VOICE: quiet field-naturalist premium — calm, exact, few words, lots of photograph.
 IDEA: a field journal laid over a living map — paper pages, glass instruments, forest photography.
 PICTURE: the moss-and-grid logo hero, real district map of Sri Lanka in 3D, full-bleed fungi photography.
-COLOUR+TYPE: deep forest / moss / sage / warm ivory, ochre only for actions and AI; Fraunces (soft serif) + Inter.
+COLOUR+TYPE: deep forest / moss / sage / warm ivory, ochre only for actions and AI; Nourd (headings) + Glacial Indifference (body).
 LAYOUT: full-bleed photo bands, glass pill nav, bento grids, phone-first flows with a sticky Record action.
 */
 :root{
@@ -13,7 +13,7 @@ LAYOUT: full-bleed photo bands, glass pill nav, bento grids, phone-first flows w
   --ok:#2f6b46;--ai:#b9801f;
   --glass-d:rgba(10,26,18,.48);--glass-d-b:rgba(255,255,255,.16);--glass-l:rgba(246,241,230,.72);--glass-l-b:rgba(19,32,25,.10);
   --r:22px;--r-s:14px;--r-xs:10px;
-  --serif:"Fraunces",Georgia,"Times New Roman",serif;--sans:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --serif:"Nourd","Glacial Indifference",system-ui,sans-serif;--sans:"Glacial Indifference",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --shadow:0 1px 0 rgba(255,255,255,.5) inset,0 1px 2px rgba(14,38,25,.08),0 6px 14px -6px rgba(14,38,25,.16),0 24px 48px -24px rgba(14,38,25,.28);
   --navh:72px;--tabh:76px;
   --ease-out:cubic-bezier(.22,1,.36,1);--ease-in:cubic-bezier(.55,0,1,.45);--ease-in-out:cubic-bezier(.65,0,.35,1);--spring:cubic-bezier(.34,1.56,.64,1);
@@ -38,7 +38,7 @@ button{cursor:pointer}
 
 /* ---------- type ---------- */
 .serif{font-family:var(--serif);font-variation-settings:"SOFT" 60,"opsz" 96}
-h1,h2,h3{font-family:var(--serif);font-weight:420;font-variation-settings:"SOFT" 50,"opsz" 120;line-height:1.04;letter-spacing:-.015em;margin:0;text-wrap:balance}
+h1,h2,h3{font-family:var(--serif);font-weight:500;font-variation-settings:"SOFT" 50,"opsz" 120;line-height:1.06;letter-spacing:-.02em;margin:0;text-wrap:balance}
 h1{font-size:clamp(40px,6.2vw,92px)}
 h2{font-size:clamp(30px,3.8vw,54px)}
 h3{font-size:clamp(20px,1.8vw,26px);letter-spacing:-.005em}
@@ -95,7 +95,7 @@ p{margin:0 0 1em}
 .nav{backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%)}
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none;flex:none;padding-right:6px}
 .brand img{height:40px;width:auto}
-.brand b{font-family:var(--sans);font-weight:800;font-size:15px;letter-spacing:.02em;line-height:1}
+.brand b{font-family:var(--serif);font-weight:700;font-size:16px;letter-spacing:.01em;line-height:1}
 .brand small{display:block;font-size:9.5px;letter-spacing:.42em;font-weight:500;opacity:.8;margin-top:3px}
 .tabs{position:relative;display:flex;align-items:center;gap:2px;margin:0 auto;padding:4px;border-radius:999px}
 .nav.dark .tabs{background:rgba(255,255,255,.06)}

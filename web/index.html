@@ -22,9 +22,9 @@
 <meta property="og:image:alt" content="Fungal Roots Sri Lanka logo on moss beside the line: Record and map the fungi of Sri Lanka">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://fungal-roots-prototype.onrender.com/img/og.jpg">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,300..700,0..100;1,9..144,300..700,0..100&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="preload" href="fonts/nourd-medium.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/glacial-indifference-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/map.css">
 <link rel="stylesheet" href="css/app.css">
 <link rel="preload" as="image" href="img/hero.jpg">
@@ -36,7 +36,7 @@
 .boot-brand img{display:block;width:100%;height:auto;filter:drop-shadow(0 12px 28px rgba(0,0,0,.25));animation:boot-rise .85s ease-out both}
 .boot-orbit{position:absolute;width:clamp(68px,10vw,100px);aspect-ratio:1;left:50%;top:7%;border:1px solid rgba(246,241,230,.22);border-radius:50%;animation:boot-turn 3s linear infinite}
 .boot-orbit::after{content:"";position:absolute;width:7px;height:7px;top:-4px;left:calc(50% - 3px);background:#d8ad55;border-radius:50%;box-shadow:0 0 14px #d8ad55}
-.boot-brand p{font:500 10px/1.4 Inter,system-ui,sans-serif;letter-spacing:.3em;text-transform:uppercase;color:rgba(246,241,230,.6);margin:23px 0 0;animation:boot-breathe 2.5s ease-in-out infinite}
+.boot-brand p{font:500 10px/1.4 'Glacial Indifference',system-ui,sans-serif;letter-spacing:.3em;text-transform:uppercase;color:rgba(246,241,230,.6);margin:23px 0 0;animation:boot-breathe 2.5s ease-in-out infinite}
 @keyframes boot-rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 @keyframes boot-breathe{50%{opacity:.45}}
 @keyframes boot-turn{from{transform:translateX(-50%) rotate(0)}to{transform:translateX(-50%) rotate(360deg)}}
