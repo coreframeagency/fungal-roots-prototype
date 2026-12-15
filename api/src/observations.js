@@ -148,29 +148,47 @@ obsApi.post('/observations/:code/identify', requireAuth, aiWrap(async (req, res)
   res.json({ result, observation: (await load(req.params.code, req.user)).obs });
 }));
 
-obsApi.patch('/observations/:code/review', requireRole('reviewer', 'admin'), wrap(async (req, res) => {
-  const b = req.body || {};
-  if (!STATUSES.includes(b.status)) return res.status(400).json({ error: 'Choose a valid status.' });
+// One review decision. Used by the single review route and by bulk review, so the rules are the same in both.
+class Refusal extends Error { constructor(msg, status = 400) { super(msg); this.status = status; } }
+const applyReview = async (code, user, b) => {
+  if (!STATUSES.includes(b.status)) throw new Refusal('Choose a valid status.');
   const sp = clean(b.sp, 60).toLowerCase() || null;
-  if (sp && !/^[a-z][a-z-]{1,40}$/.test(sp)) return res.status(400).json({ error: 'That taxon name is not valid.' });
-  if (b.status === 'verified' && !sp) return res.status(400).json({ error: 'Name the genus to verify a record.' });
+  if (sp && !/^[a-z][a-z-]{1,40}$/.test(sp)) throw new Refusal('That taxon name is not valid.');
+  if (b.status === 'verified' && !sp) throw new Refusal('Name the genus to verify a record.');
   const note = clean(b.note, 600);
-  if (['needs_info', 'rejected', 'evidence'].includes(b.status) && !note) return res.status(400).json({ error: 'Add a short note so the recorder knows why.' });
+  if (['needs_info', 'rejected', 'evidence'].includes(b.status) && !note) throw new Refusal('Add a short note so the recorder knows why.');
   let dupOf = null;
   if (b.status === 'duplicate') {
     dupOf = clean(b.dupOf, 20);
-    if (!dupOf || dupOf === req.params.code) return res.status(400).json({ error: 'Choose the original record.' });
-    if (!(await q('select 1 from observations where code = $1 and deleted_at is null', [dupOf])).rows.length) return res.status(400).json({ error: 'That original record does not exist.' });
+    if (!dupOf || dupOf === code) throw new Refusal('Choose the original record.');
+    if (!(await q('select 1 from observations where code = $1 and deleted_at is null', [dupOf])).rows.length) throw new Refusal('That original record does not exist.');
   }
+  // A record verified as a sensitive genus is hidden from the public map automatically.
+  let sens = typeof b.sensitive === 'boolean' ? b.sensitive : null;
+  if (b.status === 'verified' && sens === null && (await q('select 1 from taxa where key = $1 and sensitive', [sp])).rows.length) sens = true;
   const { rows } = await q(
     `update observations set status = $2, species = case when $2 = 'verified' then $3 else coalesce($3, species) end, review_note = $4, reviewed_by = $5, reviewed_at = now(),
             sensitive = coalesce($6, sensitive), dup_of = $7 where code = $1 and deleted_at is null returning id, code`,
-    [req.params.code, b.status, sp, note, req.user.id, typeof b.sensitive === 'boolean' ? b.sensitive : null, dupOf]);
-  if (!rows[0]) return res.status(404).json({ error: 'Record not found.' });
+    [code, b.status, sp, note, user.id, sens, dupOf]);
+  if (!rows[0]) throw new Refusal('Record not found.', 404);
   const label = { verified: `Verified as ${sp}${b.certainty ? ' (' + clean(b.certainty, 20).toLowerCase() + ')' : ''}`, evidence: 'Asked for more photos', needs_info: 'Asked for more information', rejected: 'Marked not a fungus', duplicate: `Flagged as a duplicate of ${dupOf}`, review: 'Returned to the review queue', ai: 'Returned to the review queue' }[b.status];
-  await event(rows[0].id, req.user, label + (note ? `: ${note}` : ''));
-  await audit(req.user.id, 'observation.review', null, { code: rows[0].code, status: b.status });
-  res.json({ observation: (await load(rows[0].code, req.user)).obs });
+  await event(rows[0].id, user, label + (note ? `: ${note}` : '') + (sens && b.status === 'verified' ? '. Location hidden (sensitive genus).' : ''));
+  await audit(user.id, 'observation.review', null, { code: rows[0].code, status: b.status });
+  return rows[0].code;
+};
+const refuse = (res, e) => { if (e instanceof Refusal) return res.status(e.status).json({ error: e.message }); throw e; };
+
+obsApi.patch('/observations/:code/review', requireRole('reviewer', 'admin'), wrap(async (req, res) => {
+  try { const code = await applyReview(req.params.code, req.user, req.body || {}); res.json({ observation: (await load(code, req.user)).obs }); } catch (e) { refuse(res, e); }
+}));
+
+// Bulk review: up to 50 records get the same decision. Each record is checked on its own and the reply lists what failed.
+obsApi.post('/observations/bulk-review', requireRole('reviewer', 'admin'), wrap(async (req, res) => {
+  const b = req.body || {}, codes = Array.isArray(b.codes) ? [...new Set(b.codes.map(String))].slice(0, 50) : [];
+  if (!codes.length) return res.status(400).json({ error: 'Select at least one record.' });
+  const done = [], failed = [];
+  for (const c of codes) { try { await applyReview(c, req.user, { status: b.status, sp: b.sp, note: b.note, certainty: b.certainty }); done.push(c); } catch (e) { if (e instanceof Refusal) failed.push({ code: c, error: e.message }); else throw e; } }
+  res.json({ done, failed });
 }));
 
 obsApi.delete('/observations/:code', requireAuth, wrap(async (req, res) => {

@@ -6,6 +6,7 @@ import { clearSettingsCache, getSettings, saveSettings, validateSettings } from 
 import { AiError, aiConfigured, callTool, checkCaps, logUsage } from './ai.js';
 import { DISTRICTS, IDENTIFY_SYSTEM, identifyTool, reportTool, validateIdentify, validateReport } from './spec.js';
 import { obsApi } from './observations.js';
+import { taxaApi } from './taxa.js';
 import { checkPasswordStrength, hashPassword, hashToken, isEmail, tempPassword, verifyPassword } from './security.js';
 
 const ROLES = ['contributor', 'reviewer', 'admin'];
@@ -280,3 +281,4 @@ admin.post('/users/:id/reset-password', wrap(async (req, res) => {
 
 api.use('/admin', admin);
 api.use(obsApi);
+api.use(taxaApi);

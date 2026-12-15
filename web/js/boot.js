@@ -4,7 +4,7 @@
   try {
     const dist = await fetch('data/districts.json').then(r => { if (!r.ok) throw new Error('districts'); return r.json(); });
     FR.districts = dist;
-    await Promise.all([FR.loadSession(), FR.loadConfig()]);
+    await Promise.all([FR.loadSession(), FR.loadConfig(), FR.loadTaxa()]);
     await (FR.obsReady || FR.loadObs());
     FR.booted = true;
     FR.route();

@@ -108,7 +108,7 @@
           <div class="f-row"><label for="fT">${ic('cal')}Date</label><select id="fT">${opt('', 'Any time')}${opt('90', 'Last 90 days')}${opt('2026', '2026')}${opt('2025', '2025')}${opt('sw', 'SW monsoon (May–Sep)')}${opt('ne', 'NE monsoon (Dec–Feb)')}</select></div>
           <div class="f-row"><label for="fS">${ic('shield')}Status</label><select id="fS">${opt('', 'All statuses')}${Object.keys(FR.STATUS).filter(k => !['draft', 'duplicate'].includes(k)).map(k => opt(k, FR.STATUS[k].t)).join('')}</select></div>
           <div class="f-row"><label for="fH">${ic('tree')}Habitat</label><select id="fH">${opt('', 'All habitats')}${FR.HABITATS.map(h => opt(h, h)).join('')}</select></div>
-          <div class="f-row"><label for="fP">${ic('mush')}Species</label><select id="fP">${opt('', 'All species')}${Object.keys(FR.SPECIES).map(k => opt(k, FR.SPECIES[k].name)).join('')}</select></div>
+          <div class="f-row"><label for="fP">${ic('mush')}Species</label><select id="fP">${opt('', 'All species')}${FR.speciesKeys().map(k => opt(k, FR.SPECIES[k].name)).join('')}</select></div>
         </div>
         <div class="ex-head"><span><b id="cnt" class="num">${all.length}</b> <span class="small">sightings</span></span><span class="row" style="gap:6px"><button class="btn btn-line btn-sm" id="clr" hidden>${ic('x')}Clear</button><button class="btn btn-forest btn-sm sh" id="shB">${ic('list')}<span>List</span></button></span></div>
         <div class="ex-list" id="list" role="list"></div>
@@ -409,7 +409,7 @@
     <section class="band tight"><div class="wrap"><div class="sp-grid" id="spg"></div></div></section>${FR.footer()}`;
     let g = 'All', q = '';
     const draw = () => {
-      const keys = Object.keys(FR.SPECIES).filter(k => { const s = FR.SPECIES[k]; if (g !== 'All' && s.group !== g) return false; if (q && ![s.name, s.common, s.habitat, s.substrate, s.look.join(' ')].join(' ').toLowerCase().includes(q)) return false; return true; });
+      const keys = FR.speciesKeys().filter(k => { const s = FR.SPECIES[k]; if (g !== 'All' && s.group !== g) return false; if (q && ![s.name, s.common, s.habitat, s.substrate, s.look.join(' ')].join(' ').toLowerCase().includes(q)) return false; return true; });
       $('#spg').innerHTML = keys.length ? keys.map((k, i) => { const s = FR.SPECIES[k]; const v = all.filter(o => o.sp === k && o.status === 'verified').length; const a = all.filter(o => o.status !== 'verified' && o.ai && o.ai[0] === k).length; const r = [1.1, 1.4, .9, 1.25][i % 4];
         return `<a class="sp" href="#sp-${k}"><div class="ph" style="aspect-ratio:1/${r}"><img src="${FR.spImg(s)}" alt="${esc(s.name)}" loading="lazy"></div><div class="in"><b>${esc(s.name)}</b><span class="small" style="display:block">${esc(s.common)}</span><div class="small"><span>${ic('shield')} ${v} verified</span><span>${a} AI-suggested</span></div></div></a>`; }).join('')
         : `<div class="empty">${ic('search')}<b>No species found</b>Try a different word or group.</div>`;

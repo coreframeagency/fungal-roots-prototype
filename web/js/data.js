@@ -10,6 +10,19 @@
   FR.idName = o => (o.sp ? FR.spName(o.sp) : 'Unidentified');
   FR.aiName = o => (o.ai && o.ai[0] ? FR.spName(o.ai[0]) : 'No suggestion');
 
+  /* ---------- species library: built-in genera plus what admins add or change ---------- */
+  FR.speciesKeys = () => Object.keys(FR.SPECIES).filter(k => !FR.SPECIES[k].hidden);
+  FR.loadTaxa = async () => {
+    try {
+      const r = await FR.api('/taxa'); FR.TAXA = r.taxa || [];
+      FR.TAXA.forEach(t => {
+        const s = FR.SPECIES[t.key] || (FR.SPECIES[t.key] = { imgs: ['forest-floor'], look: [], lookalikes: [], note: '', substrate: 'Not recorded yet', habitat: 'Not recorded yet', under: 'Not recorded yet', group: 'Other', common: '' });
+        s.name = t.name; if (t.common) s.common = t.common; if (t.group) s.group = t.group;
+        s.sinhala = t.sinhala; s.tamil = t.tamil; s.sensitive = t.sensitive; s.hidden = t.hidden;
+      });
+    } catch (e) { FR.TAXA = FR.TAXA || []; }
+  };
+
   /* ---------- loading ---------- */
   FR.dataState = { loaded: false, offline: false };
   FR.loadObs = async () => {

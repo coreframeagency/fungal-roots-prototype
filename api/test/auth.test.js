@@ -293,6 +293,44 @@ test('observations: create, location privacy, review rules, soft delete', async 
   assert.equal((await call('/api/observations/' + fresh.id)).status, 404);
 });
 
+test('species manager, sensitive genera, bulk review, restore', async () => {
+  const pw = await hashPassword('Field-notes-2026');
+  await q("insert into users (email,name,role,password_hash,must_change_password) values ('adm2@fr.lk','Second Admin','admin',$1,false),('rec3@fr.lk','Third Rec','contributor',$1,false),('rev3@fr.lk','Third Rev','reviewer',$1,false)", [pw]);
+  const adm = (await login('adm2@fr.lk', 'Field-notes-2026')).json.token, rec = (await login('rec3@fr.lk', 'Field-notes-2026')).json.token, rev = (await login('rev3@fr.lk', 'Field-notes-2026')).json.token;
+  assert.equal((await call('/api/taxa')).status, 200);
+  assert.equal((await call('/api/admin/taxa/xylaria', { method: 'PUT', token: rev, body: { name: 'Xylaria sp.' } })).status, 403);
+  assert.equal((await call('/api/admin/taxa/Bad Key', { method: 'PUT', token: adm, body: { name: 'x' } })).status, 400);
+  assert.equal((await call('/api/admin/taxa/xylaria', { method: 'PUT', token: adm, body: {} })).status, 400);
+  const put = await call('/api/admin/taxa/xylaria', { method: 'PUT', token: adm, body: { name: 'Xylaria sp.', common: 'Candlesnuff', sinhala: 'සයිලේරියා', sensitive: true } });
+  assert.equal(put.status, 200); assert.equal(put.json.taxon.sensitive, true);
+  assert.equal((await call('/api/taxa')).json.taxa.find(t => t.key === 'xylaria').sinhala, 'සයිලේරියා');
+
+  const mk = async n => (await call('/api/observations', { method: 'POST', token: rec, body: { lat: 7.3, lon: 80.6, date: '2026-12-01', district: 'Kandy', clientId: 'bulk-' + n, exact: true } })).json.observation.id;
+  const [a, b2, c] = [await mk(1), await mk(2), await mk(3)];
+  // verifying as a sensitive genus hides the exact point, even though the recorder allowed it
+  await call(`/api/observations/${a}/review`, { method: 'PATCH', token: rev, body: { status: 'verified', sp: 'xylaria' } });
+  const pubA = (await call('/api/observations')).json.observations.find(x => x.id === a);
+  assert.equal(pubA.approx, true); assert.equal(pubA.sensitive, true);
+  // bulk: one decision on several records, each checked separately
+  assert.equal((await call('/api/observations/bulk-review', { method: 'POST', token: rec, body: { codes: [b2], status: 'rejected', note: 'x' } })).status, 403);
+  assert.equal((await call('/api/observations/bulk-review', { method: 'POST', token: rev, body: { codes: [], status: 'rejected', note: 'x' } })).status, 400);
+  const bulk = await call('/api/observations/bulk-review', { method: 'POST', token: rev, body: { codes: [b2, c, 'FR-9999'], status: 'evidence', note: 'Please add a photo of the underside.' } });
+  assert.deepEqual(bulk.json.done.sort(), [b2, c].sort()); assert.equal(bulk.json.failed[0].code, 'FR-9999');
+  assert.equal((await call('/api/observations/bulk-review', { method: 'POST', token: rev, body: { codes: [b2], status: 'rejected' } })).json.failed.length, 1); // note required
+  assert.equal((await call('/api/observations/' + b2, { token: rev })).json.observation.status, 'evidence');
+  // a genus in use cannot be removed; an unused one can
+  assert.equal((await call('/api/admin/taxa/xylaria', { method: 'DELETE', token: adm })).status, 409);
+  await call('/api/admin/taxa/unused', { method: 'PUT', token: adm, body: { name: 'Unused sp.' } });
+  assert.equal((await call('/api/admin/taxa/unused', { method: 'DELETE', token: adm })).status, 200);
+  // restore
+  await call('/api/observations/' + c, { method: 'DELETE', token: rec });
+  assert.equal((await call('/api/admin/deleted', { token: rev })).status, 403);
+  assert.ok((await call('/api/admin/deleted', { token: adm })).json.deleted.some(d => d.id === c));
+  assert.equal((await call(`/api/admin/observations/${c}/restore`, { method: 'POST', token: adm })).status, 200);
+  assert.equal((await call('/api/observations/' + c, { token: rec })).status, 200);
+  assert.equal((await call(`/api/admin/observations/${c}/restore`, { method: 'POST', token: adm })).status, 404);
+});
+
 test('security headers and API caching', async () => {
   const r = await fetch(base + '/api/health');
   assert.match(r.headers.get('content-security-policy'), /default-src 'self'/);

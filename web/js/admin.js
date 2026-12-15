@@ -54,7 +54,7 @@
     let users = [], filter = 'all', query = '';
     app.innerHTML = `<section class="page-top grain paper" style="min-height:100vh;padding-bottom:64px"><div class="wrap">
       <div class="staff-top"><div><h1 style="font-size:clamp(36px,4.4vw,60px)">Users and logins</h1><p class="small" style="margin-top:8px;color:var(--muted)">Create logins, set roles, reset passwords and turn off access.</p></div><div class="row"><button class="btn btn-forest" id="addU">${ic('plus', 2)}New login</button></div></div>
-      <div class="atabs" id="at" role="tablist" aria-label="Admin sections">${[['logins', 'Logins'], ['requests', 'Requests'], ['activity', 'Activity'], ['settings', 'Settings'], ['health', 'System']].map(t => `<button role="tab" class="atab${t[0] === 'logins' ? ' on' : ''}" data-t="${t[0]}" aria-selected="${t[0] === 'logins'}">${t[1]}${t[0] === 'requests' ? '<span class="abadge" id="reqN" hidden></span>' : ''}</button>`).join('')}</div>
+      <div class="atabs" id="at" role="tablist" aria-label="Admin sections">${[['logins', 'Logins'], ['requests', 'Requests'], ['activity', 'Activity'], ['species', 'Species'], ['deleted', 'Removed finds'], ['settings', 'Settings'], ['health', 'System']].map(t => `<button role="tab" class="atab${t[0] === 'logins' ? ' on' : ''}" data-t="${t[0]}" aria-selected="${t[0] === 'logins'}">${t[1]}${t[0] === 'requests' ? '<span class="abadge" id="reqN" hidden></span>' : ''}</button>`).join('')}</div>
       <div id="tabLogins"><div class="kpis" id="uk" style="margin-bottom:24px"></div>
       <div class="fbar"><div class="pills" id="uf">${[['all', 'All'], ['contributor', 'Contributors'], ['reviewer', 'Reviewers'], ['admin', 'Admins'], ['off', 'Turned off']].map(t => `<button class="pill${t[0] === filter ? ' on' : ''}" data-f="${t[0]}">${t[1]}</button>`).join('')}</div><div class="search" style="flex:1;min-width:200px">${ic('search')}<input id="uq" type="search" placeholder="Search name or email" aria-label="Search users"></div></div>
       <div class="qtable"><table><thead><tr><th>Person</th><th>Role</th><th class="hm">Status</th><th class="hm">Last sign-in</th><th class="hm">Created</th><th><span class="sr">Actions</span></th></tr></thead><tbody id="ub"><tr><td colspan="6"><div class="empty" style="padding:32px">Loading users</div></td></tr></tbody></table></div></div>
@@ -140,6 +140,42 @@
         };
         let cur = ''; $$('#af .pill').forEach(b => b.onclick = () => { cur = b.dataset.a; $$('#af .pill').forEach(x => x.classList.toggle('on', x === b)); go(cur); });
         $('#am').onclick = () => go(cur, true); go('');
+      },
+      async species() {
+        await FR.loadTaxa();
+        const keys = Object.keys(FR.SPECIES).sort();
+        const g = k => FR.SPECIES[k];
+        body().innerHTML = `<p class="small" style="margin:0 0 14px;color:var(--muted)">Add a genus, give it Sinhala and Tamil names, hide one from the public list, or mark it sensitive. Records verified as a sensitive genus never show an exact point to the public.</p>
+          <div class="row" style="margin-bottom:16px;justify-content:flex-end"><button class="btn btn-forest btn-sm" id="tNew">${ic('plus', 2)}Add a genus</button></div>
+          <div class="qtable"><table><thead><tr><th>Genus</th><th class="hm">Common name</th><th class="hm">Sinhala</th><th class="hm">Tamil</th><th>Flags</th><th><span class="sr">Actions</span></th></tr></thead><tbody>${keys.map(k => `<tr data-k="${k}"><td><b class="tx"><i>${esc(g(k).name)}</i></b></td><td class="hm">${esc(g(k).common || '')}</td><td class="hm">${esc(g(k).sinhala || '')}</td><td class="hm">${esc(g(k).tamil || '')}</td><td>${g(k).sensitive ? '<span class="chip">Sensitive</span> ' : ''}${g(k).hidden ? '<span class="chip">Hidden</span>' : ''}</td><td class="acts"><button class="btn btn-line btn-sm" data-edit="${k}">Edit</button></td></tr>`).join('')}</tbody></table></div>`;
+        const form = k => {
+          const s = k ? g(k) : {}, isNew = !k;
+          FR.dialog(`<h2 style="margin:0 0 16px">${isNew ? 'Add a genus' : 'Edit ' + esc(s.name)}</h2>
+            <div class="field"><label for="tk">Key (one lowercase word)</label><input class="input" id="tk" value="${esc(k || '')}" ${isNew ? '' : 'disabled'} maxlength="40" placeholder="pleurotus"></div>
+            <div class="field"><label for="tn">Name to show</label><input class="input" id="tn" value="${esc(s.name || '')}" maxlength="80" placeholder="Pleurotus sp."></div>
+            <div class="field"><label for="tc">Common name</label><input class="input" id="tc" value="${esc(s.common || '')}" maxlength="80"></div>
+            <div class="field"><label for="ts">Sinhala name</label><input class="input" id="ts" value="${esc(s.sinhala || '')}" maxlength="80" lang="si"></div>
+            <div class="field"><label for="tt">Tamil name</label><input class="input" id="tt" value="${esc(s.tamil || '')}" maxlength="80" lang="ta"></div>
+            <div class="field"><label for="tg">Group</label><select id="tg">${['Bracket', 'Gilled', 'Jelly', 'Cup', 'Puffball', 'Other'].map(o => `<option ${o === (s.group || 'Other') ? 'selected' : ''}>${o}</option>`).join('')}</select></div>
+            <label class="check"><input type="checkbox" id="tse" ${s.sensitive ? 'checked' : ''}> Sensitive genus: hide exact locations</label>
+            <label class="check"><input type="checkbox" id="thi" ${s.hidden ? 'checked' : ''}> Hide from the public species list</label>
+            <div class="row" style="justify-content:flex-end;margin-top:20px"><button class="btn btn-line" data-close>Cancel</button><button class="btn btn-forest" id="tSave">Save</button></div>`);
+          $('#tSave').onclick = async () => {
+            const key = (k || $('#tk').value).trim().toLowerCase(); const b = $('#tSave'); b.disabled = true;
+            try { await FR.api('/admin/taxa/' + encodeURIComponent(key), { method: 'PUT', body: { name: $('#tn').value, common: $('#tc').value, sinhala: $('#ts').value, tamil: $('#tt').value, group: $('#tg').value, sensitive: $('#tse').checked, hidden: $('#thi').checked } }); FR.closeDlg(); FR.toast('Saved', 'check'); tabs.species(); }
+            catch (x) { b.disabled = false; FR.toast(x.message, 'alert'); }
+          };
+        };
+        $('#tNew').onclick = () => form(null);
+        body().onclick = e => { const b = e.target.closest('[data-edit]'); if (b) form(b.dataset.edit); };
+      },
+      async deleted() {
+        body().innerHTML = '<div class="empty" style="padding:28px">Loading</div>';
+        let L; try { L = (await FR.api('/admin/deleted')).deleted; } catch (x) { body().innerHTML = `<div class="empty"><b>Could not load</b>${esc(x.message)}</div>`; return; }
+        body().innerHTML = `<p class="small" style="margin:0 0 14px;color:var(--muted)">Finds that a recorder or admin removed. Restoring one puts it back in the queue with its photos and history.</p>`
+          + (L.length ? `<div class="qtable"><table><thead><tr><th>Record</th><th>Location</th><th class="hm">Recorder</th><th class="hm">Removed</th><th><span class="sr">Actions</span></th></tr></thead><tbody>${L.map(d => `<tr data-id="${d.id}"><td><b class="num">${esc(d.id)}</b></td><td>${esc(d.place || d.district || '')}</td><td class="hm">${esc(d.by)}</td><td class="hm">${fmtT(d.removed)}</td><td class="acts"><button class="btn btn-line btn-sm" data-rs="${d.id}">Restore</button></td></tr>`).join('')}</tbody></table></div>`
+            : `<div class="empty" style="padding:40px">${ic('check')}<b>Nothing removed</b>Removed finds show here.</div>`);
+        body().onclick = async e => { const b = e.target.closest('[data-rs]'); if (!b) return; b.disabled = true; try { await FR.api(`/admin/observations/${b.dataset.rs}/restore`, { method: 'POST' }); await FR.loadObs(); FR.toast(b.dataset.rs + ' restored', 'check'); tabs.deleted(); } catch (x) { b.disabled = false; FR.toast(x.message, 'alert'); } };
       },
       async settings() {
         body().innerHTML = '<div class="empty" style="padding:28px">Loading</div>';

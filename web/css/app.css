@@ -1464,3 +1464,12 @@ body.camfs-on{overflow:hidden}
 .qtable td.hm,.qtable th.hm{white-space:nowrap}
 .cam-on{top:68%;transform:translate(-50%,-50%)}
 @media (min-width:701px) and (max-width:900px){.tabs{-webkit-mask-image:linear-gradient(90deg,#000 90%,transparent);mask-image:linear-gradient(90deg,#000 90%,transparent)}}
+
+/* review queue: selection and bulk actions */
+.ck{width:48px;text-align:center}
+.ck input{width:20px;height:20px;accent-color:var(--forest);cursor:pointer}
+.bulk{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:16px;margin-bottom:16px;background:var(--sage-3);border:1px solid var(--line);border-radius:16px}
+.bulk[hidden]{display:none}
+.bulk b{margin-right:8px;font-variant-numeric:tabular-nums}
+.bulk input[type=text]{flex:1;min-width:200px;height:40px;padding:0 16px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.bulk select{height:40px;padding:0 16px;border:1px solid var(--line);border-radius:12px;background:#fff}
