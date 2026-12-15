@@ -5,8 +5,8 @@
   const QSTATES = ['ai', 'review', 'evidence', 'duplicate'];
   const km = (a, b) => { const R = 6371, dLat = (b.lat - a.lat) * Math.PI / 180, dLon = (b.lon - a.lon) * Math.PI / 180; const x = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * Math.PI / 180) * Math.cos(b.lat * Math.PI / 180) * Math.sin(dLon / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
   const dupsOf = (o, all) => all.filter(x => x.id !== o.id && x.lat != null && km(o, x) < 1.5 && Math.abs(FR.parseD(x.date) - FR.parseD(o.date)) / 864e5 <= 3);
-  const ov = (id, patch, log) => { const cur = FR.st.ov[id] || {}; const audit = (cur.audit || []).concat(log ? [{ t: FR.nowStamp(), by: FR.myName(), a: log }] : []); FR.st.ov[id] = Object.assign({}, cur, patch, { audit }); FR.save(); };
-  const staffHead = (title, kicker, extra) => `<div class="staff-top"><div><h1 style="font-size:clamp(36px,4.4vw,60px)">${title}</h1><span class="demo" style="margin-top:8px">Sample data</span></div><div class="row">${extra || ''}<span class="who"><i>${FR.initials(FR.myName())}</i>${FR.esc(FR.myName())} · ${FR.isAdmin ? 'admin' : 'reviewer'}</span></div></div>`;
+  const act = async (code, patch, done) => { try { const r = await FR.review(code, patch); if (done) done(r); return r; } catch (e) { FR.toast(e.message || 'That did not save. Try again.', 'alert'); return null; } };
+  const staffHead = (title, kicker, extra) => `<div class="staff-top"><div><h1 style="font-size:clamp(36px,4.4vw,60px)">${title}</h1></div><div class="row">${extra || ''}<span class="who"><i>${FR.initials(FR.myName())}</i>${FR.esc(FR.myName())} · ${FR.isAdmin ? 'admin' : 'reviewer'}</span></div></div>`;
 
   /* ---------------- REVIEW QUEUE ---------------- */
   V.review = (app) => {
@@ -25,7 +25,7 @@
     const draw = () => {
       let L = groups[g].filter(o => !q || [o.id, o.place, o.district, o.by, FR.aiName(o)].join(' ').toLowerCase().includes(q));
       L = L.slice().sort((a, b) => sort === 'old' ? a.date.localeCompare(b.date) : sort === 'conf' ? (cr[a.conf] || 0) - (cr[b.conf] || 0) : b.date.localeCompare(a.date));
-      $('#qb').innerHTML = L.length ? L.map(o => { const d = dupsOf(o, all).length; return `<tr class="click" data-id="${o.id}" tabindex="0"><td><span class="ph" style="display:block"><img src="${esc(FR.thumb(o))}" alt=""></span></td><td><i class="tx">${esc(FR.aiName(o))}</i><div class="meter ${o.conf || 'low'}"><i></i><i></i><i></i></div></td><td>${esc(o.place)}<div class="small">${esc(o.district)}${o.sensitive ? ' · ' + ic('lock').replace('<svg ', '<svg style="width:13px;height:13px;vertical-align:-2px" ') + ' hidden publicly' : ''}</div></td><td class="hm num">${FR.fmtD(o.date)}</td><td class="hm">${esc(o.by)}</td><td class="hm num">${FR.photos(o).length}</td><td>${FR.chip(o.status)}${d ? `<div class="small" style="margin-top:4px;color:#55406b">${ic('dup').replace('<svg ', '<svg style="width:13px;height:13px;vertical-align:-2px" ')} ${d} nearby</div>` : ''}</td></tr>`; }).join('') : `<tr><td colspan="7"><div class="empty">${ic('check')}<b>Queue clear</b>Nothing here right now.</div></td></tr>`;
+      $('#qb').innerHTML = L.length ? L.map(o => { const d = dupsOf(o, all).length; return `<tr class="click" data-id="${o.id}" tabindex="0"><td><span class="ph" style="display:block"><img src="${esc(FR.thumb(o))}" alt=""></span></td><td><i class="tx">${esc(FR.aiName(o))}</i>${o.ai && o.ai[0] ? `<div class="meter ${o.conf || 'low'}"><i></i><i></i><i></i></div>` : ''}</td><td>${esc(o.place)}<div class="small">${esc(o.district)}${o.sensitive ? ' · ' + ic('lock').replace('<svg ', '<svg style="width:13px;height:13px;vertical-align:-2px" ') + ' hidden publicly' : ''}</div></td><td class="hm num">${FR.fmtD(o.date)}</td><td class="hm">${esc(o.by)}</td><td class="hm num">${FR.photos(o).length}</td><td>${FR.chip(o.status)}${d ? `<div class="small" style="margin-top:4px;color:#55406b">${ic('dup').replace('<svg ', '<svg style="width:13px;height:13px;vertical-align:-2px" ')} ${d} nearby</div>` : ''}</td></tr>`; }).join('') : `<tr><td colspan="7"><div class="empty">${ic('check')}<b>Queue clear</b>Nothing here right now.</div></td></tr>`;
     };
     $('#qb').addEventListener('click', e => { const tr = e.target.closest('tr[data-id]'); if (tr) location.hash = 'rv-' + tr.dataset.id; });
     $('#qb').addEventListener('keydown', e => { const tr = e.target.closest('tr[data-id]'); if (tr && e.key === 'Enter') location.hash = 'rv-' + tr.dataset.id; });
@@ -37,18 +37,20 @@
   };
 
   /* ---------------- REVIEW DETAIL ---------------- */
-  V.rv = (app, id) => {
+  V.rv = async (app, id) => {
     if (!FR.need('staff', app)) return;
-    const o = FR.get(id); if (!o) { location.hash = 'review'; return; }
+    const o = await FR.fetchObs(id); if (!o) { location.hash = 'review'; return; }
+    if (location.hash.slice(1) !== 'rv-' + id) return;
     FR.title = 'Review ' + o.id;
     const all = FR.allObs(); const ph = FR.photos(o); const cands = (o.ai || []).filter(k => FR.SPECIES[k]);
     const near = dupsOf(o, all);
-    let pi = 0, cmp = null, sel = o.status === 'verified' ? o.sp : (cands[0] || 'trametes');
-    const audit = [{ t: FR.fmtD(o.date), by: o.by, a: 'Submitted with ' + ph.length + ' photos' }, { t: FR.fmtD(o.date), by: 'AI service (demo)', a: 'Suggested ' + FR.aiName(o) + ' · ' + (FR.CONF[o.conf] || '').toLowerCase() }].concat(o.status === 'verified' && !(FR.st.ov[o.id] || {}).audit ? [{ t: FR.fmtD(o.date), by: o.rev || 'Review team', a: 'Verified as ' + FR.idName(o) }] : []).concat((FR.st.ov[o.id] || {}).audit || []);
+    let pi = 0, cmp = null, sel = o.status === 'verified' ? o.sp : (cands[0] || '');
+    const stamp = t => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    const audit = (o.events || []).map(e => ({ t: stamp(e.t), by: e.by, a: e.a }));
     const queue = all.filter(x => x.status === 'ai' || x.status === 'review'); const qi = queue.findIndex(x => x.id === o.id); const next = queue[qi + 1] || queue[0];
     app.innerHTML = `<section class="page-top grain paper" style="padding-bottom:60px"><div class="wrap">
       <div class="row" style="justify-content:space-between;margin-bottom:16px"><a class="btn btn-line btn-sm" href="#review">${ic('al')}Queue</a><span class="row"><span class="small">${qi >= 0 ? (qi + 1) + ' of ' + queue.length + ' needing review' : ''}</span>${next && next.id !== o.id ? `<a class="btn btn-line btn-sm" href="#rv-${next.id}">Next ${ic('ar')}</a>` : ''}</span></div>
-      <div class="row" style="margin-bottom:8px">${FR.chip(o.status)}<span class="demo">${o.id}</span>${o.sensitive ? `<span class="chip st-review">${ic('lock', 2)}Sensitive · hidden publicly</span>` : ''}</div>
+      <div class="row" style="margin-bottom:8px">${FR.chip(o.status)}<span class="small num">${o.id}</span>${o.sensitive ? `<span class="chip st-review">${ic('lock', 2)}Sensitive · hidden publicly</span>` : ''}</div>
       <h1 style="font-size:clamp(32px,4vw,52px);margin-bottom:22px"><span class="taxon">${esc(FR.dispName(o))}</span> <span class="small" style="font-family:var(--sans);font-size:15px">· ${esc(o.place)}, ${esc(o.district)}</span></h1>
       <div class="rv">
         <div>
@@ -63,7 +65,7 @@
           <div class="panel" style="border-style:dashed;border-color:rgba(185,128,31,.5);background:#fdf6e6"><h3>AI suggestions <span class="chip st-ai">${ic('spark', 2)}Not verified</span></h3>
             <div style="display:grid;gap:8px" id="cl">${cands.map((k, i) => { const s = FR.SPECIES[k]; const ref = [s.ref].concat(s.imgs).filter(Boolean).map(x => 'img/' + x + '.jpg').find(x => !ph.some(p => p.src === x)); return `<div class="cand${i ? '' : ' top'}" style="grid-template-columns:56px minmax(0,1fr) auto"><span class="ph" style="width:56px;height:56px;display:grid;place-items:center;color:var(--moss)">${ref ? `<img src="${ref}" alt="">` : ic('mush')}</span><span><b style="font-size:18px">${esc(s.name)}</b><span class="meter ${i ? 'low' : (o.conf || 'low')}"><i></i><i></i><i></i></span></span><span class="row" style="gap:6px"><button class="btn btn-line btn-sm" data-cmp="${k}">Compare</button><button class="btn btn-forest btn-sm" data-use="${k}">Use</button></span></div>`; }).join('') || '<p class="small">No AI suggestion for this record.</p>'}</div></div>
           <div class="panel"><h3>Expert decision</h3>
-            <div class="field"><label for="tx">${ic('mush')}Taxon</label><select id="tx">${Object.keys(FR.SPECIES).map(k => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(FR.SPECIES[k].name)}</option>`).join('')}</select></div>
+            <div class="field"><label for="tx">${ic('mush')}Taxon</label><select id="tx"><option value="" ${sel ? '' : 'selected'}>Choose a genus…</option>${Object.keys(FR.SPECIES).map(k => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(FR.SPECIES[k].name)}</option>`).join('')}</select></div>
             <div class="field"><span class="lab">${ic('shield')}Certainty</span><div class="choice" id="cert"><button aria-pressed="true" data-c="Confirmed">Confirmed</button><button aria-pressed="false" data-c="Probable">Probable</button><button aria-pressed="false" data-c="Genus only">Genus only</button></div></div>
             <div class="field"><label for="rn">${ic('edit')}Reviewer note</label><textarea class="input" id="rn" style="min-height:80px" placeholder="Visible features, reasoning, anything for the contributor"></textarea></div>
             <div style="display:grid;gap:8px"><button class="btn btn-ochre btn-block" id="vf">${ic('shield', 2)}Verify identification</button>
@@ -88,28 +90,30 @@
     let cert = 'Confirmed';
     $$('#cert button').forEach(b => b.onclick = () => { cert = b.dataset.c; $$('#cert button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
     FR.svgMap($('#rmap'), { obs: [], pins: false, theme: 'dark', focus: [o.lat, o.lon], focusSpan: 30, point: [o.lat, o.lon] });
-    $('#vf').onclick = () => {
-      const tx = $('#tx').value; const changed = cands[0] && tx !== cands[0];
-      ov(o.id, { status: 'verified', sp: tx, rev: FR.myName(), cert }, `Verified as ${FR.SPECIES[tx].name} (${cert.toLowerCase()})${changed ? ' — changed from AI suggestion ' + FR.SPECIES[cands[0]].name : ''}${$('#rn').value ? '. Note: ' + $('#rn').value.slice(0, 140) : ''}`);
-      FR.toast('Verified · recorded as ' + FR.myName(), 'shield');
-      location.hash = next && next.id !== o.id ? 'rv-' + next.id : 'review';
+    $('#vf').onclick = async () => {
+      const tx = $('#tx').value; if (!tx) return FR.toast('Choose the genus first', 'info');
+      const btn = $('#vf'); btn.disabled = true;
+      const r = await act(o.id, { status: 'verified', sp: tx, certainty: cert, note: $('#rn').value }, () => { FR.toast('Verified · recorded as ' + FR.myName(), 'shield'); location.hash = next && next.id !== o.id ? 'rv-' + next.id : 'review'; });
+      if (!r) btn.disabled = false;
     };
     $('#ev').onclick = () => FR.dialog(`<h3>Request more evidence</h3><p class="small">The contributor sees this on their find.</p><div style="display:grid;gap:10px;margin:14px 0">${['A clear photo of the underside', 'A photo with a coin or ruler for scale', 'A habitat photo showing what it grows on', 'A spore print'].map((t, i) => `<label class="check"><input type="checkbox" value="${esc(t)}" ${i ? '' : 'checked'}><span>${esc(t)}</span></label>`).join('')}</div><textarea class="input" id="evm" style="min-height:70px" placeholder="Optional message"></textarea><div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn btn-line" data-close>Cancel</button><button class="btn btn-forest" id="evs">${ic('mail')}Send request</button></div>`, box => {
-      box.querySelector('#evs').onclick = () => { const items = $$('input:checked', box).map(i => i.value); const note = (items.length ? 'Please add: ' + items.join('; ').toLowerCase() + '.' : '') + ($('#evm').value ? ' ' + $('#evm').value : ''); ov(o.id, { status: 'evidence', note: note || 'More photos requested.' }, 'Requested more evidence: ' + (note || 'more photos')); FR.closeDlg(); FR.toast('Request sent to ' + o.by, 'mail'); FR.route(); };
+      box.querySelector('#evs').onclick = async () => { const items = $$('input:checked', box).map(i => i.value); const note = ((items.length ? 'Please add: ' + items.join('; ').toLowerCase() + '.' : '') + ($('#evm').value ? ' ' + $('#evm').value : '')).trim() || 'More photos requested.'; const r = await act(o.id, { status: 'evidence', note }); if (r) { FR.closeDlg(); FR.toast('Request sent to ' + o.by, 'mail'); FR.route(); } };
     });
     $('#dp').onclick = () => {
       const pool = near.length ? near : all.filter(x => x.id !== o.id && x.lat != null && km(o, x) < 25).slice(0, 5);
       FR.dialog(`<h3>Flag as duplicate</h3><p class="small">${near.length ? 'Records within 1.5 km and 3 days of this one:' : 'No close matches. Nearby records within 25 km:'}</p><div style="display:grid;gap:8px;margin:14px 0">${pool.length ? pool.map(x => `<label class="oc" style="grid-template-columns:28px 64px minmax(0,1fr)"><input type="radio" name="dup" value="${x.id}" style="width:20px;height:20px;accent-color:var(--forest)"><span class="ph" style="width:64px;height:64px"><img src="${esc(FR.thumb(x))}" alt=""></span><span><b style="font-size:17px">${esc(FR.dispName(x))}</b><span class="meta"><span>${x.id}</span><span>${FR.fmtShort(x.date)} ${x.date.slice(0, 4)}</span><span>${km(o, x).toFixed(2)} km away</span><span>${esc(x.by)}</span></span></span></label>`).join('') : '<p class="small">No records nearby.</p>'}</div><div class="row" style="justify-content:flex-end"><button class="btn btn-line" data-close>Cancel</button><button class="btn btn-forest" id="dps">${ic('dup')}Flag duplicate</button></div>`, box => {
-        box.querySelector('#dps').onclick = () => { const r = box.querySelector('input[name=dup]:checked'); if (!r) return FR.toast('Choose the original record first', 'info'); ov(o.id, { status: 'duplicate', dupOf: r.value }, 'Flagged as duplicate of ' + r.value); FR.closeDlg(); FR.toast('Flagged as duplicate of ' + r.value, 'dup'); FR.route(); };
+        box.querySelector('#dps').onclick = async () => { const r = box.querySelector('input[name=dup]:checked'); if (!r) return FR.toast('Choose the original record first', 'info'); const res = await act(o.id, { status: 'duplicate', dupOf: r.value }); if (res) { FR.closeDlg(); FR.toast('Flagged as duplicate of ' + r.value, 'dup'); FR.route(); } };
       });
     };
   };
 
   /* ---------------- shared aggregation ---------------- */
-  const MONTHS = []; for (let y = 2025; y <= 2026; y++) for (let m = 1; m <= 12; m++) { if (y === 2026 && m > 11) break; MONTHS.push(y + '-' + String(m).padStart(2, '0')); }
+  const NOW = new Date(), Y1 = NOW.getFullYear(), Y0 = Y1 - 1;
+  const MONTHS = []; for (let i = 11; i >= 0; i--) { const t = new Date(NOW.getFullYear(), NOW.getMonth() - i, 1); MONTHS.push(t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0')); }
+  const CUT12 = MONTHS[0] + '-01';
   const applyF = (all, f) => all.filter(o => {
-    if (f.period === '2025' || f.period === '2026') { if (o.date.slice(0, 4) !== f.period) return false; }
-    if (f.period === '12m' && o.date < '2025-12-01') return false;
+    if (/^\d{4}$/.test(f.period)) { if (o.date.slice(0, 4) !== f.period) return false; }
+    if (f.period === '12m' && o.date < CUT12) return false;
     if (f.district && o.district !== f.district) return false;
     if (f.habitat && o.habitat !== f.habitat) return false;
     if (f.src === 'verified' && o.status !== 'verified') return false;
@@ -141,7 +145,7 @@
     app.innerHTML = `<section class="page-top grain paper" style="padding-bottom:60px"><div class="wrap">
       ${staffHead('Research dashboard', 'Research portal', `<a class="btn btn-forest btn-sm" href="#reports">${ic('file')}Build a report</a>`)}
       <div class="fbar" id="df">
-        <select id="dP" aria-label="Period"><option value="">All time</option><option value="12m">Last 12 months</option><option value="2026">2026</option><option value="2025">2025</option></select>
+        <select id="dP" aria-label="Period"><option value="">All time</option><option value="12m">Last 12 months</option><option value="${Y1}">${Y1}</option><option value="${Y0}">${Y0}</option></select>
         <select id="dD" aria-label="District"><option value="">All districts</option>${dn.map(n => `<option>${esc(n)}</option>`).join('')}</select>
         <select id="dH" aria-label="Habitat"><option value="">All habitats</option>${FR.HABITATS.map(h => `<option>${esc(h)}</option>`).join('')}</select>
         <div class="seg" role="group" aria-label="Identification source" id="dS"><button aria-pressed="true" data-s="">All records</button><button aria-pressed="false" data-s="verified">${ic('shield')}Expert verified</button><button aria-pressed="false" data-s="ai">${ic('spark')}Not yet verified</button></div>
@@ -195,7 +199,7 @@
 
   /* ---------------- REPORT BUILDER ---------------- */
   const csvOf = L => { const cols = ['id', 'date', 'district', 'province', 'place', 'lat', 'lon', 'public_lat', 'public_lon', 'gps_accuracy_m', 'habitat', 'substrate', 'status', 'expert_taxon', 'ai_top_suggestion', 'ai_confidence', 'reviewer', 'contributor', 'location_hidden']; const q = v => { const s = String(v == null ? '' : v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }; return cols.join(',') + '\n' + L.map(o => { const p = FR.pubLL(o); return [o.id, o.date, o.district, FR.PROVINCE[o.district] || '', o.place, o.lat, o.lon, p[0], p[1], o.acc || '', o.habitat, o.substrate, o.status, o.status === 'verified' ? FR.idName(o) : '', FR.aiName(o), o.conf || '', o.rev || '', o.by, FR.exactPublic(o) ? 'no' : 'yes'].map(q).join(','); }).join('\n'); };
-  const geoOf = L => JSON.stringify({ type: 'FeatureCollection', name: 'fungal_roots_demo', features: L.map(o => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [o.lon, o.lat] }, properties: { id: o.id, date: o.date, district: o.district, status: o.status, expert_taxon: o.status === 'verified' ? FR.idName(o) : null, ai_suggestion: FR.aiName(o), ai_confidence: o.conf || null, habitat: o.habitat, substrate: o.substrate, gps_accuracy_m: o.acc || null, location_hidden: !FR.exactPublic(o) } })) });
+  const geoOf = L => JSON.stringify({ type: 'FeatureCollection', name: 'fungal_roots', features: L.map(o => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [o.lon, o.lat] }, properties: { id: o.id, date: o.date, district: o.district, status: o.status, expert_taxon: o.status === 'verified' ? FR.idName(o) : null, ai_suggestion: FR.aiName(o), ai_confidence: o.conf || null, habitat: o.habitat, substrate: o.substrate, gps_accuracy_m: o.acc || null, location_hidden: !FR.exactPublic(o) } })) });
   const GROUP_LBL = { district: 'district', province: 'province', status: 'status', habitat: 'habitat', substrate: 'substrate', month: 'month', taxon: 'expert-verified taxon' };
   const breakdown = (L, g) => {
     const key = o => g === 'district' ? o.district : g === 'province' ? (FR.PROVINCE[o.district] || 'Unknown') : g === 'status' ? (FR.STATUS[o.status] || {}).t : g === 'habitat' ? o.habitat : g === 'substrate' ? o.substrate : g === 'month' ? o.date.slice(0, 7) : g === 'taxon' ? (o.status === 'verified' ? FR.idName(o) : null) : null;
@@ -217,12 +221,12 @@
           <div class="panel ask" id="askP"><h3>${ic('spark', 2)}Ask for a report</h3>
             <p class="small" style="margin:0 0 10px">Say what you need in a sentence. The scope below is set for you, and you can change anything.</p>
             <textarea class="input" id="ask" rows="3" maxlength="400" placeholder="e.g. Verified finds in Kandy and Matale over the last 12 months, by habitat" aria-label="Describe the report"></textarea>
-            <div class="ask-ex" id="askEx">${['Verified records in Central Province by month', 'Unverified finds in 2026 by district', 'Records on living trees, last 12 months'].map(t => `<button type="button" class="pill">${esc(t)}</button>`).join('')}</div>
+            <div class="ask-ex" id="askEx">${['Verified records in Central Province by month', 'Unverified finds in ' + Y1 + ' by district', 'Records on living trees, last 12 months'].map(t => `<button type="button" class="pill">${esc(t)}</button>`).join('')}</div>
             <div class="row" style="justify-content:space-between;gap:10px;margin-top:10px"><span class="small" id="askNote" role="status" style="min-height:20px;flex:1"></span><button class="btn btn-forest btn-sm" id="askGo">${ic('spark', 2)}Set up report</button></div>
           </div>
           <div class="panel"><h3>Scope</h3>
             <div class="field"><label for="rt">Title</label><input class="input" id="rt" value="${esc(R.title)}" maxlength="80"></div>
-            <div class="field"><label for="rp">Period</label><select id="rp"><option value="">All time</option><option value="12m">Last 12 months</option><option value="2026">2026</option><option value="2025">2025</option></select></div>
+            <div class="field"><label for="rp">Period</label><select id="rp"><option value="">All time</option><option value="12m">Last 12 months</option><option value="${Y1}">${Y1}</option><option value="${Y0}">${Y0}</option></select></div>
             <div class="field"><label for="rg">Breakdown</label><select id="rg"><option value="none">None</option><option value="district">By district</option><option value="province">By province</option><option value="status">By status</option><option value="habitat">By habitat</option><option value="substrate">By substrate</option><option value="month">By month</option><option value="taxon">By expert-verified taxon</option></select></div>
             <div class="field"><label for="rd">District</label><select id="rd"><option value="">All districts</option>${dn.map(n => `<option>${esc(n)}</option>`).join('')}</select></div>
             <div class="field"><span class="lab">Include records</span>${['verified', 'review', 'ai', 'evidence', 'duplicate'].map(k => `<label class="check"><input type="checkbox" data-st="${k}" ${R.status.includes(k) ? 'checked' : ''}><span>${FR.STATUS[k].t}</span></label>`).join('')}</div>
@@ -244,7 +248,7 @@
       const ver = L.filter(o => o.status === 'verified'); const T = taxa(L); const dist = split(L, 'district');
       const scope = `${R.period ? (R.period === '12m' ? 'Last 12 months' : R.period) : 'All time'} · ${R.district || 'All districts'}`;
       const mapSvg = (() => { const tmp = document.createElement('div'); tmp.className = 'fig'; FR.svgMap(tmp, { obs: L, theme: 'light', counts: FR.count(L, 'district') }); return tmp.innerHTML; })();
-      return `<div style="display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap"><div><span class="demo">Sample data</span><h1 style="margin-top:10px">${esc(R.title || 'Report')}</h1><p class="small">${esc(scope)} · generated ${FR.fmtD(FR.today())} by ${FR.esc(FR.myName())}</p></div><img src="${forFile ? '' : 'img/logo-green.png'}" alt="" style="height:90px;width:auto;${forFile ? 'display:none' : ''}"></div>
+      return `<div style="display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap"><div><h1 style="margin-top:10px">${esc(R.title || 'Report')}</h1><p class="small">${esc(scope)} · generated ${FR.fmtD(FR.today())} by ${FR.esc(FR.myName())}</p></div><img src="${forFile ? '' : 'img/logo-green.png'}" alt="" style="height:90px;width:auto;${forFile ? 'display:none' : ''}"></div>
       <div class="kpis" style="margin:18px 0"><div class="kpi"><span>Records</span><b class="num">${L.length}</b></div><div class="kpi"><span>Expert verified</span><b class="num">${ver.length}</b></div><div class="kpi"><span>Not yet verified</span><b class="num">${L.length - ver.length}</b></div><div class="kpi"><span>Districts</span><b class="num">${new Set(L.map(o => o.district)).size}</b></div></div>
       ${R.sec.map ? `<h2>Coverage</h2><div class="fig" style="height:340px;background:#f4efe3;position:relative">${mapSvg}</div>` : ''}
       ${R.sec.district ? `<h2>Records by district</h2><div class="scroll"><table><thead><tr><th>District</th><th>Province</th><th class="r">Verified</th><th class="r">Not yet verified</th></tr></thead><tbody>${Object.entries(dist).sort((a, b) => (b[1].v + b[1].u) - (a[1].v + a[1].u)).map(([k, c]) => `<tr><td>${esc(k)}</td><td>${esc(FR.PROVINCE[k] || '')}</td><td class="r num">${c.v}</td><td class="r num">${c.u}</td></tr>`).join('')}</tbody></table></div>` : ''}

@@ -11,7 +11,7 @@
     <div><h4>Explore</h4><a href="#explore">Sightings map</a><a href="#species">Species library</a><a href="#stories">Stories</a></div>
     <div><h4>Take part</h4><a href="#record">Record a find</a><a href="#signin">Sign in</a><a href="#mine">My finds</a></div>
     <div><h4>Organisation</h4><a href="#about">About</a><a href="#brand">Brand system</a><a href="#dashboard">Research portal</a></div>
-  </div><div class="disc"><span>Prototype. Every sighting, person, date, count and story shown is sample data, not Fungal Roots records.</span><span>District boundaries: geoBoundaries (CC BY 4.0). Never eat a wild mushroom based on a photo or AI suggestion.</span></div></div></footer>`;
+  </div><div class="disc"><span>Sightings are recorded by contributors and checked by the review team. Stories are placeholders until the project supplies its own.</span><span>District boundaries: geoBoundaries (CC BY 4.0). Never eat a wild mushroom based on a photo or AI suggestion.</span></div></div></footer>`;
 
   /* ---------------- HOME ---------------- */
   V.home = (app) => {
@@ -24,7 +24,6 @@
       
       <div class="hero-ui">
         <div class="hero-card glass-d fade-in">
-          <span class="demo dk">Prototype with sample data</span>
           <h1>Record and map the fungi of Sri Lanka</h1>
           <p>Photograph a find, pin where it grows, and the Fungal Roots team confirms what it is.</p>
           <div class="row"><a class="btn btn-ochre" href="#record">${ic('plus', 2)}Record a find</a><a class="btn btn-glass" href="#explore">${ic('map')}Explore the map</a></div>
@@ -61,7 +60,7 @@
       <div>
         <h2>Sightings by district</h2>
         <div class="stats"><div><b class="num">${all.length}</b><span>sightings</span></div><div><b class="num">${dists.size}<small style="font-size:.45em;opacity:.6">/25</small></b><span>districts</span></div><div><b class="num">${Math.round(ver / all.length * 100)}%</b><span>expert verified</span></div></div>
-        <p class="small" style="margin-bottom:24px">Counts come from the sample dataset.</p>
+        
         <div class="row"><a class="btn btn-glass" href="#explore">${ic('map')}Open the map</a><a class="btn btn-glass" href="#species">${ic('mush')}Species library</a></div>
       </div>
       <div class="fig" id="bandMap"></div>
@@ -111,7 +110,7 @@
           <div class="f-row"><label for="fH">${ic('tree')}Habitat</label><select id="fH">${opt('', 'All habitats')}${FR.HABITATS.map(h => opt(h, h)).join('')}</select></div>
           <div class="f-row"><label for="fP">${ic('mush')}Species</label><select id="fP">${opt('', 'All species')}${Object.keys(FR.SPECIES).map(k => opt(k, FR.SPECIES[k].name)).join('')}</select></div>
         </div>
-        <div class="ex-head"><span><b id="cnt" class="num">${all.length}</b> <span class="small">sightings</span> <span class="demo">Sample data</span></span><span class="row" style="gap:6px"><button class="btn btn-line btn-sm" id="clr" hidden>${ic('x')}Clear</button><button class="btn btn-forest btn-sm sh" id="shB">${ic('list')}<span>List</span></button></span></div>
+        <div class="ex-head"><span><b id="cnt" class="num">${all.length}</b> <span class="small">sightings</span></span><span class="row" style="gap:6px"><button class="btn btn-line btn-sm" id="clr" hidden>${ic('x')}Clear</button><button class="btn btn-forest btn-sm sh" id="shB">${ic('list')}<span>List</span></button></span></div>
         <div class="ex-list" id="list" role="list"></div>
       </aside>
       <div class="ex-map">
@@ -314,8 +313,9 @@
   };
 
   /* ---------------- OBSERVATION DETAIL ---------------- */
-  V.obs = (app, id) => {
-    const o = FR.get(id);
+  V.obs = async (app, id) => {
+    let o = FR.get(id);
+    if (!o) { o = await FR.fetchObs(id); if (location.hash.slice(1) !== 'obs-' + id) return; }
     if (!o) { app.innerHTML = `<div class="wrap page-top"><div class="empty">${ic('search')}<b>Sighting not found</b>It may have been removed. <a href="#explore">Back to the map</a></div></div>`; return; }
     FR.title = FR.dispName(o);
     const ph = FR.photos(o), s = FR.SPECIES[o.sp] || {}, sAI = FR.SPECIES[o.ai && o.ai[0]] || {};
@@ -331,7 +331,7 @@
           <h1>${esc(FR.dispName(o))}</h1>
           <p class="obsh-sub">${esc(ver ? s.common : (sAI.common ? 'Possibly ' + sAI.common.toLowerCase() : 'Identification pending'))}${ver ? '' : ' · not yet confirmed'}</p>
           <div class="obsh-facts">
-            <div><span>${ic('pin')} Found near</span><strong>${esc(o.place || o.district || 'Sri Lanka')}</strong></div>
+            <div><span>${ic('pin')} ${/^near /i.test(o.place || '') ? 'Location' : 'Found near'}</span><strong>${esc(o.place || o.district || 'Sri Lanka')}</strong></div>
             <div><span>${ic('cal')} Observed</span><strong>${FR.fmtD(o.date)}</strong></div>
             <div><span>${ic('tree')} Growing on</span><strong>${esc(o.substrate || 'Not recorded')}</strong></div>
           </div>
@@ -343,17 +343,17 @@
             ${ph.length > 1 ? `<div class="obsh-ctl"><button class="ibtn" id="gp" aria-label="Previous photo">${ic('cl')}</button><button class="ibtn" id="gn" aria-label="Next photo">${ic('cr')}</button></div>` : ''}
           </div>
           ${ph.length > 1 ? `<div class="obsh-thumbs" aria-label="Sighting photographs">${ph.map((p, i) => `<button data-i="${i}" aria-label="Show ${esc(p.label)} photo" aria-current="${!i}"><img src="${esc(p.src)}" alt=""><span>${esc(p.label)}</span></button>`).join('')}</div>` : ''}
-          <div class="obsh-caption">${ic('camera')} Photographs supplied with this ${o.id.startsWith('FR-U') ? 'contributor' : 'sample'} record</div>
+          <div class="obsh-caption">${ic('camera')} Photographs supplied by the contributor</div>
         </div>
       </div>
     </section>
     <section class="band tight"><div class="wrap detail">
       <div>
-        <div class="row" style="margin-bottom:14px"><span class="small">IDENTIFICATION STATUS</span>${o.id.startsWith('FR-U') ? '' : '<span class="demo">Sample data</span>'}</div>
+        <div class="row" style="margin-bottom:14px"><span class="small">IDENTIFICATION STATUS</span></div>
         <h2 class="taxon" style="font-size:clamp(30px,3.5vw,48px)">What we know so far</h2>
         <div class="idcmp">
-          <div class="idbox exp"><h4>${ic('shield', 2)}Expert identification</h4>${ver ? `<b>${esc(s.name)}</b><div class="small">Verified by ${esc(o.rev || 'review team')} (sample)</div>` : `<b style="font-style:normal;font-size:19px;color:var(--muted)">Pending</b><div class="small">${o.status === 'evidence' ? esc(o.note || 'More photos requested') : 'Waiting for the review team'}</div>`}</div>
-          <div class="idbox ai"><h4>${ic('spark', 2)}AI suggestion · not verified</h4><b>${esc(sAI.name || '—')}</b><div class="small">${FR.CONF[o.conf] || ''}. Also considered: ${(o.ai || []).slice(1).map(k => (FR.SPECIES[k] || {}).name).filter(Boolean).map(esc).join(', ') || '—'}</div></div>
+          <div class="idbox exp"><h4>${ic('shield', 2)}Expert identification</h4>${ver ? `<b>${esc(FR.spName(o.sp))}</b><div class="small">Verified by ${esc(o.rev || 'the review team')}</div>` : `<b style="font-style:normal;font-size:19px;color:var(--muted)">Pending</b><div class="small">${o.status === 'evidence' ? esc(o.note || 'More photos requested') : 'Waiting for the review team'}</div>`}</div>
+          <div class="idbox ai"><h4>${ic('spark', 2)}AI suggestion · not verified</h4><b>${esc(o.ai && o.ai[0] ? FR.spName(o.ai[0]) : 'No suggestion')}</b><div class="small">${o.ai && o.ai[0] ? (FR.CONF[o.conf] || '') + '. Also considered: ' + ((o.ai || []).slice(1).map(FR.spName).map(esc).join(', ') || '—') : 'No computer suggestion was made for this record.'}</div></div>
         </div>
         <dl class="facts">
           <div>${ic('cal')}<dt>Observed</dt><dd>${FR.fmtD(o.date)}</dd></div>
@@ -361,7 +361,7 @@
           <div>${ic('tree')}<dt>Habitat</dt><dd>${esc(o.habitat)}</dd></div>
           <div>${ic(FR.SUB_IC[o.substrate] || 'log')}<dt>Growing on</dt><dd>${esc(o.substrate)}</dd></div>
           <div>${ic('gps')}<dt>GPS accuracy</dt><dd>${o.acc ? '±' + esc(o.acc) + ' m' : 'Not recorded'}</dd></div>
-          <div>${ic('user')}<dt>Observed by</dt><dd>${esc(o.by || 'Contributor')} ${o.id.startsWith('FR-U') ? '' : '<span class="small">(sample person)</span>'}</dd></div>
+          <div>${ic('user')}<dt>Observed by</dt><dd>${esc(o.by || 'Contributor')}</dd></div>
         </dl>
         ${o.notes ? `<p><b>Notes:</b> ${esc(o.notes)}</p>` : ''}
         <div class="row"><button class="btn btn-line" id="sv" aria-pressed="${saved}">${ic('save')}${saved ? 'Saved' : 'Save'}</button><button class="btn btn-line" id="sh">${ic('share')}Copy link</button><button class="btn btn-line" id="scard">${ic('cards')}Share card</button><a class="btn btn-ochre" href="#record">${ic('plus', 2)}Record your own find</a></div>
@@ -369,13 +369,13 @@
         <h3 style="margin:40px 0 4px">Record history</h3>
         <ol class="timeline">
           <li class="done"><i>${ic('check', 2.4)}</i><div>Submitted with ${ph.length} photo${ph.length > 1 ? 's' : ''}<small>${FR.fmtD(o.date)} · ${esc(o.by)}</small></div></li>
-          <li class="ai"><i>${ic('spark', 2)}</i><div>AI suggested <i>${esc(sAI.name || '—')}</i><small>Provisional · ${FR.CONF[o.conf] || ''}</small></div></li>
-          <li class="${ver ? 'done' : ''}"><i>${ic(ver ? 'check' : o.status === 'evidence' ? 'camera' : 'clock', 2.2)}</i><div>${ver ? `Verified as <i>${esc(s.name)}</i>` : o.status === 'evidence' ? 'More evidence requested' : 'Awaiting expert review'}<small>${ver ? 'By ' + esc(o.rev || 'review team') : o.note ? esc(o.note) : 'Fungal Roots review team'}</small></div></li>
+          ${o.ai && o.ai[0] ? `<li class="ai"><i>${ic('spark', 2)}</i><div>Computer suggestion: <i>${esc(FR.spName(o.ai[0]))}</i><small>Provisional, not verified · ${FR.CONF[o.conf] || ''}</small></div></li>` : ''}
+          <li class="${ver ? 'done' : ''}"><i>${ic(ver ? 'check' : o.status === 'evidence' ? 'camera' : 'clock', 2.2)}</i><div>${ver ? `Verified as <i>${esc(FR.spName(o.sp))}</i>` : o.status === 'evidence' ? 'More evidence requested' : 'Awaiting expert review'}<small>${ver ? 'By ' + esc(o.rev || 'review team') : o.note ? esc(o.note) : 'Fungal Roots review team'}</small></div></li>
         </ol>
       </div>
       <aside><div class="side-card">
         <div class="fig" id="dmap"></div>
-        <p class="small" style="margin:12px 0 0;display:flex;gap:8px;align-items:center">${ic(o.sensitive ? 'eyeoff' : 'info')}${o.sensitive ? 'Exact location hidden. The public pin is approximate (about 5 km).' : 'Public pin shown at the recorded GPS point.'}</p>
+        <p class="small" style="margin:12px 0 0;display:flex;gap:8px;align-items:center">${ic(o.sensitive ? 'eyeoff' : 'info')}${o.approx ? 'Approximate location (about 5 km). The exact point is kept by the research team.' : (o.sensitive || o.exact === false) ? 'The exact point is visible only to the recorder and the review team. The public sees an approximate pin (about 5 km).' : 'Public pin shown at the recorded GPS point.'}</p>
       </div></aside>
     </div></section>
     ${related.length ? `<section class="band tight" style="padding-top:0"><div class="wrap"><div class="between" style="margin-bottom:18px"><h2 style="font-size:clamp(26px,3vw,40px)">Related sightings</h2><a class="btn btn-line btn-sm" href="#sp-${o.sp}">Species profile ${ic('ar')}</a></div></div><div class="scroll-x" style="padding:0 max(4vw,18px)">${related.map(FR.findCard).join('')}</div></section>` : ''}
@@ -402,7 +402,7 @@
     const groups = ['All', 'Bracket', 'Gilled', 'Cup', 'Jelly', 'Flask'];
     app.innerHTML = `<section class="page-top grain paper species-index" style="padding-bottom:40px"><div class="wrap">
       <h1 class="masthead" style="margin:0 0 12px">Species library</h1>
-      <p class="lede" style="margin-bottom:24px">Twelve sample profiles of fungi found in Sri Lankan habitats.</p>
+      <p class="lede" style="margin-bottom:24px">Profiles of fungi found in Sri Lankan habitats.</p>
       <div class="between"><div class="search" style="flex:1;max-width:520px">${ic('search')}<input id="sq" type="search" placeholder="Search by name, habitat or feature" aria-label="Search species"></div>
       <div class="pills" id="sg">${groups.map((g, i) => `<button class="pill${i ? '' : ' on'}" data-g="${g}">${g}</button>`).join('')}</div></div>
     </div></section>
@@ -439,7 +439,7 @@
         </dl>
         <div class="row"><a class="btn btn-ochre" href="#record">${ic('plus', 2)}Record one</a><a class="btn btn-glass" href="#explore">${ic('map')}See on the map</a></div>
       </div>
-      <figure class="sph-fig"><img src="${FR.spImg(s)}" alt="${esc(s.name)}"><figcaption>${s.ref ? 'Library reference photo' : 'Photo from a sample sighting'}</figcaption></figure>
+      <figure class="sph-fig"><img src="${FR.spImg(s)}" alt="${esc(s.name)}"><figcaption>${s.ref ? 'Library reference photo' : 'Photo from a recorded sighting'}</figcaption></figure>
     </section>
     <section class="band tight"><div class="wrap detail">
       <div>
@@ -454,7 +454,7 @@
           <div>${ic('dup')}<dt>Lookalikes</dt><dd>${s.lookalikes.map(esc).join(', ')}</dd></div>
         </dl>
         <h3 style="margin:32px 0 6px">When it appears</h3>
-        <p class="small">Sample records by month. This firms up as verified records grow.</p>
+        <p class="small">Records by month. This firms up as verified records grow.</p>
         <div class="months" style="margin-top:12px">${months.map((n, i) => `<div><i style="height:${n / mx * 64}px;opacity:${n ? 1 : .25}"></i>${FR.MON[i][0]}</div>`).join('')}</div>
       </div>
       <aside><div class="side-card">
@@ -596,7 +596,7 @@
     const opts = sel => dn.map(n => `<option${n === sel ? ' selected' : ''}>${esc(n)}</option>`).join('');
     app.innerHTML = `<section class="page-top grain paper" style="padding-bottom:32px"><div class="wrap">
       <h1 class="masthead" style="margin:0 0 10px">Compare districts</h1>
-      <p class="lede" style="margin-bottom:24px">Two districts side by side: what’s been found, when, and where the gaps are. <span class="demo">Sample data</span></p>
+      <p class="lede" style="margin-bottom:24px">Two districts side by side: what’s been found, when, and where the gaps are.</p>
       <div class="cmp-pick"><select id="ca" aria-label="First district">${opts(FR.cmp.a)}</select><button class="vsb" id="cswap" aria-label="Swap districts"><b>vs</b>${ic('refresh', 2)}</button><select id="cb" aria-label="Second district">${opts(FR.cmp.b)}</select></div>
     </div></section>
     <section class="band tight"><div class="wrap"><div class="cmp-grid" id="cg"></div><div id="cv"></div></div></section>${FR.footer()}`;
@@ -614,7 +614,7 @@
           <h4>When</h4><div class="months" style="height:64px">${months.map((n, i) => `<div><i style="height:${n / mx * 46}px;opacity:${n ? 1 : .25}"></i>${FR.MON[i][0]}</div>`).join('')}</div>
           <h4>Habitats</h4><div class="bars">${Object.entries(hab).map(([h, n]) => `<div class="bar" style="grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) 28px"><span>${esc(h)}</span><span class="tr"><i class="v" style="width:${n / hm * 100}%"></i></span><b>${n}</b></div>`).join('')}</div>
           <h4>Latest find</h4>${FR.obsCard(L[0])}`
-          : `<div class="empty" style="padding:28px 8px">${ic('map')}<b>No sightings yet</b>${esc(d)} is a coverage gap in the sample data.<div style="margin-top:14px"><a class="btn btn-ochre btn-sm" href="#record">${ic('plus', 2)}Record the first find</a></div></div>`}
+          : `<div class="empty" style="padding:28px 8px">${ic('map')}<b>No sightings yet</b>${esc(d)} has no recorded sightings yet.<div style="margin-top:14px"><a class="btn btn-ochre btn-sm" href="#record">${ic('plus', 2)}Record the first find</a></div></div>`}
         </div></article>`;
     };
     const draw = () => {
@@ -650,7 +650,7 @@
     x.fillStyle = '#ffffff'; let fs = 104; x.font = `600 ${fs}px Nourd, sans-serif`; const nm = FR.dispName(o); while (x.measureText(nm).width > W - 128 && fs > 60) { fs -= 4; x.font = `600 ${fs}px Nourd, sans-serif`; } x.fillText(nm, 60, H - 250);
     const sp = FR.SPECIES[o.status === 'verified' ? o.sp : (o.ai || [])[0]]; x.font = '400 36px "Glacial Indifference", sans-serif'; x.fillStyle = 'rgba(246,241,230,.85)'; if (sp) x.fillText(sp.common, 64, H - 190);
     x.font = '600 32px "Glacial Indifference", sans-serif'; x.fillStyle = '#e7ad4b'; x.fillText(o.place + ', ' + o.district + '  ·  ' + FR.fmtD(o.date), 64, H - 120);
-    x.font = '400 24px "Glacial Indifference", sans-serif'; x.fillStyle = 'rgba(246,241,230,.6)'; x.fillText('Sample record ' + o.id + '  ·  Never eat wild mushrooms based on a photo', 64, H - 64);
+    x.font = '400 24px "Glacial Indifference", sans-serif'; x.fillStyle = 'rgba(246,241,230,.6)'; x.fillText('Record ' + o.id + '  ·  Never eat wild mushrooms based on a photo', 64, H - 64);
     return c;
   };
   function rr(x, a, b, w, h, r) { x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); }

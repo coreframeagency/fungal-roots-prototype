@@ -5,20 +5,13 @@
   /* ---------- checks: staff decisions + community votes ---------- */
   FR.st.checks = FR.st.checks || {};
   const hash = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
-  // sample community tallies so the UI has something to show (clearly marked as sample)
-  FR.tally = o => {
-    const h = hash(o.id); const t = { yes: 4 + h % 11, unsure: h % 3, no: (h >> 3) % 2 };
-    const mine = FR.st.checks[o.id]; if (mine) t[mine]++;
-    t.total = t.yes + t.unsure + t.no; t.pct = Math.round(t.yes / t.total * 100); return t;
-  };
-  FR.ovSet = (id, patch, log) => { const cur = FR.st.ov[id] || {}; const audit = (cur.audit || []).concat(log ? [{ t: FR.nowStamp(), by: FR.myName(), a: log }] : []); FR.st.ov[id] = Object.assign({}, cur, patch, { audit }); FR.save(); };
+  FR.tally = o => { const t = { yes: 0, unsure: 0, no: 0 }; const m = FR.st.checks[o.id]; if (m) t[m]++; t.total = t.yes + t.unsure + t.no; t.pct = t.total ? Math.round(t.yes / t.total * 100) : 0; return t; };
   FR.record = (o, v) => {
-    FR.st.checks[o.id] = v;
-    if (FR.st.role === 'staff') {
-      if (v === 'no') FR.ovSet(o.id, { status: 'rejected', fungus: 'no' }, 'Marked as not a fungus (quick check)');
-      else if (v === 'yes') FR.ovSet(o.id, { fungus: 'yes', status: o.status === 'rejected' ? 'review' : o.status }, 'Confirmed it is a fungus (quick check)');
-    }
-    FR.save();
+    FR.st.checks[o.id] = v; FR.save();
+    if (FR.st.role !== 'staff') return;
+    // A reviewer's answer is a real decision on the server, with a note in the record's history.
+    if (v === 'no') FR.review(o.id, { status: 'rejected', note: 'Not a fungus (quick check)' }).catch(e => FR.toast(e.message, 'alert'));
+    else if (v === 'yes' && o.status === 'rejected') FR.review(o.id, { status: 'review' }).catch(e => FR.toast(e.message, 'alert'));
   };
   const checkable = o => ['ai', 'review', 'evidence', 'rejected'].includes(o.status);
   const staff = () => FR.st.role === 'staff';
@@ -29,8 +22,7 @@
     const t = FR.tally(o); const mine = FR.st.checks[o.id];
     return `<button class="gcard" data-i="${i}" style="--i:${Math.min(i, 12)}" aria-label="Open ${esc(FR.dispName(o))}, ${esc(o.place)}">
       <span class="gimg"><img src="${esc(FR.thumb(o))}" alt="" loading="lazy">${FR.chip(o.status)}${mine ? `<span class="gmine ${mine}">${ic(mine === 'yes' ? 'check' : mine === 'no' ? 'x' : 'info', 2.4)}</span>` : ''}</span>
-      <span class="gbody"><b>${esc(FR.dispName(o))}</b><span class="small">${esc(o.place)} · ${FR.fmtShort(o.date)} ${o.date.slice(0, 4)}</span>
-      ${checkable(o) ? `<span class="gt"><span class="gtbar"><i style="width:${t.pct}%"></i></span><span>${t.pct}% say real fungus</span></span>` : ''}</span></button>`;
+      <span class="gbody"><b>${esc(FR.dispName(o))}</b><span class="small">${esc(o.place)} · ${FR.fmtShort(o.date)} ${o.date.slice(0, 4)}</span></span></button>`;
   };
   FR.gallery = {
     mount(el) { G.el = el; },
@@ -40,7 +32,7 @@
       const need = list.filter(o => checkable(o) && !FR.st.checks[o.id]);
       const tabs = [['all', 'All', list.length], ['check', 'Needs a check', list.filter(checkable).length], ['verified', 'Verified', list.filter(o => o.status === 'verified').length]];
       G.list = list.filter(o => G.tab === 'all' || (G.tab === 'check' ? checkable(o) : o.status === 'verified'));
-      G.el.innerHTML = `<div class="gv-head"><div><h2>Gallery</h2><p class="small">${G.list.length} photo${G.list.length === 1 ? '' : 's'} · tap one to open it. <span class="demo">Sample data</span></p></div>
+      G.el.innerHTML = `<div class="gv-head"><div><h2>Gallery</h2><p class="small">${G.list.length} photo${G.list.length === 1 ? '' : 's'} · tap one to open it.</p></div>
         <div class="gv-act"><div class="seg" role="group" aria-label="Show">${tabs.map(t => `<button aria-pressed="${G.tab === t[0]}" data-t="${t[0]}">${t[1]} <span class="num" style="opacity:.6">${t[2]}</span></button>`).join('')}</div>
         <button class="btn btn-ochre" id="qcB" ${need.length ? '' : 'disabled'}>${ic('cards', 2)}${need.length ? `Quick check <span class="num">(${need.length})</span>` : 'All checked'}</button></div></div>
         ${G.list.length ? `<div class="gv-grid">${G.list.map(card).join('')}</div>` : `<div class="empty">${ic('image')}<b>No photos here</b>Try another tab or clear the filters.</div>`}`;
@@ -129,10 +121,7 @@
             <div>${ic('tree')}<dt>Habitat</dt><dd>${esc(o.habitat)}</dd></div>
             <div>${ic(FR.SUB_IC[o.substrate] || 'log')}<dt>Growing on</dt><dd>${esc(o.substrate)}</dd></div>
           </dl>
-          ${checkable(o) ? `<div class="lb-check"><b>Is this a real fungus?</b><p class="small">${staff() ? 'Your answer is recorded as a reviewer decision.' : 'Add your check. The review team makes the final call.'}</p>${voteBtns(o)}
-            <div class="gt" style="margin-top:12px"><span class="gtbar"><i style="width:${t.pct}%"></i></span><span>${t.pct}% of ${t.total} checks say real fungus <span class="demo">Sample</span></span></div></div>`
-          : `<div class="notice">${ic('shield')}${o.status === 'verified' ? 'Confirmed by the review team. No check needed.' : 'Not open for checks.'}</div>`}
-          <div class="row" style="margin-top:18px"><a class="btn btn-forest" href="#obs-${o.id}">${ic('ar')}Open full record</a>${staff() && checkable(o) ? `<a class="btn btn-line" href="#rv-${o.id}">${ic('shield')}Review</a>` : ''}</div>
+          ${checkable(o) ? `<div class="lb-check"><b>Is this a real fungus?</b><p class="small">${staff() ? 'Your answer is recorded as a reviewer decision.' : 'Add your check. The review team makes the final call.'}</p>${voteBtns(o)}</div>` : ''}
           <p class="small" style="margin-top:14px">Use ← → to move between photos.</p>
         </aside>`;
       $('#lbX').onclick = close; $('#lbP').onclick = () => go(-1); $('#lbN').onclick = () => go(1);

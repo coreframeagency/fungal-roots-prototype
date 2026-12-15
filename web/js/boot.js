@@ -1,12 +1,12 @@
-/* Fungal Roots — boot: load sample data, then route */
+/* Fungal Roots — boot: load map data, session and records, then route */
 (async function (FR) {
   const app = document.getElementById('app');
   try {
-    const [obs, dist] = await Promise.all([fetch('data/obs.json').then(r => { if (!r.ok) throw new Error('obs'); return r.json(); }), fetch('data/districts.json').then(r => { if (!r.ok) throw new Error('districts'); return r.json(); })]);
+    const dist = await fetch('data/districts.json').then(r => { if (!r.ok) throw new Error('districts'); return r.json(); });
     FR.districts = dist;
-    // give the sample contributor a short history across statuses
-    FR.BASE = obs;
     await Promise.all([FR.loadSession(), FR.loadConfig()]);
+    await (FR.obsReady || FR.loadObs());
+    FR.booted = true;
     FR.route();
     // offline cache on the real site only (the Claude preview does not allow service workers)
     try { if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|frame/.test(location.hostname)) navigator.serviceWorker.register('sw.js'); } catch (e) { }
