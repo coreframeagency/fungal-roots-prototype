@@ -331,6 +331,82 @@ test('species manager, sensitive genera, bulk review, restore', async () => {
   assert.equal((await call(`/api/admin/observations/${c}/restore`, { method: 'POST', token: adm })).status, 404);
 });
 
+test('access pack: own sessions, invite links, CSV import', async () => {
+  const pw = await hashPassword('Field-notes-2026');
+  await q("insert into users (email,name,role,password_hash,must_change_password) values ('adm3@fr.lk','Third Admin','admin',$1,false),('rec4@fr.lk','Fourth Rec','contributor',$1,false)", [pw]);
+  const adm = (await login('adm3@fr.lk', 'Field-notes-2026')).json.token;
+  const rec1 = (await login('rec4@fr.lk', 'Field-notes-2026')).json.token, rec2 = (await login('rec4@fr.lk', 'Field-notes-2026')).json.token;
+  // sessions
+  const ss = (await call('/api/me/sessions', { token: rec1 })).json.sessions;
+  assert.equal(ss.length, 2); assert.equal(ss.filter(x => x.current).length, 1);
+  const other = ss.find(x => !x.current);
+  assert.equal((await call('/api/me/sessions/' + other.id, { method: 'DELETE', token: adm })).status, 404); // not yours
+  assert.equal((await call('/api/me/sessions/' + other.id, { method: 'DELETE', token: rec1 })).status, 200);
+  assert.equal((await call('/api/me', { token: rec2 })).json.user, null); // that sign-in is gone
+  assert.equal((await call('/api/me/sessions')).status, 401);
+  // invites
+  assert.equal((await call('/api/admin/invites', { method: 'POST', token: rec1, body: {} })).status, 403);
+  assert.equal((await call('/api/admin/invites', { method: 'POST', token: adm, body: { email: 'nope' } })).status, 400);
+  const inv = await call('/api/admin/invites', { method: 'POST', token: adm, body: { role: 'admin', days: 3 } });
+  assert.equal(inv.json.invite.role, 'contributor'); // an invite can never make an admin
+  const tok = inv.json.token;
+  assert.equal((await call('/api/invites/' + tok)).json.role, 'contributor');
+  assert.equal((await call('/api/invites/not-a-real-token')).status, 404);
+  assert.equal((await call(`/api/invites/${tok}/accept`, { method: 'POST', body: { name: 'A', email: 'x@y.lk', password: 'Strong-pass-2027' } })).status, 400);
+  assert.equal((await call(`/api/invites/${tok}/accept`, { method: 'POST', body: { name: 'Invited Person', email: 'invited@fr.lk', password: 'short' } })).status, 400);
+  const acc = await call(`/api/invites/${tok}/accept`, { method: 'POST', body: { name: 'Invited Person', email: 'invited@fr.lk', password: 'Strong-pass-2027' } });
+  assert.equal(acc.status, 201);
+  const me = await call('/api/me', { token: acc.json.token }); assert.equal(me.json.user.role, 'contributor'); assert.equal(me.json.user.mustChangePassword, false);
+  assert.equal((await call('/api/invites/' + tok)).status, 404); // single use
+  assert.equal((await call(`/api/invites/${tok}/accept`, { method: 'POST', body: { name: 'Second Person', email: 'second@fr.lk', password: 'Strong-pass-2027' } })).status, 404);
+  // a locked-email invite, a duplicate email, and revoking
+  const lock = await call('/api/admin/invites', { method: 'POST', token: adm, body: { role: 'reviewer', email: 'locked@fr.lk' } });
+  assert.equal((await call(`/api/invites/${lock.json.token}/accept`, { method: 'POST', body: { name: 'Locked Person', email: 'someone-else@fr.lk', password: 'Strong-pass-2027' } })).status, 201);
+  assert.equal((await login('locked@fr.lk', 'Strong-pass-2027')).json.user.role, 'reviewer'); // the invite fixed the email and the role
+  assert.equal((await login('someone-else@fr.lk', 'Strong-pass-2027')).status, 401);
+  assert.equal((await call('/api/admin/users')).status, 401);
+  const dupInv = await call('/api/admin/invites', { method: 'POST', token: adm, body: {} });
+  assert.equal((await call(`/api/invites/${dupInv.json.token}/accept`, { method: 'POST', body: { name: 'Dup Person', email: 'invited@fr.lk', password: 'Strong-pass-2027' } })).status, 409);
+  assert.equal((await call(`/api/invites/${dupInv.json.token}`)).status, 200); // still usable after the failed attempt
+  const list = (await call('/api/admin/invites', { token: adm })).json.invites;
+  assert.ok(list.some(i => i.status === 'used') && list.some(i => i.status === 'open'));
+  assert.equal((await call('/api/admin/invites/' + dupInv.json.invite.id, { method: 'DELETE', token: adm })).status, 200);
+  assert.equal((await call(`/api/invites/${dupInv.json.token}`)).status, 404);
+  assert.ok(!JSON.stringify(list).includes(tok)); // tokens are never listed
+  // import
+  const imp = await call('/api/admin/users/import', { method: 'POST', token: adm, body: { rows: [
+    { name: 'Import One', email: 'one@fr.lk', role: 'contributor' }, { name: 'Import Two', email: 'two@fr.lk', role: 'reviewer' },
+    { name: 'X', email: 'bad@fr.lk' }, { name: 'No Email', email: 'nope' }, { name: 'Wrong Role', email: 'wr@fr.lk', role: 'admin' },
+    { name: 'Same Again', email: 'ONE@fr.lk' }, { name: 'Existing', email: 'invited@fr.lk' }] } });
+  assert.equal(imp.status, 200); assert.equal(imp.json.created.length, 2); assert.equal(imp.json.failed.length, 5);
+  assert.deepEqual(imp.json.failed.map(f => f.line), [4, 5, 6, 7, 8]);
+  assert.equal((await call('/api/admin/users/import', { method: 'POST', token: rec1, body: { rows: [{ name: 'Nope One', email: 'n@fr.lk' }] } })).status, 403);
+  const first = imp.json.created[0], lg = await login(first.email, first.temporaryPassword);
+  assert.equal(lg.json.user.mustChangePassword, true); // imported logins must choose their own password
+});
+
+test('delete your own account', async () => {
+  const pw = await hashPassword('Field-notes-2026');
+  await q("insert into users (email,name,role,password_hash,must_change_password) values ('gone@fr.lk','Leaving Person','contributor',$1,false),('onlyadm@fr.lk','Only Admin','admin',$1,false)", [pw]);
+  const t = (await login('gone@fr.lk', 'Field-notes-2026')).json.token;
+  const mk = async n => (await call('/api/observations', { method: 'POST', token: t, body: { lat: 7.3, lon: 80.6, date: '2026-12-01', district: 'Kandy', clientId: 'gone-' + n } })).json.observation.id;
+  const [keep, drop] = [await mk(1), await mk(2)];
+  await q("update observations set status = 'verified', species = 'trametes' where code = $1", [keep]);
+  assert.equal((await call('/api/me/delete', { method: 'POST', token: t, body: { password: 'wrong-password-1' } })).status, 403);
+  assert.equal((await call('/api/me/delete', { method: 'POST', body: { password: 'x' } })).status, 401);
+  assert.equal((await call('/api/me/delete', { method: 'POST', token: t, body: { password: 'Field-notes-2026', records: 'remove' } })).status, 200);
+  assert.equal((await login('gone@fr.lk', 'Field-notes-2026')).status, 401);
+  assert.equal((await call('/api/me', { token: t })).json.user, null);
+  const list = (await call('/api/observations')).json.observations;
+  assert.ok(list.some(o => o.id === keep)); // the verified record stays
+  assert.ok(!list.some(o => o.id === drop)); // the unverified one was removed on request
+  assert.equal(list.find(o => o.id === keep).by.includes('Leaving'), false); // the name is gone
+  // the only admin cannot delete themselves
+  const ta = (await login('onlyadm@fr.lk', 'Field-notes-2026')).json.token;
+  await q("update users set active = false where role = 'admin' and email <> 'onlyadm@fr.lk'");
+  assert.equal((await call('/api/me/delete', { method: 'POST', token: ta, body: { password: 'Field-notes-2026' } })).status, 409);
+});
+
 test('security headers and API caching', async () => {
   const r = await fetch(base + '/api/health');
   assert.match(r.headers.get('content-security-policy'), /default-src 'self'/);

@@ -20,6 +20,39 @@
   const busy = (btn, on, label) => { btn.disabled = on; btn.innerHTML = on ? '<span class="spin" aria-hidden="true"></span>' + label : label; };
   const landing = () => { const next = FR.afterSignIn; FR.afterSignIn = null; return next && next !== 'signin' && next !== 'password' ? next : FR.st.role === 'staff' ? 'review' : 'mine'; };
 
+  /* ---------------- INVITE LINK ---------------- */
+  V.join = async (app, token) => {
+    FR.title = 'Join Fungal Roots';
+    if (FR.me) { location.hash = landing(); return; }
+    app.innerHTML = `<section class="signin">${stage()}<div class="sform"><div class="sform-in"><div class="shimmer" style="height:200px"></div></div></div></section>`;
+    FR.heroEl = $('#hero');
+    let inv; try { inv = await FR.api('/invites/' + encodeURIComponent(token)); } catch (e) {
+      if (!/^#join-/.test(location.hash)) return;
+      app.innerHTML = `<section class="signin">${stage()}<div class="sform"><div class="sform-in"><span class="sform-kicker">INVITE</span><h1>Link no longer valid.</h1><p class="lede">${esc(e.message)}</p><p style="margin-top:24px"><a class="btn btn-forest" href="#signin">Go to sign in</a></p></div></div></section>`; FR.heroEl = $('#hero'); return; }
+    if (!/^#join-/.test(location.hash)) return;
+    app.innerHTML = `<section class="signin">${stage()}<div class="sform"><div class="sform-in">
+      <div class="sform-top"><img class="mark" src="img/mark-green.png" alt="" width="36" height="45"><span>FUNGAL ROOTS / SRI LANKA</span></div>
+      <span class="sform-kicker">YOU ARE INVITED</span><h1>Create your login.</h1>
+      <p class="lede">You will join as ${inv.role === 'reviewer' ? 'a reviewer who checks identifications' : 'a contributor who records finds'}.</p>
+      <form id="jf" novalidate style="margin-top:24px">
+        <div class="fld">${ic('user')}<input id="jn" autocomplete="name" maxlength="120" placeholder=" " required><label for="jn">Full name</label></div>
+        <div class="fld">${ic('mail')}<input id="je" type="email" autocomplete="username" inputmode="email" placeholder=" " value="${esc(inv.email || '')}" ${inv.email ? 'readonly' : ''} required><label for="je">Email address</label></div>
+        ${pwField('jp', 'Choose a password', 'new-password')}
+        <p class="small" style="margin:0 0 6px;color:var(--muted)">At least 10 characters, with letters and a number.</p>
+        <p class="small" id="jErr" role="alert" style="color:var(--rust);min-height:20px;margin:6px 0 10px"></p>
+        <button class="btn btn-forest btn-block" type="submit" id="jBtn" style="min-height:54px">Create login ${ic('ar', 2)}</button>
+      </form></div></div></section>`;
+    FR.heroEl = $('#hero'); wireEyes(app); $('#jn').focus({ preventScroll: true });
+    $('#jf').onsubmit = async e => {
+      e.preventDefault(); const btn = $('#jBtn'), err = $('#jErr'); err.textContent = ''; btn.disabled = true;
+      try {
+        await FR.api('/invites/' + encodeURIComponent(token) + '/accept', { method: 'POST', body: { name: $('#jn').value, email: $('#je').value, password: $('#jp').value } });
+        const u = await FR.signIn($('#je').value.trim(), $('#jp').value);
+        FR.toast('Welcome, ' + u.name.split(' ')[0], 'check'); location.hash = u.role === 'contributor' ? 'record' : 'review';
+      } catch (x) { err.textContent = x.message; btn.disabled = false; shake($('#jf')); }
+    };
+  };
+
   V.signin = (app) => {
     FR.title = 'Sign in';
     if (FR.me) { location.hash = FR.me.mustChangePassword ? 'password' : landing(); return; }
@@ -499,12 +532,27 @@
         </div>
         <div class="panel"><h3>Field mode</h3><button class="switch-row light-sw" role="switch" aria-checked="${!!FR.st.fieldMode}" id="pfField" style="border-top:0;padding-top:0"><span style="display:flex;gap:14px;align-items:center">${ic('wifioff')}<span class="t"><b>Work offline</b><span>Record with no signal. This prototype stores finds in this browser; server sync is planned for the live build.</span></span></span><span class="sw"></span></button></div>
         <div class="panel"><h3>Your data</h3><p class="small">A copy of everything you have submitted.</p><button class="btn btn-line btn-sm" id="dl">${ic('down')}Download my data</button></div>
+        <div class="panel" id="sessP"><h3>Where you are signed in</h3><div id="sessL" class="small">Loading</div></div>
         <div class="panel" style="border-color:rgba(162,79,44,.3)"><h3 style="color:var(--rust)">Delete account</h3><p class="small">Removes your profile. This can’t be undone.</p><button class="btn btn-line btn-sm" id="del" style="color:var(--rust);border-color:rgba(162,79,44,.45)">${ic('trash')}Delete my account</button></div>
       </aside>
     </div></section>${FR.footer()}`;
     $$('[data-k]').forEach(b => b.onclick = () => { p[b.dataset.k] = !p[b.dataset.k]; b.setAttribute('aria-checked', p[b.dataset.k]); FR.save(); FR.toast('Privacy setting saved', 'lock'); });
     $('#pfField').onclick = e => { FR.setField(!FR.st.fieldMode); e.currentTarget.setAttribute('aria-checked', !!FR.st.fieldMode); };
     $('#dl').onclick = () => FR.download('fungal-roots-my-data.json', JSON.stringify({ user: FR.myName(), observations: mine.map(o => ({ id: o.id, date: o.date, district: o.district, place: o.place, lat: o.lat, lon: o.lon, status: o.status, habitat: o.habitat, substrate: o.substrate })) }, null, 2), 'application/json');
-    $('#del').onclick = () => FR.dialog(`<h3>Delete your account?</h3><p class="small">In production this removes your profile and asks whether to keep anonymised records for research. In this prototype it clears your demo data and signs you out.</p><div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn btn-line" data-close>Cancel</button><button class="btn btn-forest" id="dx">Delete demo data</button></div>`, box => box.querySelector('#dx').onclick = () => { FR.st.mine = []; FR.st.saved = []; FR.save(); FR.closeDlg(); FR.signOut(); });
+    $('#del').onclick = () => FR.dialog(`<h3>Delete your account?</h3><p class="small">Your login and name are removed. Records that reviewers have already verified stay as part of the scientific record, under the name "Former contributor".</p>
+      <div class="field" style="margin-top:14px"><label for="dRec">Your other finds</label><select id="dRec"><option value="keep">Keep them, anonymously</option><option value="remove">Remove them</option></select></div>
+      <div class="field"><label for="dPw">Your password</label><input class="input" id="dPw" type="password" autocomplete="current-password"></div>
+      <p class="small" id="dErr" role="alert" style="color:var(--rust);min-height:20px;margin:0 0 8px"></p>
+      <div class="row" style="justify-content:flex-end;gap:8px"><button class="btn btn-line" data-close>Keep my account</button><button class="btn btn-rust" id="dGo">Delete account</button></div>`, box => {
+      box.querySelector('#dGo').onclick = async () => { const b = box.querySelector('#dGo'); b.disabled = true; try { await FR.api('/me/delete', { method: 'POST', body: { password: box.querySelector('#dPw').value, records: box.querySelector('#dRec').value } }); FR.closeDlg(); FR.st.mine = []; FR.save(); FR.applyUser(null); FR.toast('Your account was deleted', 'check'); location.hash = 'home'; FR.route(); } catch (x) { box.querySelector('#dErr').textContent = x.message; b.disabled = false; } };
+    });
+    const sessions = async () => {
+      let L; try { L = (await FR.api('/me/sessions')).sessions; } catch (x) { $('#sessL').textContent = 'Could not load.'; return; }
+      const dev = ua => /iPhone|iPad/.test(ua) ? 'iPhone or iPad' : /Android/.test(ua) ? 'Android phone' : /Windows/.test(ua) ? 'Windows computer' : /Macintosh/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux computer' : 'Unknown device';
+      const when = d => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+      $('#sessL').innerHTML = L.map(x => `<div class="row" style="justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)"><span><b>${esc(dev(x.device))}</b>${x.current ? ' <span class="chip">This device</span>' : ''}<br><span class="small">Signed in ${when(x.created)}</span></span>${x.current ? '' : `<button class="btn btn-line btn-sm" data-so="${x.id}">Sign out</button>`}</div>`).join('');
+      $$('[data-so]').forEach(b => b.onclick = async () => { b.disabled = true; try { await FR.api('/me/sessions/' + b.dataset.so, { method: 'DELETE' }); FR.toast('Signed out', 'logout'); sessions(); } catch (x) { b.disabled = false; FR.toast(x.message, 'alert'); } });
+    };
+    sessions();
   };
 })(window.FR);

@@ -54,7 +54,7 @@
     let users = [], filter = 'all', query = '';
     app.innerHTML = `<section class="page-top grain paper" style="min-height:100vh;padding-bottom:64px"><div class="wrap">
       <div class="staff-top"><div><h1 style="font-size:clamp(36px,4.4vw,60px)">Users and logins</h1><p class="small" style="margin-top:8px;color:var(--muted)">Create logins, set roles, reset passwords and turn off access.</p></div><div class="row"><button class="btn btn-forest" id="addU">${ic('plus', 2)}New login</button></div></div>
-      <div class="atabs" id="at" role="tablist" aria-label="Admin sections">${[['logins', 'Logins'], ['requests', 'Requests'], ['activity', 'Activity'], ['species', 'Species'], ['deleted', 'Removed finds'], ['settings', 'Settings'], ['health', 'System']].map(t => `<button role="tab" class="atab${t[0] === 'logins' ? ' on' : ''}" data-t="${t[0]}" aria-selected="${t[0] === 'logins'}">${t[1]}${t[0] === 'requests' ? '<span class="abadge" id="reqN" hidden></span>' : ''}</button>`).join('')}</div>
+      <div class="atabs" id="at" role="tablist" aria-label="Admin sections">${[['logins', 'Logins'], ['requests', 'Requests'], ['activity', 'Activity'], ['invites', 'Invites'], ['species', 'Species'], ['deleted', 'Removed finds'], ['settings', 'Settings'], ['health', 'System']].map(t => `<button role="tab" class="atab${t[0] === 'logins' ? ' on' : ''}" data-t="${t[0]}" aria-selected="${t[0] === 'logins'}">${t[1]}${t[0] === 'requests' ? '<span class="abadge" id="reqN" hidden></span>' : ''}</button>`).join('')}</div>
       <div id="tabLogins"><div class="kpis" id="uk" style="margin-bottom:24px"></div>
       <div class="fbar"><div class="pills" id="uf">${[['all', 'All'], ['contributor', 'Contributors'], ['reviewer', 'Reviewers'], ['admin', 'Admins'], ['off', 'Turned off']].map(t => `<button class="pill${t[0] === filter ? ' on' : ''}" data-f="${t[0]}">${t[1]}</button>`).join('')}</div><div class="search" style="flex:1;min-width:200px">${ic('search')}<input id="uq" type="search" placeholder="Search name or email" aria-label="Search users"></div></div>
       <div class="qtable"><table><thead><tr><th>Person</th><th>Role</th><th class="hm">Status</th><th class="hm">Last sign-in</th><th class="hm">Created</th><th><span class="sr">Actions</span></th></tr></thead><tbody id="ub"><tr><td colspan="6"><div class="empty" style="padding:32px">Loading users</div></td></tr></tbody></table></div></div>
@@ -118,6 +118,11 @@
     const body = () => $('#tabOther');
     const fmtT = d => new Date(d).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
     const ACT = { 'user.create': 'Created a login', 'user.update': 'Changed a login', 'user.reset_password': 'Reset a password', 'user.signup': 'Requested an account', 'user.approve': 'Approved an account', 'user.reject': 'Declined an account', 'user.sign_out_everywhere': 'Signed someone out everywhere', 'settings.update': 'Changed site settings', 'avatar.set': 'Changed profile picture', 'avatar.clear': 'Removed profile picture', 'ai.report_plan': 'Asked AI to set up a report', 'auth.password_change': 'Changed password' };
+    const parseCsv = text => { const rows = []; let row = [], cell = '', q = false; text = text.replace(/^﻿/, '');
+      for (let i = 0; i < text.length; i++) { const c = text[i];
+        if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+        else if (c === '"') q = true; else if (c === ',') { row.push(cell); cell = ''; } else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; } else cell += c; }
+      if (cell || row.length) { row.push(cell); rows.push(row); } return rows; };
     const tabs = {
       requests() {
         const P = users.filter(u => u.approval === 'pending');
@@ -140,6 +145,50 @@
         };
         let cur = ''; $$('#af .pill').forEach(b => b.onclick = () => { cur = b.dataset.a; $$('#af .pill').forEach(x => x.classList.toggle('on', x === b)); go(cur); });
         $('#am').onclick = () => go(cur, true); go('');
+      },
+      async invites() {
+        body().innerHTML = '<div class="empty" style="padding:28px">Loading</div>';
+        let L; try { L = (await FR.api('/admin/invites')).invites; } catch (x) { body().innerHTML = `<div class="empty"><b>Could not load</b>${esc(x.message)}</div>`; return; }
+        const ST = { open: 'Open', used: 'Used', expired: 'Expired', revoked: 'Revoked' };
+        body().innerHTML = `<div class="setg">
+          <div class="panel"><h3>Invite link</h3><p class="small" style="margin:0 0 10px">One link, one person. They set their own password and are signed in at once. Send it by WhatsApp or email.</p>
+            <div class="field"><label for="ivR">Role</label><select id="ivR"><option value="contributor">Contributor</option><option value="reviewer">Reviewer</option></select></div>
+            <div class="field"><label for="ivE">Their email (optional, locks the link to it)</label><input class="input" id="ivE" type="email" maxlength="200"></div>
+            <div class="field"><label for="ivD">Valid for</label><select id="ivD"><option value="3">3 days</option><option value="7" selected>7 days</option><option value="30">30 days</option></select></div>
+            <div class="row" style="justify-content:flex-end"><button class="btn btn-forest" id="ivGo">${ic('plus', 2)}Create link</button></div><div id="ivOut"></div></div>
+          <div class="panel"><h3>Import logins from a file</h3><p class="small" style="margin:0 0 10px">A CSV file with the columns <b>name</b>, <b>email</b> and <b>role</b> (contributor or reviewer). Each person gets a temporary password and must choose their own at first sign-in. Up to 200 rows.</p>
+            <input type="file" id="csvF" accept=".csv,text/csv" aria-label="CSV file"><div id="csvOut" style="margin-top:12px"></div></div>
+        </div>
+        <h3 style="margin:28px 0 12px">Invites</h3>` + (L.length ? `<div class="ivlist">${L.map(i => `<div class="ivrow"><span><b>${esc(i.role === 'reviewer' ? 'Reviewer' : 'Contributor')}</b> · ${esc(i.email || 'Anyone with the link')}</span><span class="small">${ST[i.status]}${i.usedBy ? ' by ' + esc(i.usedBy) : ''} · created ${fmtT(i.created)}</span>${i.status === 'open' ? `<button class="btn btn-line btn-sm" data-rv="${i.id}">Revoke</button>` : ''}</div>`).join('')}</div>` : `<div class="empty" style="padding:32px"><b>No invites yet</b>Links you create show here.</div>`);
+        $('#ivGo').onclick = async () => {
+          const b = $('#ivGo'); b.disabled = true;
+          try {
+            const r = await FR.api('/admin/invites', { method: 'POST', body: { role: $('#ivR').value, email: $('#ivE').value, days: $('#ivD').value } });
+            const link = location.origin + location.pathname + '#join-' + r.token;
+            $('#ivOut').innerHTML = `<p class="small" style="margin:14px 0 6px">Copy this now. It is shown once.</p><input class="input" id="ivL" readonly value="${esc(link)}" aria-label="Invite link"><div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn btn-line btn-sm" id="ivC">${ic('copy', 2)}Copy link</button></div>`;
+            $('#ivC').onclick = async () => { try { await navigator.clipboard.writeText(link); FR.toast('Link copied', 'check'); } catch (e) { $('#ivL').select(); } };
+            b.disabled = false;
+          } catch (x) { b.disabled = false; FR.toast(x.message, 'alert'); }
+        };
+        $('#csvF').onchange = async e => {
+          const f = e.target.files[0]; if (!f) return; const out = $('#csvOut');
+          const rows = parseCsv(await f.text()); if (rows.length < 2) { out.innerHTML = '<p class="small" style="color:var(--rust)">The file needs a header row and at least one person.</p>'; return; }
+          const head = rows[0].map(h => h.trim().toLowerCase()), ix = k => head.indexOf(k);
+          if (ix('name') < 0 || ix('email') < 0) { out.innerHTML = '<p class="small" style="color:var(--rust)">The first row must name the columns: name, email, role.</p>'; return; }
+          const data = rows.slice(1).filter(r => r.some(c => c.trim())).map(r => ({ name: r[ix('name')] || '', email: r[ix('email')] || '', role: ix('role') >= 0 ? (r[ix('role')] || 'contributor').trim().toLowerCase() : 'contributor' }));
+          out.innerHTML = `<p class="small">${data.length} people found. <button class="btn btn-forest btn-sm" id="csvGo">Create ${data.length} logins</button></p>`;
+          $('#csvGo').onclick = async () => {
+            const b = $('#csvGo'); b.disabled = true;
+            try {
+              const r = await FR.api('/admin/users/import', { method: 'POST', body: { rows: data } });
+              const safe = v => { v = String(v); return /^[=+\-@\t\r]/.test(v) ? "'" + v : v; }; // a name that starts with = or + must not run as a spreadsheet formula
+              const csv = 'name,email,role,temporary_password\n' + r.created.map(c => [c.name, c.email, c.role, c.temporaryPassword].map(v => '"' + safe(v).replace(/"/g, '""') + '"').join(',')).join('\n');
+              out.innerHTML = `<p><b>${r.created.length} logins created.</b> ${r.failed.length ? r.failed.length + ' rows were skipped.' : ''}</p>${r.created.length ? `<button class="btn btn-forest btn-sm" id="csvDl">${ic('down', 2)}Download temporary passwords</button><p class="small" style="margin-top:6px;color:var(--muted)">This file is shown once. Share each password privately.</p>` : ''}${r.failed.length ? `<ul class="small" style="margin-top:10px">${r.failed.map(x => `<li>Line ${x.line}${x.email ? ' (' + esc(x.email) + ')' : ''}: ${esc(x.error)}</li>`).join('')}</ul>` : ''}`;
+              if ($('#csvDl')) $('#csvDl').onclick = () => FR.download('fungal-roots-new-logins.csv', csv, 'text/csv');
+            } catch (x) { b.disabled = false; FR.toast(x.message, 'alert'); }
+          };
+        };
+        body().onclick = async e => { const b = e.target.closest('[data-rv]'); if (!b) return; b.disabled = true; try { await FR.api('/admin/invites/' + b.dataset.rv, { method: 'DELETE' }); FR.toast('Invite revoked', 'check'); tabs.invites(); } catch (x) { b.disabled = false; FR.toast(x.message, 'alert'); } };
       },
       async species() {
         await FR.loadTaxa();
