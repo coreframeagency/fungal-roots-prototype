@@ -1580,3 +1580,10 @@ a.notice.ask-n b{display:inline-flex;gap:4px;align-items:center;white-space:nowr
 .switch-row>span:first-child{min-width:0;flex:1}
 .switch-row .t{min-width:0}
 .legal-body p{margin:0 0 16px;line-height:1.65}
+/* short phones (e.g. 360x640): keep the hero buttons above the tab bar on the first screen */
+@media (max-width:700px) and (max-height:760px){
+  .hero picture,.hero picture img{height:40svh}
+  .hero-ui{margin-top:26svh}
+  .hero-card h1{font-size:30px;margin:4px 0 6px}
+  .hero-card p{font-size:15px;margin-bottom:12px}
+}

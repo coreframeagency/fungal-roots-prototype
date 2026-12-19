@@ -8,6 +8,7 @@ import { config } from './config.js';
 import { q } from './db.js';
 import { hashPassword } from './security.js';
 import { seedContent } from './content.js';
+import { mountPages } from './pages.js';
 
 async function bootstrapAdmin() {
   const { rows } = await q('select count(*)::int n from users');
@@ -22,6 +23,7 @@ await bootstrapAdmin();
 await seedContent();
 
 const app = buildApp();
+mountPages(app);
 // One origin for web and API keeps cookies simple. The app shell uses bearer tokens.
 const web = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'web');
 if (existsSync(web)) {

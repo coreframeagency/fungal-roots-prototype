@@ -10,7 +10,9 @@
   FR.storyList = [];
   FR.storyCache = {};
   FR.storyBlocks = s => s.blocks || [];
-  FR.coverOf = s => s.cover || 'img/forest-floor.jpg';
+  // Uploaded images live on the API; the app shell runs on another origin, so prefix them.
+  FR.mediaURL = src => src && src.startsWith('/api/') ? FR.API_BASE + src : src;
+  FR.coverOf = s => FR.mediaURL(s.cover) || 'img/forest-floor.jpg';
   FR.minsOf = s => s.mins || Math.max(1, Math.round((s.words || FR.storyBlocks(s).map(b => b.text || '').join(' ').split(/\s+/).length) / 200));
   FR.loadStories = async () => {
     try { FR.storyList = (await FR.api('/stories' + (FR.st.role === 'staff' ? '?all=1' : ''))).stories; } catch (e) { FR.storyList = FR.storyList || []; }
@@ -32,9 +34,9 @@
     if (b.t === 'quote') return `<blockquote class="pull">${esc(b.text)}</blockquote>`;
     if (b.t === 'callout') return `<div class="warn" style="margin:28px 0">${ic('alert', 1.8)}<div>${para(b.text)}</div></div>`;
     if (b.t === 'hr') return `<div class="bhr" aria-hidden="true"><i></i><img src="img/mark-green.png" alt=""><i></i></div>`;
-    if (b.t === 'img') return b.src ? `<figure class="fig-b ${b.size || 'wide'}"><img src="${esc(b.src)}" alt="${esc(b.caption || '')}" loading="lazy">${b.caption ? `<figcaption>${esc(b.caption)}</figcaption>` : ''}</figure>` : '';
-    if (b.t === 'gallery') return (b.items || []).length ? `<div class="bgal n${Math.min(b.items.length, 4)}">${b.items.map(it => `<figure><img src="${esc(it.src)}" alt="${esc(it.caption || '')}" loading="lazy">${it.caption ? `<figcaption>${esc(it.caption)}</figcaption>` : ''}</figure>`).join('')}</div>` : '';
-    if (b.t === 'imgtext') return `<div class="bit ${b.side === 'right' ? 'r' : ''}">${b.src ? `<img src="${esc(b.src)}" alt="" loading="lazy">` : '<span></span>'}<p>${para(b.text || '')}</p></div>`;
+    if (b.t === 'img') return b.src ? `<figure class="fig-b ${b.size || 'wide'}"><img src="${esc(FR.mediaURL(b.src))}" alt="${esc(b.caption || '')}" loading="lazy">${b.caption ? `<figcaption>${esc(b.caption)}</figcaption>` : ''}</figure>` : '';
+    if (b.t === 'gallery') return (b.items || []).length ? `<div class="bgal n${Math.min(b.items.length, 4)}">${b.items.map(it => `<figure><img src="${esc(FR.mediaURL(it.src))}" alt="${esc(it.caption || '')}" loading="lazy">${it.caption ? `<figcaption>${esc(it.caption)}</figcaption>` : ''}</figure>`).join('')}</div>` : '';
+    if (b.t === 'imgtext') return `<div class="bit ${b.side === 'right' ? 'r' : ''}">${b.src ? `<img src="${esc(FR.mediaURL(b.src))}" alt="" loading="lazy">` : '<span></span>'}<p>${para(b.text || '')}</p></div>`;
     return '';
   }).join('');
 
@@ -139,10 +141,10 @@
       if (b.t === 'quote') body = ed('ce-q', 'A line worth pulling out', b.text);
       if (b.t === 'callout') body = `<div class="warn" style="margin:0">${ic('alert', 1.8)}${ed('ce-p', 'Important note, safety warning…', b.text)}</div>`;
       if (b.t === 'hr') body = `<div class="bhr" aria-hidden="true"><i></i><img src="img/mark-green.png" alt=""><i></i></div>`;
-      if (b.t === 'img') body = `${b.src ? `<figure class="bk-img"><img src="${esc(b.src)}" alt=""><button class="btn btn-glass btn-sm bk-rep" data-a="img">${ic('image')}Replace</button></figure>` : `<button class="updrop" data-a="img">${ic('image', 2)}<b>Add an image</b><span class="small">Upload or pick from the library</span></button>`}
+      if (b.t === 'img') body = `${b.src ? `<figure class="bk-img"><img src="${esc(FR.mediaURL(b.src))}" alt=""><button class="btn btn-glass btn-sm bk-rep" data-a="img">${ic('image')}Replace</button></figure>` : `<button class="updrop" data-a="img">${ic('image', 2)}<b>Add an image</b><span class="small">Upload or pick from the library</span></button>`}
         <div class="bk-row"><input class="input" data-f="caption" placeholder="Caption (optional)" value="${esc(b.caption || '')}"><div class="seg" role="group" aria-label="Image size">${[['inline', 'Text width'], ['wide', 'Wide'], ['full', 'Full bleed']].map(z => `<button data-size="${z[0]}" aria-pressed="${(b.size || 'wide') === z[0]}">${z[1]}</button>`).join('')}</div></div>`;
-      if (b.t === 'gallery') body = `<div class="bk-gal">${(b.items || []).map((it, k) => `<div class="bk-gi"><img src="${esc(it.src)}" alt=""><button class="bk-x" data-gk="${k}" aria-label="Remove image">${ic('x', 2)}</button><input class="input" data-gc="${k}" placeholder="Caption" value="${esc(it.caption || '')}"></div>`).join('')}<button class="updrop sm" data-a="gal">${ic('add', 2)}<b>Add images</b></button></div>`;
-      if (b.t === 'imgtext') body = `<div class="bk-it ${b.side === 'right' ? 'r' : ''}">${b.src ? `<figure class="bk-img"><img src="${esc(b.src)}" alt=""><button class="btn btn-glass btn-sm bk-rep" data-a="img">${ic('image')}Replace</button></figure>` : `<button class="updrop" data-a="img">${ic('image', 2)}<b>Add image</b></button>`}${ed('ce-p', 'Text beside the image', b.text)}</div>
+      if (b.t === 'gallery') body = `<div class="bk-gal">${(b.items || []).map((it, k) => `<div class="bk-gi"><img src="${esc(FR.mediaURL(it.src))}" alt=""><button class="bk-x" data-gk="${k}" aria-label="Remove image">${ic('x', 2)}</button><input class="input" data-gc="${k}" placeholder="Caption" value="${esc(it.caption || '')}"></div>`).join('')}<button class="updrop sm" data-a="gal">${ic('add', 2)}<b>Add images</b></button></div>`;
+      if (b.t === 'imgtext') body = `<div class="bk-it ${b.side === 'right' ? 'r' : ''}">${b.src ? `<figure class="bk-img"><img src="${esc(FR.mediaURL(b.src))}" alt=""><button class="btn btn-glass btn-sm bk-rep" data-a="img">${ic('image')}Replace</button></figure>` : `<button class="updrop" data-a="img">${ic('image', 2)}<b>Add image</b></button>`}${ed('ce-p', 'Text beside the image', b.text)}</div>
         <div class="bk-row"><span class="small">Image side</span><div class="seg" role="group"><button data-side="left" aria-pressed="${b.side !== 'right'}">Left</button><button data-side="right" aria-pressed="${b.side === 'right'}">Right</button></div></div>`;
       return `<div class="bk" data-i="${i}">${tools}${body}</div>`;
     };
@@ -153,7 +155,7 @@
           <span class="row" style="gap:8px"><div class="seg" role="group" aria-label="Mode"><button aria-pressed="${!preview}" data-m="edit">${ic('edit')}Edit</button><button aria-pressed="${preview}" data-m="prev">${ic('eye')}Preview</button></div>
           ${isPage ? '' : `<button class="btn ${s.status === 'draft' ? 'btn-ochre' : 'btn-line'} btn-sm" id="pubB">${s.status === 'draft' ? ic('globe', 2) + 'Publish' : ic('edit') + 'Move to drafts'}</button>`}</span></div></div>
         ${preview ? previewHTML() : `<div class="cms-ed">
-          <div class="cms-cover">${s.cover ? `<img src="${esc(s.cover)}" alt="">` : ''}<button class="btn btn-glass btn-sm" data-a="cover">${ic('image')}${s.cover ? 'Change cover' : 'Add cover image'}</button></div>
+          <div class="cms-cover">${s.cover ? `<img src="${esc(FR.mediaURL(s.cover))}" alt="">` : ''}<button class="btn btn-glass btn-sm" data-a="cover">${ic('image')}${s.cover ? 'Change cover' : 'Add cover image'}</button></div>
           <div class="cms-meta">${isPage ? `<span class="chip st-verified">${ic('globe', 2)}${esc(PAGE_LBL[id] || 'Site page')} · always published</span>` : `<input class="input cat" id="catIn" list="cats" value="${esc(s.cat || '')}" placeholder="Category" aria-label="Category"><datalist id="cats">${[...new Set(FR.allStories(true).map(x => x.cat).filter(Boolean))].map(c => `<option value="${esc(c)}">`).join('')}</datalist><span class="chip ${s.status === 'draft' ? 'st-draft' : 'st-verified'}">${s.status === 'draft' ? 'Draft' : 'Published'}</span>`}</div>
           ${isPage && /privacy|terms|delete/.test(id) ? `<p class="small" style="margin:0 0 16px">Write {{contact}} where the contact email should appear, and {{updated}} for the date of the last edit. Set the email in Users and logins › Settings.</p>` : ''}
           <div class="ce ce-title" contenteditable="true" id="tIn" data-ph="Story title">${esc(s.title || '')}</div>
@@ -163,7 +165,7 @@
         </div>`}`;
       bind();
     };
-    const previewHTML = () => `<section class="art-hero" style="margin-top:0">${s.cover ? `<img src="${esc(s.cover)}" alt="">` : ''}<div class="in">${s.cat && !isPage ? `<span class="chip" style="background:var(--ochre);color:var(--ochre-ink)">${esc(s.cat)}</span>` : ''}<h1 style="margin-top:16px">${esc(s.title || 'Untitled story')}</h1><p class="dek">${esc(s.dek || '')}</p></div></section><article class="band tight grain"><div class="wrap"><div class="prose">${FR.renderBlocks(s.blocks)}</div></div></article>`;
+    const previewHTML = () => `<section class="art-hero" style="margin-top:0">${s.cover ? `<img src="${esc(FR.mediaURL(s.cover))}" alt="">` : ''}<div class="in">${s.cat && !isPage ? `<span class="chip" style="background:var(--ochre);color:var(--ochre-ink)">${esc(s.cat)}</span>` : ''}<h1 style="margin-top:16px">${esc(s.title || 'Untitled story')}</h1><p class="dek">${esc(s.dek || '')}</p></div></section><article class="band tight grain"><div class="wrap"><div class="prose">${FR.renderBlocks(s.blocks)}</div></div></article>`;
     const text = el => el.innerText.replace(/ /g, ' ').replace(/\n{3,}/g, '\n\n').trim();
     const bind = () => {
       $$('.cms-bar .seg button').forEach(b => b.onclick = () => { preview = b.dataset.m === 'prev'; draw(); window.scrollTo(0, 0); });

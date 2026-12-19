@@ -1,0 +1,67 @@
+# Builds the Android app in GitHub's cloud (this needs Google's Android SDK, which GitHub runners already have).
+#  - Every run: a debug APK testers can install directly (Actions run page, "Artifacts").
+#  - When the signing secrets are set: a signed release AAB for the Play Console, plus a signed APK.
+# Secrets (repository Settings > Secrets and variables > Actions):
+#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+# Variable: API_BASE (the server the app talks to, e.g. https://fungalroots.com or the Render staging URL)
+name: Android app
+on:
+  workflow_dispatch:
+    inputs:
+      api_base:
+        description: Server the app talks to (https origin). Empty uses the API_BASE variable.
+        required: false
+  push:
+    branches: [main, feature/phase-1-backend]
+    paths: ['mobile/**', 'web/**', '.github/workflows/android.yml']
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults: { run: { working-directory: mobile } }
+    env:
+      API_BASE: ${{ inputs.api_base || vars.API_BASE || 'https://fungalroots.com' }}
+      VERSION_CODE: ${{ github.run_number }}
+      VERSION_NAME: 1.0.${{ github.run_number }}
+      HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: mobile/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: npm ci
+      - name: Copy the web platform into the app and point it at the server
+        run: npm run www
+      - run: npx cap sync android
+      - name: Debug APK (for testers)
+        working-directory: mobile/android
+        run: chmod +x gradlew && ./gradlew --no-daemon assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fungal-roots-debug-${{ env.VERSION_NAME }}
+          path: mobile/android/app/build/outputs/apk/debug/*.apk
+          retention-days: 30
+      - name: Signed release (Play Store)
+        if: ${{ env.HAS_KEY == 'true' }}
+        working-directory: mobile/android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.jks"
+          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
+          ./gradlew --no-daemon bundleRelease assembleRelease
+          rm -f "$RUNNER_TEMP/release.jks"
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('mobile/android/app/build/outputs/bundle/release/*.aab') != '' }}
+        with:
+          name: fungal-roots-release-${{ env.VERSION_NAME }}
+          path: |
+            mobile/android/app/build/outputs/bundle/release/*.aab
+            mobile/android/app/build/outputs/apk/release/*.apk
+          retention-days: 90

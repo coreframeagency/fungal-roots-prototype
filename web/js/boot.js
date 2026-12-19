@@ -8,8 +8,9 @@
     await Promise.all([FR.obsReady || FR.loadObs(), FR.loadStories()]);
     FR.booted = true;
     FR.route();
+    window.dispatchEvent(new Event('fr:booted'));
     // offline cache on the real site only (the Claude preview does not allow service workers)
-    try { if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|frame/.test(location.hostname)) navigator.serviceWorker.register('sw.js'); } catch (e) { }
+    try { if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.FR_NATIVE && !/claude|frame/.test(location.hostname)) navigator.serviceWorker.register('sw.js'); } catch (e) { }
     if (!FR.offline()) setTimeout(FR.syncOutbox, 1500);
   } catch (e) {
     console.error(e);
