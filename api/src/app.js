@@ -12,6 +12,9 @@ export function buildApp() {
   // Photos for identification are a few hundred KB; everything else is small.
   app.use('/api/identify', express.json({ limit: '1mb' }));
   app.use(/^\/api\/observations\/[^/]+\/photos$/, express.json({ limit: '1.2mb' }));
+  app.use('/api/admin/media', express.json({ limit: '1.4mb' }));
+  app.use(/^\/api\/admin\/content\/[^/]+$/, express.json({ limit: '600kb' }));
+  app.use(/^\/api\/observations\/[^/]+\/reply$/, express.json({ limit: '20kb' }));
   app.use(express.json({ limit: '100kb' }));
 
   // The app shell (Capacitor) calls from another origin, so the API allows a short list.

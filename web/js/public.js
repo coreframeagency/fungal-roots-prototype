@@ -7,17 +7,17 @@
   FR.seam = (from, to, flip, over) => `<div class="seam${flip ? ' flip' : ''}${over ? ' over' : ''}" style="--from:${from};--to:${to}" aria-hidden="true"><svg viewBox="0 0 1440 110" preserveAspectRatio="none"><path class="fill" d="M0 64C180 30 360 92 560 70S900 18 1100 44 1340 86 1440 58V110H0Z"/><path class="thread" pathLength="1" d="M0 52C180 18 360 80 560 58S900 6 1100 32 1340 74 1440 46"/></svg><span class="nodes"><i style="left:12%;top:38%"></i><i style="left:39%;top:56%"></i><i style="left:63%;top:22%"></i><i style="left:88%;top:52%"></i></span></div>`;
   FR.seamWatch = root => { try { const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('drawn'); io.unobserve(e.target); } }), { threshold: .4 }); root.querySelectorAll('.seam').forEach(x => io.observe(x)); FR.cleanup.push(() => io.disconnect()); } catch (e) { root.querySelectorAll('.seam').forEach(x => x.classList.add('drawn')); } };
   FR.footer = () => `<footer class="ft"><div class="wrap"><div class="cols">
-    <div><img src="img/logo-ivory.png" alt="Fungal Roots Sri Lanka" style="height:120px;width:auto;margin-bottom:18px"><p style="max-width:34ch;font-size:14.5px">A shared field record of the fungi of Sri Lanka, built by the people who find them.</p></div>
-    <div><h4>Explore</h4><a href="#explore">Sightings map</a><a href="#species">Species library</a><a href="#stories">Stories</a></div>
-    <div><h4>Take part</h4><a href="#record">Record a find</a><a href="#signin">Sign in</a><a href="#mine">My finds</a></div>
-    <div><h4>Organisation</h4><a href="#about">About</a><a href="#brand">Brand system</a><a href="#dashboard">Research portal</a></div>
-  </div><div class="disc"><span>Sightings are recorded by contributors and checked by the review team. Stories are placeholders until the project supplies its own.</span><span>District boundaries: geoBoundaries (CC BY 4.0). Never eat a wild mushroom based on a photo or AI suggestion.</span></div></div></footer>`;
+    <div><img src="img/logo-ivory.png" alt="Fungal Roots Sri Lanka" width="160" height="120" style="height:120px;width:auto;margin-bottom:16px"><p style="max-width:34ch;font-size:15px">A shared field record of the fungi of Sri Lanka, built by the people who find them.</p>${FR.site.contact ? `<p style="margin-top:16px"><a class="ft-mail" href="mailto:${esc(FR.site.contact)}">${ic('mail')}${esc(FR.site.contact)}</a></p>` : ''}</div>
+    <div><h4>Explore</h4><a href="#explore">Sightings map</a><a href="#species">Species library</a><a href="#stories">Stories</a><a href="#compare">Compare districts</a></div>
+    <div><h4>Take part</h4><a href="#record">Record a find</a>${FR.me ? `<a href="#mine">My finds</a><a href="#profile">Profile</a>` : `<a href="#signin">Sign in</a>`}</div>
+    <div><h4>Fungal Roots</h4><a href="#about">About</a><a href="#page-privacy">Privacy policy</a><a href="#page-terms">Terms of use</a><a href="#page-delete-account">Delete your account</a></div>
+  </div><div class="disc"><span>Sightings are recorded by contributors and checked by the review team. Never eat a wild mushroom based on a photo or an AI suggestion.</span><span>District boundaries: geoBoundaries (CC BY 4.0). © ${new Date().getFullYear()} Fungal Roots Sri Lanka.</span></div></div></footer>`;
 
   /* ---------------- HOME ---------------- */
   V.home = (app) => {
     const all = FR.allObs(); const dists = new Set(all.map(o => o.district)); const ver = all.filter(o => o.status === 'verified').length;
     const latest = all.slice(0, 10);
-    const stAll = FR.allStories(); const sid = k => stAll.find(x => x.id === k) || stAll[0]; const st = [sid('monsoon'), sid('slime'), sid('safety'), sid('underside'), sid('moss')];
+    const st = FR.allStories().slice(0, 3);
     app.innerHTML = `
     <section class="hero" id="hero">${FR.bannerHTML()}
       <picture><img src="img/hero-final.webp" alt="Fungal Roots Sri Lanka logo over moss-covered rocks" fetchpriority="high"></picture>
@@ -67,13 +67,13 @@
     </div></section>
     ${FR.seam('var(--ivory)', 'var(--forest)', true)}
 
-    <section class="band"><div class="wrap">
+    ${st.length ? `<section class="band"><div class="wrap">
       <div class="between" style="margin-bottom:28px"><h2>Stories</h2><a class="btn btn-line btn-sm" href="#stories">All stories ${ic('ar')}</a></div>
       <div class="ed-grid">
-        ${storyCard(st[1], 's-1 big')}
-        <div class="s-stack">${storyCard(st[4], '')}${storyCard(st[3], '')}</div>
+        ${storyCard(st[0], 's-1 big')}
+        ${st.length > 1 ? `<div class="s-stack">${st.slice(1).map(x => storyCard(x, '')).join('')}</div>` : ''}
       </div>
-    </div></section>
+    </div></section>` : ''}
 
     <section class="band tight"><div class="wrap"><div class="warn" style="padding:22px 24px">${ic('alert', 1.8)}<div><b style="font-size:18px;display:block;margin-bottom:4px">Look, photograph, never taste.</b>Photo identification, AI or expert, cannot tell you a wild mushroom is safe to eat.</div></div></div></section>
     ${FR.seam('var(--ivory)', '#0a1d13')}${FR.footer()}`;
@@ -89,7 +89,7 @@
   };
   function count(list, k) { const c = {}; list.forEach(o => c[o[k]] = (c[o[k]] || 0) + 1); return c; }
   FR.count = count;
-  function storyCard(s, cls) { return `<a class="story ${cls.replace('big', '').trim()} ${cls.includes('big') ? 'big' : ''}" href="#story-${s.id}"><img src="${esc(FR.coverOf(s))}" alt="" loading="lazy"><div class="in"><span class="cat">${esc(s.cat)}</span><h3>${esc(s.title)}</h3>${cls.includes('big') ? `<p>${esc(s.dek)}</p>` : ''}</div></a>`; }
+  function storyCard(s, cls) { return `<a class="story ${cls.replace('big', '').trim()} ${cls.includes('big') ? 'big' : ''}" href="#story-${esc(s.id)}"><img src="${esc(FR.coverOf(s))}" alt="" loading="lazy"><div class="in">${s.cat ? `<span class="cat">${esc(s.cat)}</span>` : ''}<h3>${esc(s.title)}</h3>${cls.includes('big') ? `<p>${esc(s.dek)}</p>` : ''}</div></a>`; }
 
   /* ---------------- EXPLORE ---------------- */
   V.explore = (app) => {
@@ -335,7 +335,7 @@
             <div><span>${ic('cal')} Observed</span><strong>${FR.fmtD(o.date)}</strong></div>
             <div><span>${ic('tree')} Growing on</span><strong>${esc(o.substrate || 'Not recorded')}</strong></div>
           </div>
-          <p class="obsh-note">${esc(o.notes || 'A field observation awaiting a closer look at its features and habitat.')}</p>
+          ${o.notes ? `<p class="obsh-note">${esc(o.notes)}</p>` : ''}
           <div class="obsh-actions"><a class="btn btn-ochre" href="#record">${ic('plus', 2)} Record your own find</a>${o.sp ? `<a class="btn btn-glass" href="#sp-${esc(o.sp)}">${ic('mush')} Species profile</a>` : ''}</div>
         </div>
         <div class="obsh-media">
@@ -352,8 +352,8 @@
         <div class="row" style="margin-bottom:14px"><span class="small">IDENTIFICATION STATUS</span></div>
         <h2 class="taxon" style="font-size:clamp(30px,3.5vw,48px)">What we know so far</h2>
         <div class="idcmp">
-          <div class="idbox exp"><h4>${ic('shield', 2)}Expert identification</h4>${ver ? `<b>${esc(FR.spName(o.sp))}</b><div class="small">Verified by ${esc(o.rev || 'the review team')}</div>` : `<b style="font-style:normal;font-size:19px;color:var(--muted)">Pending</b><div class="small">${o.status === 'evidence' ? esc(o.note || 'More photos requested') : 'Waiting for the review team'}</div>`}</div>
-          <div class="idbox ai"><h4>${ic('spark', 2)}AI suggestion · not verified</h4><b>${esc(o.ai && o.ai[0] ? FR.spName(o.ai[0]) : 'No suggestion')}</b><div class="small">${o.ai && o.ai[0] ? (FR.CONF[o.conf] || '') + '. Also considered: ' + ((o.ai || []).slice(1).map(FR.spName).map(esc).join(', ') || '—') : 'No computer suggestion was made for this record.'}</div></div>
+          <div class="idbox exp"><h4>${ic('shield', 2)}Expert identification</h4>${ver ? `<b>${esc(FR.spName(o.sp))}</b><div class="small">Verified by ${esc(o.rev || 'the review team')}</div>` : `<b style="font-style:normal;font-size:19px;color:var(--muted)">Pending</b><div class="small">${o.status === 'evidence' ? 'More photos requested' : o.status === 'needs_info' ? 'The review team asked a question' : 'Waiting for the review team'}</div>`}</div>
+          ${o.ai && o.ai[0] ? `<div class="idbox ai"><h4>${ic('spark', 2)}AI suggestion · not verified</h4><b>${esc(FR.spName(o.ai[0]))}</b><div class="small">${(FR.CONF[o.conf] || '') + ((o.ai || []).length > 1 ? '. Also considered: ' + o.ai.slice(1).map(FR.spName).map(esc).join(', ') : '')}</div></div>` : ''}
         </div>
         <dl class="facts">
           <div>${ic('cal')}<dt>Observed</dt><dd>${FR.fmtD(o.date)}</dd></div>
@@ -363,14 +363,17 @@
           <div>${ic('gps')}<dt>GPS accuracy</dt><dd>${o.acc ? '±' + esc(o.acc) + ' m' : 'Not recorded'}</dd></div>
           <div>${ic('user')}<dt>Observed by</dt><dd>${esc(o.by || 'Contributor')}</dd></div>
         </dl>
-        ${o.notes ? `<p><b>Notes:</b> ${esc(o.notes)}</p>` : ''}
-        <div class="row"><button class="btn btn-line" id="sv" aria-pressed="${saved}">${ic('save')}${saved ? 'Saved' : 'Save'}</button><button class="btn btn-line" id="sh">${ic('share')}Copy link</button><button class="btn btn-line" id="scard">${ic('cards')}Share card</button><a class="btn btn-ochre" href="#record">${ic('plus', 2)}Record your own find</a></div>
+        ${o.mine && ['evidence', 'needs_info'].includes(o.status) ? `<div class="askbox" id="askbox"><h3>${ic(o.status === 'evidence' ? 'camera' : 'info', 2)}${o.status === 'evidence' ? 'The review team asked for more photos' : 'The review team asked a question'}</h3>
+          ${o.note ? `<p class="ask-q">${esc(o.note)}</p>` : ''}
+          <div class="row" style="gap:8px">${o.photos.length < 4 ? `<button class="btn btn-forest" id="askPh">${ic('camera', 2)}Add a photo</button>` : ''}<button class="btn btn-line" id="askAns">${ic('edit')}Write an answer</button></div>
+          <input type="file" id="askIn" accept="image/*" hidden><p class="small" style="margin:12px 0 0">Your record goes back to the review queue as soon as you reply.</p></div>` : ''}
+        <div class="row"><button class="btn btn-line" id="sv" aria-pressed="${saved}">${ic('save')}${saved ? 'Saved' : 'Save'}</button><button class="btn btn-line" id="sh">${ic('share')}Copy link</button><button class="btn btn-line" id="scard">${ic('cards')}Share card</button></div>
         ${s.toxic || sAI.toxic ? `<div class="warn" style="margin-top:22px">${ic('alert', 1.8)}<div>This group includes toxic species. Never handle or eat based on a photo.</div></div>` : ''}
         <h3 style="margin:40px 0 4px">Record history</h3>
         <ol class="timeline">
           <li class="done"><i>${ic('check', 2.4)}</i><div>Submitted with ${ph.length} photo${ph.length > 1 ? 's' : ''}<small>${FR.fmtD(o.date)} · ${esc(o.by)}</small></div></li>
-          ${o.ai && o.ai[0] ? `<li class="ai"><i>${ic('spark', 2)}</i><div>Computer suggestion: <i>${esc(FR.spName(o.ai[0]))}</i><small>Provisional, not verified · ${FR.CONF[o.conf] || ''}</small></div></li>` : ''}
-          <li class="${ver ? 'done' : ''}"><i>${ic(ver ? 'check' : o.status === 'evidence' ? 'camera' : 'clock', 2.2)}</i><div>${ver ? `Verified as <i>${esc(FR.spName(o.sp))}</i>` : o.status === 'evidence' ? 'More evidence requested' : 'Awaiting expert review'}<small>${ver ? 'By ' + esc(o.rev || 'review team') : o.note ? esc(o.note) : 'Fungal Roots review team'}</small></div></li>
+          ${o.ai && o.ai[0] ? `<li class="ai"><i>${ic('spark', 2)}</i><div>Computer suggestion: <em class="tx">${esc(FR.spName(o.ai[0]))}</em><small>Provisional, not verified · ${FR.CONF[o.conf] || ''}</small></div></li>` : ''}
+          <li class="${ver ? 'done' : ''}"><i>${ic(ver ? 'check' : o.status === 'evidence' ? 'camera' : 'clock', 2.2)}</i><div>${ver ? `Verified as <em class="tx">${esc(FR.spName(o.sp))}</em>` : o.status === 'evidence' ? 'More photos requested' : o.status === 'needs_info' ? 'Question from the review team' : o.status === 'duplicate' ? 'Marked as a duplicate' : o.status === 'rejected' ? 'Marked as not a fungus' : 'Awaiting expert review'}<small>${ver ? 'By ' + esc(o.rev || 'review team') : o.note ? esc(o.note) : 'Fungal Roots review team'}</small></div></li>
         </ol>
       </div>
       <aside><div class="side-card">
@@ -393,6 +396,20 @@
     $('#sv').onclick = e => { const i = FR.st.saved.indexOf(o.id); if (i >= 0) FR.st.saved.splice(i, 1); else FR.st.saved.push(o.id); FR.save(); const on = i < 0; e.currentTarget.innerHTML = ic('save') + (on ? 'Saved' : 'Save'); FR.toast(on ? 'Saved to My finds' : 'Removed from saved', 'save'); };
     $('#sh').onclick = () => FR.copy(location.href, 'Link copied');
     $('#scard').onclick = () => FR.openShare(o);
+    if ($('#askAns')) $('#askAns').onclick = () => FR.dialog(`<h3>Answer the review team</h3>${o.note ? `<p class="small">${esc(o.note)}</p>` : ''}
+      <div class="field" style="margin-top:12px"><label for="anT">Your answer</label><textarea class="input" id="anT" rows="4" maxlength="600"></textarea></div>
+      <div class="field"><label for="anS">What it was growing on (optional)</label><input class="input" id="anS" maxlength="60" value="${esc(o.substrate || '')}"></div>
+      <p class="small" id="anE" role="alert" style="color:var(--rust);min-height:20px;margin:0 0 8px"></p>
+      <div class="row" style="justify-content:flex-end;gap:8px"><button class="btn btn-line" data-close>Cancel</button><button class="btn btn-forest" id="anGo">Send answer</button></div>`, box => {
+      box.querySelector('#anT').focus();
+      box.querySelector('#anGo').onclick = async () => { const b = box.querySelector('#anGo'); b.disabled = true;
+        try { await FR.api('/observations/' + encodeURIComponent(o.id) + '/reply', { method: 'POST', body: { text: box.querySelector('#anT').value, substrate: box.querySelector('#anS').value } }); FR.closeDlg(); FR.toast('Sent. Your find is back in the review queue.', 'check'); await FR.fetchObs(o.id); FR.keepScroll = true; FR.route(); }
+        catch (x) { box.querySelector('#anE').textContent = x.message; b.disabled = false; } };
+    });
+    if ($('#askPh')) { const fi = $('#askIn'); $('#askPh').onclick = () => { fi.value = ''; fi.click(); };
+      fi.onchange = async () => { const f = fi.files[0]; if (!f || !/^image\//.test(f.type)) return FR.toast('That file is not an image.', 'alert'); const b = $('#askPh'); b.disabled = true; b.innerHTML = '<span class="spin"></span>Sending';
+        try { const src = await new Promise((ok, no) => { const rd = new FileReader(); rd.onload = () => ok(rd.result); rd.onerror = no; rd.readAsDataURL(f); }); await FR.uploadPhoto(o.id, src, 'extra'); FR.toast('Photo added. Your find is back in the review queue.', 'check'); await FR.fetchObs(o.id); FR.keepScroll = true; FR.route(); }
+        catch (x) { FR.toast(x.message || 'The photo could not be sent.', 'alert'); b.disabled = false; b.innerHTML = ic('camera', 2) + 'Add a photo'; } }; }
   };
 
   /* ---------------- SPECIES ---------------- */
@@ -471,12 +488,13 @@
   };
 
   /* ---------------- STORIES ---------------- */
-  V.stories = (app) => {
+  V.stories = async (app) => {
     FR.title = 'Stories';
+    await FR.loadStories(); if (location.hash.slice(1) !== 'stories') return;
     const S = FR.allStories(); const cats = ['All'].concat([...new Set(S.map(s => s.cat).filter(Boolean))]);
     app.innerHTML = `<section class="page-top grain paper" style="padding-bottom:36px"><div class="wrap">
       <h1 class="masthead" style="margin:0 0 12px">Stories</h1>
-      <p class="lede" style="margin-bottom:24px">Field notes, safety and how-tos. <span class="demo">Example stories</span></p>
+      <p class="lede" style="margin-bottom:24px">Field notes, safety and how-tos from the Fungal Roots team.</p>
       <div class="pills" id="cats">${cats.map((c, i) => `<button class="pill${i ? '' : ' on'}" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>
     </div></section>
     <section class="band tight"><div class="wrap"><div class="ed-grid" id="sgrid"></div></div></section>${FR.footer()}`;
@@ -486,32 +504,50 @@
       $('#sgrid').innerHTML = list.map((s, i) => storyCard(s, list.length > 2 ? (i === 0 ? 's-1 big' : cls[Math.min(i, 5)]) : 's-2')).join('').replace('class="story s-2 "', 'class="story s-2 " style="grid-column:span 5"');
     };
     $$('#cats .pill').forEach(b => b.onclick = () => { $$('#cats .pill').forEach(x => x.classList.toggle('on', x === b)); draw(b.dataset.c); });
+    if (!S.length) { $('#sgrid').innerHTML = `<div class="empty" style="grid-column:1/-1;padding:48px">${ic('book')}<b>No stories yet</b>The team publishes field notes and how-tos here.</div>`; return; }
     draw('All');
   };
-  V.story = (app, id) => {
-    const s = FR.getStory(id); if (!s || (s.status === 'draft' && FR.st.role !== 'staff')) { location.hash = 'stories'; return; }
+  V.story = async (app, id) => {
+    app.innerHTML = `<section class="art-hero"><div class="in"><div class="shimmer" style="height:120px;max-width:640px"></div></div></section>`;
+    let s; try { s = await FR.getContent(id); } catch (e) { s = null; }
+    if (location.hash.slice(1) !== 'story-' + id) return;
+    if (!s || s.kind !== 'story') { FR.views.notfound(app); return; }
     FR.title = s.title;
     const next = FR.allStories().filter(x => x.id !== id).slice(0, 3);
-    const body = [FR.renderBlocks(FR.storyBlocks(s))];
-    app.innerHTML = `<section class="art-hero" id="hero"><img src="${esc(FR.coverOf(s))}" alt=""><div class="in"><span class="story" style="all:unset"><span class="chip" style="background:var(--ochre);color:var(--ochre-ink)">${esc(s.cat)}</span></span><h1 style="margin-top:16px">${esc(s.title)}</h1><p class="dek">${esc(s.dek)}</p></div></section>
+    app.innerHTML = `<section class="art-hero" id="hero"><img src="${esc(FR.coverOf(s))}" alt=""><div class="in">${s.cat ? `<span class="chip" style="background:var(--ochre);color:var(--ochre-ink)">${esc(s.cat)}</span>` : ''}<h1 style="margin-top:16px">${esc(s.title)}</h1>${s.dek ? `<p class="dek">${esc(s.dek)}</p>` : ''}</div></section>
     <article class="band tight grain"><div class="wrap"><div class="prose">
-      <div class="byline"><span class="demo">Example story</span><span>${s.mins || Math.max(1, Math.round(FR.storyBlocks(s).map(b => b.text || '').join(' ').split(/\s+/).length / 200))} min read</span>${FR.st.role === 'staff' ? `<a class="btn btn-line btn-sm" href="#cmse-${s.id}">${ic('edit')}Edit</a>` : ''}<button class="btn btn-line btn-sm" id="shs" style="margin-left:auto">${ic('share')}Share</button></div>
-      ${body.join('')}
+      <div class="byline">${s.status === 'draft' ? '<span class="chip st-draft">Draft, only staff can see this</span>' : ''}<span>${FR.minsOf(s)} min read</span>${s.published ? `<span>${new Date(s.published).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</span>` : ''}${FR.st.role === 'staff' ? `<a class="btn btn-line btn-sm" href="#cmse-${esc(s.id)}">${ic('edit')}Edit</a>` : ''}<button class="btn btn-line btn-sm" id="shs" style="margin-left:auto">${ic('share')}Share</button></div>
+      ${FR.renderBlocks(FR.storyBlocks(s))}
       <div class="warn" style="margin-top:40px">${ic('alert', 1.8)}<div>Never eat a wild mushroom based on a photo, an app or an AI suggestion.</div></div>
     </div></div></article>
-    <section class="band tight on-dark"><div class="wrap"><h2 style="margin-bottom:22px">Keep reading</h2><div class="ed-grid">${next.map(x => storyCard(x, 's-4')).join('')}</div></div></section>${FR.footer()}`;
+    ${next.length ? `<section class="band tight on-dark"><div class="wrap"><h2 style="margin-bottom:24px">Keep reading</h2><div class="ed-grid">${next.map(x => storyCard(x, 's-4')).join('')}</div></div></section>` : ''}${FR.footer()}`;
     FR.heroEl = $('#hero');
-    $('#shs').onclick = () => FR.copy(location.href, 'Link copied');
+    $('#shs').onclick = () => navigator.share ? navigator.share({ title: s.title, url: location.href }).catch(() => { }) : FR.copy(location.href, 'Link copied');
+  };
+
+  /* ---------------- SITE PAGES: privacy, terms, account deletion ---------------- */
+  V.page = async (app, id) => {
+    app.innerHTML = `<section class="page-top grain paper" style="min-height:60svh"><div class="wrap"><div class="shimmer" style="height:220px;max-width:720px"></div></div></section>`;
+    let s; try { s = await FR.getContent(id); } catch (e) { s = null; }
+    if (location.hash.slice(1) !== 'page-' + id) return;
+    if (!s || s.kind !== 'page' || id === 'about') { if (s && id === 'about') location.replace('#about'); else FR.views.notfound(app); return; }
+    FR.title = s.title;
+    app.innerHTML = `<section class="page-top grain paper legal"><div class="wrap"><div class="prose">
+      <h1 class="masthead" style="margin:0 0 16px;font-size:clamp(40px,6vw,72px)">${esc(s.title)}</h1>${s.dek ? `<p class="lede nodc" style="margin-bottom:8px">${esc(s.dek)}</p>` : ''}
+      ${FR.st.role === 'staff' ? `<p style="margin:16px 0 0"><a class="btn btn-line btn-sm" href="#cmse-${esc(id)}">${ic('edit')}Edit this page</a></p>` : ''}
+      <div class="legal-body">${FR.renderBlocks(FR.storyBlocks(s))}</div>
+      ${id === 'delete-account' ? `<p style="margin-top:32px"><a class="btn btn-forest" href="${FR.me ? '#profile' : '#signin'}">${ic('user', 2)}${FR.me ? 'Open my profile' : 'Sign in to delete'}</a></p>` : ''}
+    </div></div></section>${FR.footer()}`;
   };
 
   /* ---------------- ABOUT ---------------- */
-  V.about = (app) => {
+  V.about = async (app) => {
     FR.title = 'About';
-    app.innerHTML = `<section class="art-hero" id="hero"><img src="img/land-knuckles.jpg" alt="Forested peaks of the Knuckles range"><div class="in"><span class="demo dk">Placeholder copy</span><h1 style="margin-top:14px">About Fungal Roots</h1><p class="dek">A shared record of where fungi grow in Sri Lanka.</p></div></section>
-    <section class="band grain paper"><div class="wrap" style="display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,5vw,80px)">
-      <h2>What this platform is for</h2>
-      <div><p class="lede" style="max-width:none">A place for anyone in Sri Lanka to record the fungi they find, and for the Fungal Roots team to verify those records and turn them into shared knowledge.</p><p class="small">Example text. Fungal Roots will replace this with its own mission, history and partners.</p></div>
-    </div></section>
+    let pg = null; try { pg = await FR.getContent('about'); } catch (e) { }
+    if (location.hash.slice(1) !== 'about') return;
+    pg = pg || { title: 'About Fungal Roots', dek: 'A shared record of where fungi grow in Sri Lanka.', blocks: [] };
+    app.innerHTML = `<section class="art-hero" id="hero"><img src="${esc(pg.cover || 'img/land-knuckles.jpg')}" alt="Forested peaks of the Knuckles range"><div class="in"><h1>${esc(pg.title)}</h1>${pg.dek ? `<p class="dek">${esc(pg.dek)}</p>` : ''}</div></section>
+    <section class="band grain paper"><div class="wrap"><div class="prose about-body">${FR.renderBlocks(FR.storyBlocks(pg))}${FR.st.role === 'staff' ? `<p style="margin-top:24px"><a class="btn btn-line btn-sm" href="#cmse-about">${ic('edit')}Edit this page</a></p>` : ''}</div></div></section>
     <section class="band tight"><div class="wrap">
       <h2 style="margin-bottom:24px">How a record travels</h2>
       <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
@@ -520,7 +556,7 @@
     </div></section>
     <section class="band tight"><div class="wrap"><div class="bento">
       <div class="tile t-a"><div class="ph"><img src="img/rainforest.jpg" alt="" loading="lazy"></div><div class="txt glass-d"><h3>Record finds</h3><p>Anyone with a phone can contribute.</p></div></div>
-      <div class="tile t-b"><div class="ph"><img src="img/forest-steps.jpg" alt="" loading="lazy"></div><div class="txt glass-d"><h3>Join fieldwork</h3><p>Example: guided forest walks after the rains.</p></div></div>
+      <div class="tile t-b"><div class="ph"><img src="img/forest-steps.jpg" alt="" loading="lazy"></div><div class="txt glass-d"><h3>Join fieldwork</h3><p>Walks and surveys run by the Fungal Roots team.</p></div></div>
       <div class="tile t-c"><div class="ph"><img src="img/spore-print.jpg" alt="" loading="lazy"></div><div class="txt glass-d"><h3>Share expertise</h3><p>Help review and teach.</p></div></div>
     </div></div></section>
     <section class="band on-dark"><div class="wrap" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:28px">

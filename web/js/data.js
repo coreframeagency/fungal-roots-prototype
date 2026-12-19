@@ -44,10 +44,14 @@
   };
   // Signing in or out changes what the server shows, so reload the records and redraw the screen.
   const applyUser = FR.applyUser;
+  FR.prefs = null;
+  FR.loadPrefs = async () => { if (!FR.me) { FR.prefs = null; return; } try { FR.prefs = (await FR.api('/me/prefs')).prefs; } catch (e) { } };
   FR.applyUser = u => {
     const was = FR.me && FR.me.id;
     applyUser(u);
     if (!u) { try { localStorage.removeItem(CACHE); } catch (e) { } }
+    FR.loadPrefs();
+    if (FR.booted && FR.loadStories) FR.loadStories();
     FR.obsReady = FR.loadObs().then(ok => {
       if (FR.booted && ((u && u.id) !== was) && !/^#(record|password|signin|ai-|sent-)/.test(location.hash)) { FR.keepScroll = true; FR.route(); }
       return ok;

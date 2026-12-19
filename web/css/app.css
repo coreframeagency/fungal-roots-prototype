@@ -317,7 +317,7 @@ select{appearance:none;-webkit-appearance:none;background-image:url("data:image/
 [aria-checked=true] .sw{background:var(--moss-2)}
 [aria-checked=true] .sw::after{transform:translateX(18px)}
 .light-sw .sw{background:rgba(19,32,25,.18)}
-.light-sw [aria-checked=true] .sw{background:var(--forest)}
+.light-sw[aria-checked=true] .sw,.light-sw [aria-checked=true] .sw{background:var(--forest)}
 .zoom{display:grid;border-radius:16px;overflow:hidden}
 .zoom button{width:48px;height:46px;border:0;background:transparent;color:inherit;display:grid;place-items:center}
 .zoom button+button{border-top:1px solid rgba(255,255,255,.14)}
@@ -1488,3 +1488,95 @@ body.camfs-on{overflow:hidden}
 input[type=file]{width:100%;font:inherit;color:var(--muted);padding:8px;border:1px dashed var(--line);border-radius:var(--r);background:#fffdf6}
 input[type=file]::file-selector-button{font:inherit;font-weight:600;margin-right:16px;padding:8px 16px;min-height:40px;border:1px solid var(--forest);border-radius:999px;background:transparent;color:var(--forest);cursor:pointer}
 input[type=file]::file-selector-button:hover{background:var(--forest);color:#fff}
+
+/* ===== launch audit fixes (Dec 2026) ===== */
+/* pages that end in the footer: the footer already clears the tab bar, so no cream strip under it */
+@media (max-width:860px){body:has(footer.ft){padding-bottom:0}}
+@media (max-width:860px){.sent{min-height:calc(100svh - var(--tabh));padding-bottom:calc(var(--tabh) + 24px)}}
+/* footer: readable tap targets, contact line */
+footer.ft a{min-height:40px;display:flex;align-items:center;padding:0}
+footer.ft .ft-mail{display:inline-flex;gap:8px;opacity:1;color:var(--ochre-2)}
+footer.ft .ft-mail svg{width:18px;height:18px}
+/* sighting page */
+.obsh-facts span{font-size:12px}
+.obsh-back{min-height:40px;padding:8px 0}
+em.tx{font-family:var(--serif);font-style:italic;font-size:1.06em}
+.timeline em.tx{display:inline;background:none;width:auto;height:auto}
+.askbox{margin:24px 0;padding:24px;border-radius:var(--r);background:#f7e3d6;border:1px solid rgba(162,79,44,.25)}
+.askbox h3{display:flex;gap:8px;align-items:center;font-size:19px;margin:0 0 8px;color:#7a3518}
+.askbox .ask-q{margin:0 0 16px;font-size:16px}
+a.notice.ask-n{display:flex;gap:8px;align-items:center;margin:-4px 0 8px;background:#f5dccf;color:#8a3d1d;text-decoration:none;min-height:44px}
+a.notice.ask-n span{flex:1;min-width:0}
+a.notice.ask-n b{display:inline-flex;gap:4px;align-items:center;white-space:nowrap}
+/* review screen: four actions in a 2x2 grid, one column on narrow phones */
+.rv-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rv-acts .btn{min-width:0;white-space:normal;line-height:1.2;padding-left:12px;padding-right:12px}
+@media (max-width:340px){.rv-acts{grid-template-columns:1fr}}
+@media (hover:none){.kbd-tip{display:none}}
+/* review queue rows on phones: checkbox, photo, details */
+.qid{font-variant-numeric:tabular-nums}
+.qmeta{display:none;margin-top:4px}
+@media (max-width:760px){
+  .qtab tr{grid-template-columns:32px 56px minmax(0,1fr);align-items:start}
+  .qtab td.ck{grid-row:span 4;padding-top:16px}
+  .qtab td:first-child{grid-row:span 4}
+  .qtab td:nth-child(2){grid-row:span 4}
+  .qtab td:nth-child(n+3){grid-column:3}
+  .qtab .qmeta{display:block}
+}
+/* users and logins: cards below desktop width */
+@media (max-width:1100px){
+  .utab thead{display:none}
+  .utab tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 16px;padding:16px;border-bottom:1px solid var(--line);align-items:center}
+  .utab td{border:0;padding:0;display:block}
+  .utab td:first-child{grid-column:1;grid-row:auto}
+  .utab td:nth-child(2){grid-column:2}
+  .utab td.hm{display:none}
+  .utab td:last-child{grid-column:1 / -1}
+  .utab .acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-start}
+  .utab .acts .btn{flex:0 0 auto}
+  .utab .person span{min-width:0}
+  .utab .person small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+}
+@media (max-width:520px){.utab tr{grid-template-columns:minmax(0,1fr)}.utab td:nth-child(2){grid-column:1}.utab .acts .btn{flex:1 1 auto}}
+/* research dashboard: the source switch wraps instead of squeezing */
+#dS{flex-wrap:wrap;height:auto}
+#dS button{white-space:nowrap}
+@media (max-width:520px){#dS{display:grid;grid-template-columns:1fr;border-radius:18px}#dS button{justify-content:flex-start}}
+/* blog editor list and site pages */
+.cms-h{display:flex;gap:12px;align-items:baseline;font-size:clamp(24px,2.6vw,32px);margin:32px 0 16px}
+.cms-h .small{font-family:var(--sans);font-size:14px;color:var(--muted)}
+.cms-row .ph.ico{display:grid;place-items:center;background:var(--sage-3);color:var(--forest)}
+.cms-row .ph.ico svg{width:24px;height:24px}
+.cms-acts{gap:8px;flex-wrap:nowrap}
+.legal .prose{max-width:720px}
+.legal-body{margin-top:32px}
+.legal-body h2{font-size:clamp(22px,2.4vw,28px);margin:40px 0 8px}
+.legal-body p{white-space:normal}
+.about-body h2{font-size:clamp(28px,3.2vw,40px);margin:0 0 16px}
+.about-body h2:not(:first-child){margin-top:40px}
+.rep-h1{font-family:var(--serif);font-size:clamp(32px,4vw,48px);line-height:1.05;margin:10px 0 8px;color:var(--ink)}
+.sform-disclaimer.small-links{margin-top:8px}
+.sform-disclaimer.small-links a{color:inherit}
+/* record flow: the helper line stays above the sticky button */
+.flow-bar{margin-top:16px}
+
+/* admin tabs scroll sideways on small screens: fade the edge so it reads as scrollable */
+@media (max-width:900px){.atabs{-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:32px}}
+
+/* top nav: overflow links go into More */
+.tabs a.ov,.tabs .sep.ov{display:none}
+.tabs .more{position:relative;flex:none}
+.tabs .more-b{display:inline-flex;align-items:center;gap:4px;height:40px;padding:0 12px;border:0;background:none;border-radius:999px;font:inherit;font-size:13px;font-weight:500;color:inherit;opacity:.86;cursor:pointer;position:relative;z-index:1}
+.tabs .more-b svg{width:14px;height:14px}
+.tabs .more-b.cur{opacity:1;color:#fff}
+.tabs .more-m{display:none;position:fixed;margin-top:8px;min-width:200px;padding:8px;border-radius:16px;background:var(--ivory);color:var(--ink);box-shadow:0 24px 48px -16px rgba(0,0,0,.35),0 0 0 1px var(--line);z-index:60}
+.tabs .more.open .more-m{display:grid;gap:2px}
+.tabs .more-m a{display:flex;gap:8px;align-items:center;height:44px;padding:0 12px;border-radius:10px;color:var(--ink);opacity:1}
+.tabs .more-m a svg{display:inline;width:16px;height:16px}
+.tabs .more-m a:hover,.tabs .more-m a[aria-current=page]{background:var(--sage-3)}
+@media (max-width:1080px){.tabs{overflow:visible;-webkit-mask-image:none;mask-image:none}}
+@media (min-width:701px) and (max-width:900px){.tabs{-webkit-mask-image:none;mask-image:none}}
+.switch-row>span:first-child{min-width:0;flex:1}
+.switch-row .t{min-width:0}
+.legal-body p{margin:0 0 16px;line-height:1.65}

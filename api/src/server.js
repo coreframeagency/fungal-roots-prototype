@@ -7,6 +7,7 @@ import { migrate } from './migrate.js';
 import { config } from './config.js';
 import { q } from './db.js';
 import { hashPassword } from './security.js';
+import { seedContent } from './content.js';
 
 async function bootstrapAdmin() {
   const { rows } = await q('select count(*)::int n from users');
@@ -18,6 +19,7 @@ async function bootstrapAdmin() {
 
 await migrate();
 await bootstrapAdmin();
+await seedContent();
 
 const app = buildApp();
 // One origin for web and API keeps cookies simple. The app shell uses bearer tokens.

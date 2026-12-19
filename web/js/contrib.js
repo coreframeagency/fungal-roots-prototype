@@ -68,10 +68,23 @@
           <p class="small" id="sErr" role="alert" style="color:var(--rust);min-height:20px;margin:6px 0 10px"></p>
           <button class="btn btn-forest btn-block" type="submit" id="sBtn" style="min-height:54px">Sign in ${ic('ar', 2)}</button>
         </form>
-        ${FR.site.signup ? `<p class="sform-disclaimer">New here? <button type="button" class="linkbtn" id="reqAcc">Request an account</button>. An admin approves each one. Forgot your password? Ask your project coordinator.</p>` : `<p class="sform-disclaimer">Logins are created by the Fungal Roots team. If you need one, or forgot your password, ask your project coordinator.</p>`}
+        <p class="sform-disclaimer"><button type="button" class="linkbtn" id="fgPw">Forgot your password?</button></p>
+        ${FR.site.signup ? `<p class="sform-disclaimer">New here? <button type="button" class="linkbtn" id="reqAcc">Request an account</button>. An admin approves each one.</p>` : `<p class="sform-disclaimer">Logins are created by the Fungal Roots team. Ask your project coordinator for one.</p>`}
+        <p class="sform-disclaimer small-links"><a href="#page-privacy">Privacy</a> · <a href="#page-terms">Terms</a></p>
       </div></div></section>`;
     FR.heroEl = $('#hero');
     wireEyes(app);
+    $('#fgPw').onclick = () => FR.dialog(`<h3>Forgot your password?</h3><p class="small">Enter the email you sign in with. An admin resets your password and sends you a temporary one privately.</p>
+      <div class="field" style="margin-top:12px"><label for="fgE">Email address</label><input class="input" id="fgE" type="email" autocomplete="username" value="${esc($('#em').value.trim())}"></div>
+      <div class="field"><label for="fgN">How should we reach you? (optional)</label><input class="input" id="fgN" maxlength="300" placeholder="e.g. WhatsApp 077 123 4567"></div>
+      <p class="small" id="fgErr" role="alert" style="color:var(--rust);min-height:20px;margin:0 0 8px"></p>
+      <div class="row" style="justify-content:flex-end;gap:8px"><button class="btn btn-line" data-close>Cancel</button><button class="btn btn-forest" id="fgGo">Send request</button></div>`, box => {
+      box.querySelector('#fgE').focus();
+      box.querySelector('#fgGo').onclick = async () => { const b = box.querySelector('#fgGo'); b.disabled = true;
+        try { await FR.api('/auth/password-help', { method: 'POST', body: { email: box.querySelector('#fgE').value.trim(), note: box.querySelector('#fgN').value.trim() } });
+          box.innerHTML = `<h3>Request sent</h3><p class="small">If that email has a login, an admin will reset the password and contact you.</p><div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn btn-forest" data-close>Done</button></div>`; }
+        catch (x) { box.querySelector('#fgErr').textContent = x.message; b.disabled = false; } };
+    });
     if ($('#reqAcc')) $('#reqAcc').onclick = () => FR.dialog(`<h3>Request an account</h3><p class="small">Tell us who you are. An admin checks each request and you can sign in once it is approved.</p>
       <form id="rq" novalidate style="margin-top:14px">
         <div class="field"><label for="rqN">Full name</label><input class="input" id="rqN" autocomplete="name" maxlength="120" required></div>
@@ -151,12 +164,12 @@
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('none');
       FR.camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: FR.camFacing }, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
       FR.camState = 'on'; return true;
-    } catch (e) { FR.camState = 'blocked'; FR.camStream = null; FR.toast('Camera isn’t available here. Use your gallery instead.', 'camera'); return false; }
+    } catch (e) { FR.camState = 'blocked'; FR.camStream = null; FR.camMsg = e && e.name === 'NotAllowedError' ? 'Camera access is off. Allow it in your phone’s settings, or use your gallery.' : 'Camera isn’t available here. Use your gallery instead.'; return false; }
   };
   FR.stopCam = () => { FR.camVideo = null; if (FR.camStream) { FR.camStream.getTracks().forEach(t => t.stop()); FR.camStream = null; } if (FR.camState === 'on') FR.camState = ''; };
 
   /* ---------------- RECORD ---------------- */
-  const newDraft = () => ({ id: 'FR-U' + String(Math.floor(Math.random() * 9000) + 1000), photos: [null, null, null], lat: null, lon: null, acc: null, hide: true, consentLoc: true, date: FR.today(), substrate: '', habitat: 'Moist forest', notes: '', consent: true, step: 1, by: FR.myName() });
+  const newDraft = () => ({ id: 'FR-U' + String(Math.floor(Math.random() * 9000) + 1000), photos: [null, null, null], lat: null, lon: null, acc: null, hide: FR.prefs ? FR.prefs.hideExact !== false : true, consentLoc: true, date: FR.today(), substrate: '', habitat: '', notes: '', consent: true, step: 1, by: FR.myName() });
   const SLOTS = [['Top', 'mush'], ['Underside', 'gills'], ['Habitat', 'mount']];
   V.record = (app, param) => {
     FR.title = 'Record a find';
@@ -198,7 +211,7 @@
       return `<div class="viewfinder${live ? ' live' : ''}">${live ? '<div id="camSlot" class="camslot"></div>' : main ? `<img src="${esc(main.src)}" alt="">` : `<img src="img/forest-floor.jpg" alt="" style="opacity:.45">`}<div class="brk"><i></i><i></i><i></i><i></i></div>
         <div class="hint"><span class="glass-d">${empty < 0 && d.target == null ? 'All three photos added' : 'Now: ' + SLOTS[ci][0].toLowerCase()}</span><span class="glass-d num">${d.photos.filter(Boolean).length}/3</span></div>
         ${camOff ? `<button class="cam-on" id="camOn">${ic('camera', 2)}<span>${FR.camState === 'blocked' ? 'Try camera again' : 'Turn on camera'}</span></button>` : ''}
-        ${FR.camState === 'blocked' && empty >= 0 ? `<p class="cam-note glass-d">Camera isn’t available here. Use your gallery instead.</p>` : ''}
+        ${FR.camState === 'blocked' && empty >= 0 ? `<p class="cam-note glass-d">${esc(FR.camMsg || 'Camera isn’t available here. Use your gallery instead.')}</p>` : ''}
         <button class="vf-fs" id="fsOn" aria-label="Open full-screen camera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
         <div class="vf-ui"><button class="ibtn vfb" id="gal" aria-label="Choose from gallery">${ic('image')}</button><button class="shutter" id="shot" aria-label="${live ? 'Take photo' : 'Add photo'}">${ic('camera', 2)}</button>${live ? `<button class="ibtn vfb" id="flip" aria-label="Switch camera">${ic('refresh')}</button>` : ``}</div></div>
         <div class="slots">${SLOTS.map((sl, i) => `<button class="slot${i === ci && (empty >= 0 || d.target != null) ? ' cur' : ''}" data-i="${i}" aria-label="${sl[0]} photo${d.photos[i] ? ', added. Tap to retake' : ''}">${d.photos[i] ? `<img src="${esc(d.photos[i].src)}" alt=""><span class="ok">${ic('check', 2.6)}</span><span class="x" role="button" data-x="${i}" aria-label="Remove">${ic('x', 2)}</span>` : `<span class="add">${ic('add', 1.8)}</span>`}<span class="lb">${ic(sl[1])}${sl[0]}</span></button>`).join('')}</div>
@@ -219,7 +232,7 @@
     const step3 = () => `<div class="card" style="display:grid;grid-template-columns:110px minmax(0,1fr);gap:14px;align-items:center;padding:10px;margin-bottom:22px"><div class="ph" style="height:90px;border-radius:12px">${d.photos[0] ? `<img src="${esc(d.photos[0].src)}" alt="">` : ''}</div><div><b>${d.photos.filter(Boolean).length} photo${d.photos.filter(Boolean).length > 1 ? 's' : ''} · ${esc(d.district || '')} District</b><div class="small">${d.hide ? 'Exact location hidden publicly' : 'Exact location public'} · ${d.acc ? '±' + d.acc + ' m' : 'manual pin'}</div></div></div>
       <div class="field"><label for="dt">${ic('cal')}When did you see it?</label><input class="input" type="date" id="dt" value="${esc(d.date)}" max="${FR.today()}"></div>
       <div class="field"><span class="lab">${ic('log')}What was it growing on?</span><div class="choice" id="subs">${FR.SUBSTRATES.map(s => `<button type="button" aria-pressed="${d.substrate === s}" data-s="${esc(s)}">${d.substrate === s ? ic('check', 2) : ic(FR.SUB_IC[s])}${esc(s)}</button>`).join('')}</div></div>
-      <div class="field"><label for="hb">${ic('tree')}Habitat</label><select id="hb">${FR.HABITATS.map(h => `<option ${d.habitat === h ? 'selected' : ''}>${esc(h)}</option>`).join('')}</select></div>
+      <div class="field"><label for="hb">${ic('tree')}Habitat</label><select id="hb"><option value="" ${d.habitat ? '' : 'selected'}>Choose a habitat</option>${FR.HABITATS.map(h => `<option ${d.habitat === h ? 'selected' : ''}>${esc(h)}</option>`).join('')}</select></div>
       <div class="field"><label for="nt">${ic('edit')}Notes <span class="small" style="font-weight:400">optional</span></label><textarea class="input" id="nt" maxlength="600" placeholder="Smell, colour change when touched, size next to a coin…">${esc(d.notes)}</textarea></div>
       <label class="check" style="padding:14px 0;border-top:1px solid var(--line)"><input type="checkbox" id="cs" ${d.consent ? 'checked' : ''}><span>I agree to share this observation for research<small>Photos and data may appear in Fungal Roots reports. You can change privacy settings anytime.</small></span></label>
       <div class="warn" style="margin:6px 0 10px">${ic('alert', 1.8)}<div>Identification is for research only. It never tells you a mushroom is safe to eat.</div></div>
@@ -326,7 +339,7 @@
         const fsKey = e => { if (e.key === 'Escape') closeFs(); };
         const openFs = async () => {
           if (document.getElementById('camfs')) return;
-          if (!FR.camStream) { const ok = await FR.startCam(); if (!ok) { FR.toast('Camera isn’t available here. Use your gallery instead.', 'camera'); return; } }
+          if (!FR.camStream) { const ok = await FR.startCam(); if (!ok) { FR.toast(FR.camMsg, 'camera'); render(); return; } }
           if (!FR.camVideo || FR.camVideo.srcObject !== FR.camStream) { FR.camVideo = document.createElement('video'); FR.camVideo.id = 'cam'; FR.camVideo.setAttribute('playsinline', ''); FR.camVideo.muted = true; FR.camVideo.autoplay = true; FR.camVideo.srcObject = FR.camStream; }
           const o = document.createElement('div'); o.id = 'camfs'; o.className = 'camfs'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-label', 'Camera');
           const track = FR.camStream.getVideoTracks()[0]; const caps = (track && track.getCapabilities) ? track.getCapabilities() : {};
@@ -480,7 +493,7 @@
     FR.title = 'My finds';
     const mine = FR.myObs(); const saved = FR.st.saved.map(FR.get).filter(Boolean);
     const tabs = [['all', 'All'], ['draft', 'Drafts'], ['rev', 'In review'], ['verified', 'Verified'], ['saved', 'Saved']];
-    const sel = { all: mine.filter(o => o.status !== 'draft'), draft: mine.filter(o => o.status === 'draft'), rev: mine.filter(o => ['ai', 'review', 'evidence', 'queued'].includes(o.status)), verified: mine.filter(o => o.status === 'verified'), saved };
+    const sel = { all: mine.filter(o => o.status !== 'draft'), draft: mine.filter(o => o.status === 'draft'), rev: mine.filter(o => ['ai', 'review', 'evidence', 'needs_info', 'queued'].includes(o.status)), verified: mine.filter(o => o.status === 'verified'), saved };
     let tab = FR.mineTab || 'all';
     app.innerHTML = `<section class="page-top grain paper" style="padding-bottom:28px"><div class="wrap">
       <div class="between"><h1 style="font-size:clamp(40px,5vw,72px)">My finds</h1><a class="btn btn-ochre" href="#record">${ic('plus', 2)}Record a find</a></div>
@@ -494,7 +507,7 @@
       const L = sel[tab];
       $('#ml').innerHTML = L.length ? L.map(o => {
         if (o.status === 'draft') return `<div class="oc" style="cursor:default"><span class="ph">${o.photos && o.photos.find(Boolean) ? `<img src="${esc(o.photos.find(Boolean).src)}" alt="">` : ''}</span><span><b style="font-style:normal">Unsubmitted find</b>${FR.chip('draft')}<span class="meta"><span>${ic('image')}${o.photos.filter(Boolean).length}/3 photos</span><span>${ic('pin')}${esc(o.district || 'No location')}</span></span></span><span class="row" style="gap:6px"><a class="btn btn-forest btn-sm" href="#record-${o.id}">Resume</a><button class="ibtn" data-del="${o.id}" aria-label="Delete draft">${ic('trash')}</button></span></div>`;
-        const extra = o.status === 'evidence' ? `<div class="notice" style="margin:-4px 0 4px;background:#f5dccf;color:#8a3d1d">${ic('camera')}${esc(o.note || 'More photos requested')}</div>` : '';
+        const extra = ['evidence', 'needs_info'].includes(o.status) ? `<a class="notice ask-n" href="#obs-${esc(o.id)}">${ic(o.status === 'evidence' ? 'camera' : 'info')}<span>${esc(o.note || (o.status === 'evidence' ? 'More photos requested' : 'The review team asked a question'))}</span><b>Reply ${ic('ar')}</b></a>` : '';
         const href = o.status === 'queued' ? '#sent-' + o.id : o.aiResult && o.status === 'ai' ? '#ai-' + o.id : '#obs-' + o.id;
         return FR.obsCard(o).replace(`href="#obs-${o.id}"`, `href="${href}"`) + extra;
       }).join('') : `<div class="empty">${ic(tab === 'saved' ? 'save' : 'mush')}<b>${tab === 'saved' ? 'Nothing saved yet' : tab === 'draft' ? 'No drafts' : 'No finds here yet'}</b>${tab === 'saved' ? 'Tap Save on any sighting to keep it here.' : 'Your next walk could change that.'}<div style="margin-top:14px"><a class="btn btn-ochre btn-sm" href="${tab === 'saved' ? '#explore' : '#record'}">${tab === 'saved' ? 'Explore sightings' : 'Record a find'}</a></div></div>`;
@@ -511,7 +524,7 @@
     if (!FR.need('contributor', app)) return;
     FR.title = 'Profile';
     const mine = FR.myObs().filter(o => o.status !== 'draft'); const ver = mine.filter(o => o.status === 'verified');
-    const p = FR.st.prefs;
+    const p = Object.assign({ hideExact: true, showName: true, contactOk: false }, FR.prefs || {});
     const sw = (k, t, s, i) => `<button class="switch-row light-sw" role="switch" aria-checked="${!!p[k]}" data-k="${k}"><span style="display:flex;gap:14px;align-items:center">${ic(i)}<span class="t"><b>${t}</b><span>${s}</span></span></span><span class="sw"></span></button>`;
     app.innerHTML = `<section class="page-top grain paper" style="padding-bottom:36px"><div class="wrap">
       <div class="prof-head"><div class="avatar">${FR.avatarSrc(FR.me) ? `<img src="${FR.avatarSrc(FR.me)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">` : FR.initials(FR.myName())}</div><div><h1 style="font-size:clamp(36px,4.4vw,60px)">${FR.esc(FR.myName())}</h1><p class="small" style="margin:6px 0 0">${esc(FR.me ? FR.me.email : '')}</p></div>
@@ -525,20 +538,24 @@
       </div>
       <aside>
         <div class="panel"><h3>Privacy</h3>
-          ${sw('hide', 'Hide exact locations by default', 'Public pins show an approximate area.', 'eyeoff')}
-          ${sw('showName', 'Show my name on public records', 'Otherwise records show “Contributor”.', 'user')}
-          ${sw('contact', 'Let the research team contact me', 'About my records only.', 'mail')}
-          ${sw('notify', 'Email me when a find is reviewed', 'One message per review.', 'shield')}
+          ${sw('hideExact', 'Hide exact locations by default', 'New finds start with an approximate public pin (about 5 km). You can change it per find.', 'eyeoff')}
+          ${sw('showName', 'Show my name on public records', 'Shown as first name and initial. Off: records show “Contributor”.', 'user')}
+          ${sw('contactOk', 'Let the research team contact me', 'By email, about my records only.', 'mail')}
         </div>
-        <div class="panel"><h3>Field mode</h3><button class="switch-row light-sw" role="switch" aria-checked="${!!FR.st.fieldMode}" id="pfField" style="border-top:0;padding-top:0"><span style="display:flex;gap:14px;align-items:center">${ic('wifioff')}<span class="t"><b>Work offline</b><span>Record with no signal. This prototype stores finds in this browser; server sync is planned for the live build.</span></span></span><span class="sw"></span></button></div>
+        <div class="panel"><h3>Field mode</h3><button class="switch-row light-sw" role="switch" aria-checked="${!!FR.st.fieldMode}" id="pfField" style="border-top:0;padding-top:0"><span style="display:flex;gap:14px;align-items:center">${ic('wifioff')}<span class="t"><b>Work offline</b><span>Record with no signal. Finds are kept on this phone and sent when you are back online.</span></span></span><span class="sw"></span></button></div>
         <div class="panel"><h3>Your data</h3><p class="small">A copy of everything you have submitted.</p><button class="btn btn-line btn-sm" id="dl">${ic('down')}Download my data</button></div>
         <div class="panel" id="sessP"><h3>Where you are signed in</h3><div id="sessL" class="small">Loading</div></div>
         <div class="panel" style="border-color:rgba(162,79,44,.3)"><h3 style="color:var(--rust)">Delete account</h3><p class="small">Removes your profile. This can’t be undone.</p><button class="btn btn-line btn-sm" id="del" style="color:var(--rust);border-color:rgba(162,79,44,.45)">${ic('trash')}Delete my account</button></div>
       </aside>
     </div></section>${FR.footer()}`;
-    $$('[data-k]').forEach(b => b.onclick = () => { p[b.dataset.k] = !p[b.dataset.k]; b.setAttribute('aria-checked', p[b.dataset.k]); FR.save(); FR.toast('Privacy setting saved', 'lock'); });
+    $$('[data-k]').forEach(b => b.onclick = async () => {
+      const k = b.dataset.k, v = !p[k]; b.setAttribute('aria-checked', v); b.disabled = true;
+      try { FR.prefs = (await FR.api('/me/prefs', { method: 'PUT', body: { [k]: v } })).prefs; p[k] = v; FR.toast('Privacy setting saved', 'lock'); }
+      catch (x) { b.setAttribute('aria-checked', !v); FR.toast(x.message || 'Not saved. Check your connection.', 'alert'); }
+      b.disabled = false;
+    });
     $('#pfField').onclick = e => { FR.setField(!FR.st.fieldMode); e.currentTarget.setAttribute('aria-checked', !!FR.st.fieldMode); };
-    $('#dl').onclick = () => FR.download('fungal-roots-my-data.json', JSON.stringify({ user: FR.myName(), observations: mine.map(o => ({ id: o.id, date: o.date, district: o.district, place: o.place, lat: o.lat, lon: o.lon, status: o.status, habitat: o.habitat, substrate: o.substrate })) }, null, 2), 'application/json');
+    $('#dl').onclick = async e => { const b = e.currentTarget; b.disabled = true; try { const d = await FR.api('/me/export'); FR.download('fungal-roots-my-data.json', JSON.stringify(d, null, 2), 'application/json'); } catch (x) { FR.toast(x.message || 'Could not download right now.', 'alert'); } b.disabled = false; };
     $('#del').onclick = () => FR.dialog(`<h3>Delete your account?</h3><p class="small">Your login and name are removed. Records that reviewers have already verified stay as part of the scientific record, under the name "Former contributor".</p>
       <div class="field" style="margin-top:14px"><label for="dRec">Your other finds</label><select id="dRec"><option value="keep">Keep them, anonymously</option><option value="remove">Remove them</option></select></div>
       <div class="field"><label for="dPw">Your password</label><input class="input" id="dPw" type="password" autocomplete="current-password"></div>

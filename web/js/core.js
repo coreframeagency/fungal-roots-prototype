@@ -21,7 +21,7 @@ window.FR = (function () {
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     alert: '<path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17h.01"/>',
     x: '<path d="M6 6l12 12M18 6 6 18"/>',
-    cr: '<path d="m9 6 6 6-6 6"/>', cl: '<path d="m15 6-6 6 6 6"/>',
+    cr: '<path d="m9 6 6 6-6 6"/>', cd: '<path d="m6 9 6 6 6-6"/>', cl: '<path d="m15 6-6 6 6 6"/>',
     ar: '<path d="M5 12h14M13 6l6 6-6 6"/>', al: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
     user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
     users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.8.8 3 2.6 3.5 5.2"/>',
@@ -105,6 +105,7 @@ window.FR = (function () {
     draft: { t: 'Draft', i: 'edit', c: 'st-draft', col: '#bbb' },
     duplicate: { t: 'Flagged duplicate', i: 'dup', c: 'st-duplicate', col: '#8b72a6' },
     queued: { t: 'Waiting to upload', i: 'refresh', c: 'st-queued', col: '#7d93a0' },
+    needs_info: { t: 'Question for recorder', i: 'info', c: 'st-evidence', col: '#b8794f' },
     rejected: { t: 'Not a fungus', i: 'x', c: 'st-rejected', col: '#9a8f86' }
   };
   FR.chip = st => { const s = FR.STATUS[st] || FR.STATUS.review; return `<span class="chip ${s.c}">${FR.ic(s.i, 2)}${s.t}</span>`; };
@@ -118,57 +119,6 @@ window.FR = (function () {
     ['Ella', 6.87, 81.05], ['Haputale', 6.77, 80.96], ['Galle', 6.05, 80.22], ['Matara', 5.95, 80.55], ['Colombo', 6.93, 79.86], ['Kandy', 7.29, 80.63], ['Ratnapura', 6.68, 80.40],
     ['Badulla', 6.99, 81.06], ['Anuradhapura', 8.31, 80.40], ['Polonnaruwa', 7.94, 81.0], ['Trincomalee', 8.57, 81.23], ['Batticaloa', 7.72, 81.70], ['Jaffna', 9.66, 80.02],
     ['Yala National Park', 6.37, 81.52], ['Wilpattu National Park', 8.45, 80.05], ['Minneriya National Park', 8.03, 80.85], ['Gal Oya National Park', 7.23, 81.45], ['Ritigala', 8.11, 80.65], ['Dambulla', 7.86, 80.65]
-  ];
-  FR.STORIES = [
-    { id: 'monsoon', cat: 'Field notes', title: 'The monsoon wakes the forest floor', dek: 'When the rains arrive, a hidden network surfaces for a few short weeks.', img: 'monsoon-rain', mins: 5,
-      body: [
-        'For most of the year the fungi of a Sri Lankan forest are invisible. They live as threads — mycelium — running through soil, leaf litter and dead wood. What we call a mushroom is only the fruit, pushed up when conditions are right.',
-        'Rain is the trigger. In the wet zone, the southwest monsoon from roughly May to September soaks forests like Sinharaja and Kanneliya. In the north and east, the northeast monsoon brings rain later in the year. Each wave of rain brings a wave of fruiting bodies.',
-        '## What to look for',
-        'Start low. Fallen logs, the base of trees and thick leaf litter hold the most. Brackets layer up rotting trunks. Small gilled caps rise from leaf litter. Bright cups sit on fallen twigs.',
-        '>A single rotting log can hold more kinds of fungi than you will find in a whole garden.',
-        'Then record what you see: the top, the underside and where it grows. Those three photos make a find useful to science, even when nobody can name it yet.',
-        '## Why it matters',
-        'Very little is known about where fungi grow in Sri Lanka and when they appear. Every dated, located record adds a point to that map — and a pattern only shows once there are many points.'
-      ] },
-    { id: 'slime', cat: 'Curiosities', title: 'Not a fungus: the slime mould that finds its way', dek: 'Yellow, pulsing and brainless — and still able to find the shortest path.', img: 'slime', mins: 4,
-      body: [
-        'The bright yellow web spreading over this log looks like a fungus. It is not. Slime moulds belong to a separate group of organisms, though they share the forest floor with fungi and are often recorded alongside them.',
-        'Physarum polycephalum, the best-known species, is a single giant cell with many nuclei. It moves slowly, reaching out with veins that pulse back and forth.',
-        '>In laboratory experiments, slime mould has found the shortest route through a maze to reach food.',
-        'Researchers have used that behaviour to model transport networks. The organism strengthens veins that lead to food and abandons the rest — a simple rule that produces efficient routes.',
-        '## Recording slime moulds',
-        'If you find one, record it the same way: photos, location and what it is growing on. Mark it as unidentified and our reviewers will sort it out.'
-      ] },
-    { id: 'safety', cat: 'Safety', title: 'Why we never say “safe to eat”', dek: 'A photo can suggest a name. It can never clear a wild mushroom for the plate.', img: 'sp-amanita', mins: 3,
-      body: [
-        'Fungal Roots exists to document fungi, not to tell anyone what to eat. Our AI suggestions and even expert reviews from photos are identifications for research — not food safety advice.',
-        'Many edible and toxic mushrooms look alike. Some differences only show under a microscope, in a spore print or in chemical tests. Some toxic species cause no symptoms until it is too late to treat easily.',
-        '>No app, AI or photo review can confirm that a wild mushroom is safe to eat.',
-        '## If someone has eaten a wild mushroom',
-        'Seek medical help immediately, even if they feel fine. Keep any remaining mushroom, and photos, to show the doctor.'
-      ] },
-    { id: 'underside', cat: 'How to', title: 'Reading the underside', dek: 'Gills, pores, teeth or nothing at all — the most useful photo you can take.', img: 'gills-dark', mins: 4,
-      body: [
-        'Turn the mushroom over — or get your phone under it. The underside is where spores are made, and its structure is one of the first things an expert checks.',
-        'Gills are thin blades radiating from the stem. Pores look like a fine sponge. Teeth hang down like spines. Some fungi have smooth undersides, and cup fungi carry spores on the inside of the cup.',
-        '>If you can only add one more photo, make it the underside.',
-        'Take it in good light, close enough to see the edges of the gills or the size of the pores. Add a coin or a ruler for scale.'
-      ] },
-    { id: 'moss', cat: 'Habitats', title: 'Moss, rock and the quiet decomposers', dek: 'In the cool hills, life grows slowly — and fungi hold it together.', img: 'moss', mins: 4,
-      body: [
-        'High in the central hills, around Horton Plains and the Knuckles range, forests are cooler and wetter. Moss and lichen cover rocks and branches.',
-        'Fungi work underneath, breaking down wood and leaves and linking with plant roots. Lichens themselves are a partnership between a fungus and an alga or cyanobacterium.',
-        '>Every lichen you see is, in part, a fungus.',
-        'When recording in the hills, note the altitude if you know it, and photograph the surroundings. Habitat is half of the story.'
-      ] },
-    { id: 'three-shots', cat: 'How to', title: 'How to record a find in three shots', dek: 'Top, underside, habitat. That is the whole method.', img: 'phone-photo', mins: 3,
-      body: [
-        'Good records are simple. Before you touch anything, take a photo of the find exactly where it grows. That is your habitat shot.',
-        'Next, the top of the cap from above. Then the underside. If the fungus is on wood, show the wood. If it is on soil, show the ground around it.',
-        '>Do not pick rare or protected finds. Photos are enough.',
-        'Let your phone record the location, or drop a pin. If the place is sensitive, keep the exact location hidden — the research team still receives it.'
-      ] }
   ];
 
   /* ---------- state ---------- */
@@ -259,7 +209,7 @@ window.FR = (function () {
   };
   FR.ROLES = ROLES;
   const TABS = {
-    visitor: [['explore', 'Explore', 'map'], ['species', 'Species', 'mush'], ['stories', 'Stories', 'book'], ['about', 'About', 'info'], ['brand', 'Brand', 'grid']],
+    visitor: [['explore', 'Explore', 'map'], ['species', 'Species', 'mush'], ['stories', 'Stories', 'book'], ['about', 'About', 'info']],
     contributor: [['explore', 'Explore', 'map'], ['species', 'Species', 'mush'], ['stories', 'Stories', 'book'], ['about', 'About', 'info'], '|', ['mine', 'My finds', 'list'], ['profile', 'Profile', 'user']],
     staff: [['explore', 'Explore', 'map'], ['species', 'Species', 'mush'], ['stories', 'Stories', 'book'], '|', ['review', 'Review', 'shield'], ['dashboard', 'Research', 'chart'], ['reports', 'Reports', 'file'], ['cms', 'Blog', 'edit'], ['users', 'Users', 'users']]
   };
@@ -315,7 +265,7 @@ window.FR = (function () {
     const r = FR.st.role;
     FR.$('#mmenu').innerHTML = `<ul class="mm-list">${MMENU[r].filter(k => k !== 'users' || FR.isAdmin).map((k, i) => `<li><a href="#${k}" style="--i:${i}"${cur === k ? ' aria-current="page"' : ''}><i>${FR.ic(LBL[k][1])}</i><span><b>${LBL[k][0]}</b><small>${DESC[k]}</small></span>${FR.ic('cr')}</a></li>`).join('')}</ul>
       <div class="mm-sec">${FR.me ? `<h4>${FR.esc(FR.me.name)}</h4><div class="row" style="gap:8px"><a class="btn btn-line btn-sm" href="#password">${FR.ic('lock')}Password</a><button class="btn btn-line btn-sm" data-signout="1">${FR.ic('logout')}Sign out</button></div>` : `<a class="btn btn-line btn-block" href="#signin">${FR.ic('user')}Sign in</a>`}</div>
-      <div class="mm-sec"><a class="btn btn-ochre btn-block" href="#record">${FR.ic('plus', 2)}Record a find</a><div class="mm-foot"><a href="#about">About</a><a href="#brand">Brand system</a></div></div>`;
+      <div class="mm-sec"><a class="btn btn-ochre btn-block" href="#record">${FR.ic('plus', 2)}Record a find</a><div class="mm-foot"><a href="#about">About</a><a href="#page-privacy">Privacy</a><a href="#page-terms">Terms</a></div></div>`;
   };
   FR.menu = open => {
     document.body.classList.toggle('menu-open', open);
@@ -324,7 +274,26 @@ window.FR = (function () {
   };
   FR.$('#burger').addEventListener('click', () => FR.menu(!document.body.classList.contains('menu-open')));
   FR.$('#mmenu').addEventListener('click', e => { if (e.target.closest('a')) FR.menu(false); });
-  function moveInd() { const a = FR.$('#tabs a[aria-current=page]'), ind = FR.$('#ind'); if (!ind) return; if (!a) { ind.style.opacity = 0; return; } ind.style.opacity = 1; ind.style.left = a.offsetLeft + 'px'; ind.style.width = a.offsetWidth + 'px'; }
+  /* Tablet widths: links that do not fit move into a More menu instead of scrolling out of sight. */
+  FR.fitTabs = () => {
+    const t = FR.$('#tabs'); if (!t || getComputedStyle(t).display === 'none') return;
+    const old = t.querySelector('.more'); if (old) old.remove();
+    const links = [...t.querySelectorAll(':scope > a')]; links.forEach(a => a.classList.remove('ov'));
+    t.querySelectorAll(':scope > .sep').forEach(x => x.classList.remove('ov'));
+    if (t.scrollWidth <= t.clientWidth + 1) return;
+    const more = document.createElement('div'); more.className = 'more';
+    more.innerHTML = `<button type="button" class="more-b" aria-expanded="false" aria-haspopup="true">More${FR.ic('cd')}</button><div class="more-m" role="menu"></div>`;
+    t.appendChild(more);
+    for (let i = links.length - 1; i > 0 && t.scrollWidth > t.clientWidth + 1; i--) { links[i].classList.add('ov'); const p = links[i].previousElementSibling; if (p && p.classList.contains('sep')) p.classList.add('ov'); }
+    const hidden = links.filter(a => a.classList.contains('ov'));
+    more.querySelector('.more-m').innerHTML = hidden.map(a => `<a role="menuitem" href="${a.getAttribute('href')}"${a.getAttribute('aria-current') ? ' aria-current="page"' : ''}>${a.innerHTML}</a>`).join('');
+    const b = more.querySelector('.more-b');
+    if (hidden.some(a => a.getAttribute('aria-current'))) b.classList.add('cur');
+    b.onclick = e => { e.stopPropagation(); const o = !more.classList.contains('open'); more.classList.toggle('open', o); b.setAttribute('aria-expanded', o); };
+    more.querySelector('.more-m').onclick = () => more.classList.remove('open');
+  };
+  document.addEventListener('click', e => { if (!e.target.closest('.more')) { const m = document.querySelector('#tabs .more.open'); if (m) { m.classList.remove('open'); m.querySelector('.more-b').setAttribute('aria-expanded', 'false'); } } });
+  function moveInd() { FR.fitTabs(); const a = FR.$('#tabs a[aria-current=page]:not(.ov)') || FR.$('#tabs .more-b.cur'), ind = FR.$('#ind'); if (!ind) return; if (!a) { ind.style.opacity = 0; return; } ind.style.opacity = 1; ind.style.left = a.offsetLeft + 'px'; ind.style.width = a.offsetWidth + 'px'; }
   window.addEventListener('resize', () => requestAnimationFrame(moveInd));
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => requestAnimationFrame(moveInd));
   try { new ResizeObserver(() => requestAnimationFrame(moveInd)).observe(FR.$('#tabs')); } catch (e) { }
@@ -361,6 +330,7 @@ window.FR = (function () {
     const view = FR.views[key] ? key : (h === 'home' ? 'home' : 'notfound');
     FR.cleanup.forEach(f => { try { f(); } catch (e) { } }); FR.cleanup = [];
     if (document.body.classList.contains('menu-open')) FR.menu(false);
+    if (FR.closeDlg && document.querySelector('#dlg.open')) FR.closeDlg();
     const lb = document.getElementById('lbx'); if (lb) { lb.remove(); document.body.classList.remove('lbx-open'); }
     FR.heroEl = null; FR.forceTone = null;
     document.body.classList.remove('flow');

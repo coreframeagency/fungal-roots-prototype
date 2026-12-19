@@ -57,12 +57,13 @@
       <div class="atabs" id="at" role="tablist" aria-label="Admin sections">${[['logins', 'Logins'], ['requests', 'Requests'], ['activity', 'Activity'], ['invites', 'Invites'], ['species', 'Species'], ['deleted', 'Removed finds'], ['settings', 'Settings'], ['health', 'System']].map(t => `<button role="tab" class="atab${t[0] === 'logins' ? ' on' : ''}" data-t="${t[0]}" aria-selected="${t[0] === 'logins'}">${t[1]}${t[0] === 'requests' ? '<span class="abadge" id="reqN" hidden></span>' : ''}</button>`).join('')}</div>
       <div id="tabLogins"><div class="kpis" id="uk" style="margin-bottom:24px"></div>
       <div class="fbar"><div class="pills" id="uf">${[['all', 'All'], ['contributor', 'Contributors'], ['reviewer', 'Reviewers'], ['admin', 'Admins'], ['off', 'Turned off']].map(t => `<button class="pill${t[0] === filter ? ' on' : ''}" data-f="${t[0]}">${t[1]}</button>`).join('')}</div><div class="search" style="flex:1;min-width:200px">${ic('search')}<input id="uq" type="search" placeholder="Search name or email" aria-label="Search users"></div></div>
-      <div class="qtable"><table><thead><tr><th>Person</th><th>Role</th><th class="hm">Status</th><th class="hm">Last sign-in</th><th class="hm">Created</th><th><span class="sr">Actions</span></th></tr></thead><tbody id="ub"><tr><td colspan="6"><div class="empty" style="padding:32px">Loading users</div></td></tr></tbody></table></div></div>
+      <div class="qtable utab"><table><thead><tr><th>Person</th><th>Role</th><th class="hm">Status</th><th class="hm">Last sign-in</th><th class="hm">Created</th><th><span class="sr">Actions</span></th></tr></thead><tbody id="ub"><tr><td colspan="6"><div class="empty" style="padding:32px">Loading users</div></td></tr></tbody></table></div></div>
       <div id="tabOther" hidden></div>
     </div></section>`;
 
+    let help = [];
     const load = async () => {
-      try { users = (await FR.api('/admin/users')).users; const pn = users.filter(u => u.approval === 'pending').length; $('#reqN').hidden = !pn; $('#reqN').textContent = pn; draw(); }
+      try { users = (await FR.api('/admin/users')).users; try { help = (await FR.api('/admin/help')).requests; } catch (e) { help = []; } const pn = users.filter(u => u.approval === 'pending').length + help.length; $('#reqN').hidden = !pn; $('#reqN').textContent = pn; draw(); }
       catch (x) { $('#ub').innerHTML = `<tr><td colspan="6"><div class="empty" style="padding:32px">${ic('alert')}<b>Users could not load</b>${esc(x.message)}</div></td></tr>`; }
     };
     const draw = () => {
@@ -117,7 +118,7 @@
     /* ---------- other admin sections ---------- */
     const body = () => $('#tabOther');
     const fmtT = d => new Date(d).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-    const ACT = { 'user.create': 'Created a login', 'user.update': 'Changed a login', 'user.reset_password': 'Reset a password', 'user.signup': 'Requested an account', 'user.approve': 'Approved an account', 'user.reject': 'Declined an account', 'user.sign_out_everywhere': 'Signed someone out everywhere', 'settings.update': 'Changed site settings', 'avatar.set': 'Changed profile picture', 'avatar.clear': 'Removed profile picture', 'ai.report_plan': 'Asked AI to set up a report', 'auth.password_change': 'Changed password' };
+    const ACT = { 'user.create': 'Created a login', 'user.update': 'Changed a login', 'user.reset_password': 'Reset a password', 'user.signup': 'Requested an account', 'user.approve': 'Approved an account', 'user.reject': 'Declined an account', 'user.sign_out_everywhere': 'Signed someone out everywhere', 'settings.update': 'Changed site settings', 'avatar.set': 'Changed profile picture', 'avatar.clear': 'Removed profile picture', 'ai.report_plan': 'Asked AI to set up a report', 'auth.password_change': 'Changed password', 'content.create': 'Created a story or page', 'content.update': 'Edited a story or page', 'content.delete': 'Deleted a story', 'help.done': 'Handled a password request', 'user.prefs': 'Changed privacy choices', 'user.delete_self': 'Deleted their account', 'observation.review': 'Reviewed a record', 'observation.create': 'Recorded a find', 'invite.create': 'Created an invite', 'invite.accept': 'Joined from an invite', 'invite.revoke': 'Revoked an invite', 'user.import': 'Imported logins', 'taxon.save': 'Changed a species', 'taxon.remove': 'Removed a species', 'password.change': 'Changed password', 'observation.restore': 'Restored a removed find', 'observation.delete': 'Removed a find' };
     const parseCsv = text => { const rows = []; let row = [], cell = '', q = false; text = text.replace(/^﻿/, '');
       for (let i = 0; i < text.length; i++) { const c = text[i];
         if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
@@ -126,10 +127,20 @@
     const tabs = {
       requests() {
         const P = users.filter(u => u.approval === 'pending');
-        body().innerHTML = `<p class="small" style="margin:0 0 14px;color:var(--muted)">${FR.site.signup ? 'Account requests from the sign-in page. Nothing is active until you approve it.' : 'Sign-up is closed, so new requests cannot arrive. Turn it on under Settings.'}</p>`
+        const H = help.length ? `<h3 style="margin:0 0 12px">Password help</h3><p class="small" style="margin:0 0 12px;color:var(--muted)">People who used “Forgot your password?” on the sign-in page. Reset the password, then send the temporary one to them privately (WhatsApp or a call).</p><div class="ivlist" style="margin-bottom:32px">${help.map(h => `<div class="ivrow" data-h="${h.id}"><span><b>${esc(h.name)}</b> · ${esc(h.email)}</span><span class="small">Asked ${when(h.at)}${h.note ? ' · “' + esc(h.note) + '”' : ''}</span><span class="row" style="gap:8px;grid-row:1 / span 2;grid-column:2"><button class="btn btn-forest btn-sm" data-hr="${h.id}">${ic('lock')}Reset password</button><button class="btn btn-line btn-sm" data-hd="${h.id}">Done</button></span></div>`).join('')}</div><h3 style="margin:0 0 12px">Account requests</h3>` : '';
+        body().innerHTML = H + `<p class="small" style="margin:0 0 14px;color:var(--muted)">${FR.site.signup ? 'Account requests from the sign-in page. Nothing is active until you approve it.' : 'Sign-up is closed, so new requests cannot arrive. Turn it on under Settings.'}</p>`
           + (P.length ? `<div class="qtable"><table><thead><tr><th>Person</th><th class="hm">Requested</th><th><span class="sr">Actions</span></th></tr></thead><tbody>${P.map(u => `<tr data-id="${u.id}"><td><div class="person"><i>${esc(FR.initials(u.name))}</i><span><b>${esc(u.name)}</b><small>${esc(u.email)}</small></span></div></td><td class="hm">${when(u.created_at)}</td><td><div class="row" style="justify-content:flex-end;gap:6px"><button class="btn btn-forest btn-sm" data-rq="approve">${ic('check', 2)}Approve</button><button class="btn btn-line btn-sm" data-rq="reject">Decline</button></div></td></tr>`).join('')}</tbody></table></div>`
             : `<div class="empty" style="padding:40px">${ic('check')}<b>No requests waiting</b>New requests show here.</div>`);
         body().onclick = async e => {
+          const hb = e.target.closest('[data-hr],[data-hd]');
+          if (hb) {
+            const h = help.find(x => x.id === (hb.dataset.hr || hb.dataset.hd)); const u = users.find(x => x.email.toLowerCase() === h.email.toLowerCase()); hb.disabled = true;
+            try {
+              if (hb.dataset.hr) { if (!u) throw new Error('That login no longer exists.'); const r = await FR.api(`/admin/users/${u.id}/reset-password`, { method: 'POST' }); showPassword(u, r.temporaryPassword, true); }
+              await FR.api(`/admin/help/${h.id}/done`, { method: 'POST' }); help = help.filter(x => x !== h); await load(); tabs.requests();
+            } catch (x) { FR.toast(x.message, 'alert'); hb.disabled = false; }
+            return;
+          }
           const b = e.target.closest('[data-rq]'); if (!b) return; const u = P.find(x => x.id === b.closest('tr').dataset.id); b.disabled = true;
           try { await FR.api(`/admin/users/${u.id}/${b.dataset.rq}`, { method: 'POST' }); FR.toast(b.dataset.rq === 'approve' ? `${u.name} can sign in now` : `${u.name} was declined`, 'check'); await load(); tabs.requests(); } catch (x) { FR.toast(x.message, 'alert'); b.disabled = false; }
         };
@@ -234,6 +245,7 @@
             <button class="switch-row" role="switch" aria-checked="${!!st.signup}" id="sSign"><span style="display:flex;gap:12px;align-items:center">${ic('users')}<span class="t"><b>Let people request an account</b><span>Adds “Request an account” to the sign-in page. Each request waits for your approval under Requests.</span></span></span><span class="light-sw"><span class="sw" style="${st.signup ? 'background:var(--forest)' : ''}"></span></span></button></div>
           <div class="panel"><h3>Announcement</h3><p class="small" style="margin:0 0 10px">Shown as a small dismissible note on the home page. Leave empty for none.</p>
             <div class="field"><label for="sBan">Text</label><input class="input" id="sBan" maxlength="160" value="${esc(st.banner)}" placeholder="e.g. Survey week: 12 to 19 January"></div></div>
+          <div class="panel"><h3>Contact email</h3><p class="small" style="margin:0 0 10px">Shown in the footer and in the privacy, terms and account deletion pages. The app stores need a working address.</p><div class="field"><label for="sMail">Email</label><input class="input" id="sMail" type="email" maxlength="200" value="${esc(st.contactEmail || '')}" placeholder="hello@fungalroots.com"></div></div>
           <div class="panel"><h3>AI limits</h3><p class="small" style="margin:0 0 10px">Requests for photo suggestions and report set-up. These caps stop a runaway cost.</p>
             <div class="field"><label for="sDay">Per person, per day</label><input class="input" id="sDay" type="number" min="0" max="500" value="${st.aiDailyPerUser}"></div>
             <div class="field"><label for="sMon">Whole site, per month</label><input class="input" id="sMon" type="number" min="0" max="100000" value="${st.aiMonthlyTotal}"></div></div>
@@ -241,7 +253,7 @@
         let signup = !!st.signup; $('#sSign').onclick = e => { signup = !signup; e.currentTarget.setAttribute('aria-checked', signup); e.currentTarget.querySelector('.sw').style.background = signup ? 'var(--forest)' : ''; };
         $('#sSave').onclick = async () => {
           const btn = $('#sSave'); btn.disabled = true;
-          try { const r = await FR.api('/admin/settings', { method: 'PUT', body: { signup, banner: $('#sBan').value, aiDailyPerUser: +$('#sDay').value, aiMonthlyTotal: +$('#sMon').value } }); FR.site.signup = r.settings.signup; FR.site.banner = r.settings.banner; $('#sMsg').textContent = 'Saved.'; FR.toast('Settings saved', 'check'); }
+          try { const r = await FR.api('/admin/settings', { method: 'PUT', body: { signup, banner: $('#sBan').value, contactEmail: $('#sMail').value.trim(), aiDailyPerUser: +$('#sDay').value, aiMonthlyTotal: +$('#sMon').value } }); FR.site.signup = r.settings.signup; FR.site.banner = r.settings.banner; $('#sMsg').textContent = 'Saved.'; FR.toast('Settings saved', 'check'); }
           catch (x) { $('#sMsg').textContent = x.message; $('#sMsg').style.color = 'var(--rust)'; }
           btn.disabled = false;
         };

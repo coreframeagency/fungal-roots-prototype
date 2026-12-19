@@ -407,6 +407,91 @@ test('delete your own account', async () => {
   assert.equal((await call('/api/me/delete', { method: 'POST', token: ta, body: { password: 'Field-notes-2026' } })).status, 409);
 });
 
+test('stories and site pages: seeded, staff edit, contributors cannot, safe blocks only', async () => {
+  const { seedContent } = await import('../src/content.js');
+  await seedContent(); await seedContent(); // a second start does not duplicate
+  const pw = await hashPassword('Field-notes-2026');
+  await q("insert into users (email,name,role,password_hash,must_change_password) values ('ed@fr.lk','Story Editor','reviewer',$1,false),('cw@fr.lk','Content Writer','contributor',$1,false),('adm9@fr.lk','Ninth Admin','admin',$1,false)", [pw]);
+  const adm9 = (await login('adm9@fr.lk', 'Field-notes-2026')).json.token;
+  const ed = (await login('ed@fr.lk', 'Field-notes-2026')).json.token, cw = (await login('cw@fr.lk', 'Field-notes-2026')).json.token;
+  const pub = (await call('/api/stories')).json.stories;
+  assert.equal(pub.length, 6); assert.ok(pub.every(s => s.kind === 'story' && !s.blocks));
+  const priv = await call('/api/content/privacy');
+  assert.equal(priv.status, 200); assert.ok(priv.json.item.blocks.every(b => !String(b.text || '').includes('{{')));
+  assert.equal((await call('/api/admin/content/new-one', { method: 'PUT', token: cw, body: { title: 'Nope' } })).status, 403);
+  const bad = await call('/api/admin/content/new-one', { method: 'PUT', token: ed, body: { title: 'Field day', blocks: [{ t: 'img', src: 'https://evil.example/x.jpg' }] } });
+  assert.equal(bad.status, 400);
+  const js = await call('/api/admin/content/new-one', { method: 'PUT', token: ed, body: { title: 'Field day', blocks: [{ t: 'script', text: 'x' }] } });
+  assert.equal(js.status, 400);
+  const draft = await call('/api/admin/content/field-day', { method: 'PUT', token: ed, body: { title: 'Field day', cat: 'Field notes', status: 'draft', blocks: [{ t: 'p', text: 'We walked <b>Sinharaja</b>.' }, { t: 'img', src: 'img/moss.jpg', caption: 'Moss' }] } });
+  assert.equal(draft.status, 201); assert.equal(draft.json.item.status, 'draft');
+  assert.equal((await call('/api/content/field-day')).status, 404); // drafts are hidden from the public
+  assert.equal((await call('/api/content/field-day', { token: ed })).status, 200);
+  assert.equal((await call('/api/stories?all=1', { token: ed })).json.stories.length, 7);
+  const live = await call('/api/admin/content/field-day', { method: 'PUT', token: ed, body: { title: 'Field day', status: 'published', blocks: [{ t: 'p', text: 'Live' }] } });
+  assert.equal(live.status, 200); assert.ok(live.json.item.published);
+  assert.equal((await call('/api/stories')).json.stories.length, 7);
+  // site pages stay published and cannot be deleted
+  const pg = await call('/api/admin/content/privacy', { method: 'PUT', token: ed, body: { title: 'Privacy policy', status: 'draft', blocks: [{ t: 'p', text: 'Write to {{contact}}.' }] } });
+  assert.equal(pg.json.item.status, 'published');
+  assert.equal((await call('/api/admin/content/privacy', { method: 'DELETE', token: ed })).status, 409);
+  assert.equal((await call('/api/admin/content/field-day', { method: 'DELETE', token: ed })).status, 200);
+  // the contact address an admin sets appears in the pages
+  await call('/api/admin/settings', { method: 'PUT', token: adm9, body: { contactEmail: 'hello@fungalroots.com' } });
+  const { clearSettingsCache } = await import('../src/settings.js'); clearSettingsCache();
+  assert.match((await call('/api/content/privacy')).json.item.blocks[0].text, /hello@fungalroots\.com/);
+  assert.equal((await call('/api/admin/settings', { method: 'PUT', token: adm9, body: { contactEmail: 'not an email' } })).status, 400);
+  // uploaded images: JPEG only, metadata removed, served back
+  const seg = (m, payload) => Buffer.concat([Buffer.from([0xff, m, (payload.length + 2) >> 8, (payload.length + 2) & 255]), payload]);
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8]), seg(0xe1, Buffer.from('Exif\0\0GPSSECRET')), seg(0xc0, Buffer.from([8, 0, 10, 0, 12, 1, 1, 0x11, 0])), seg(0xda, Buffer.from([1, 1, 0, 0, 63, 0])), Buffer.from([1, 2, 3]), Buffer.from([0xff, 0xd9])]);
+  assert.equal((await call('/api/admin/media', { method: 'POST', token: cw, body: { image: 'data:image/jpeg;base64,' + jpeg.toString('base64') } })).status, 403);
+  const m = await call('/api/admin/media', { method: 'POST', token: ed, body: { image: 'data:image/jpeg;base64,' + jpeg.toString('base64') } });
+  assert.equal(m.status, 201); assert.match(m.json.url, /^\/api\/media\/[0-9a-f-]{36}$/);
+  const got = await fetch(base + m.json.url); const buf = Buffer.from(await got.arrayBuffer());
+  assert.equal(got.status, 200); assert.ok(!buf.includes(Buffer.from('SECRET')));
+  assert.equal((await call('/api/admin/content/with-upload', { method: 'PUT', token: ed, body: { title: 'Upload', cover: m.json.url, blocks: [{ t: 'gallery', items: [{ src: m.json.url }] }] } })).status, 201);
+});
+
+test('privacy choices, data export, answering a reviewer, photos after a request, password help', async () => {
+  const pw = await hashPassword('Field-notes-2026');
+  await q("insert into users (email,name,role,password_hash,must_change_password) values ('pv@fr.lk','Priya Vass','contributor',$1,false),('pvr@fr.lk','Pri Reviewer','reviewer',$1,false)", [pw]);
+  const me = (await login('pv@fr.lk', 'Field-notes-2026')).json.token, rv = (await login('pvr@fr.lk', 'Field-notes-2026')).json.token;
+  assert.deepEqual((await call('/api/me/prefs', { token: me })).json.prefs, { hideExact: true, showName: true, contactOk: false });
+  assert.equal((await call('/api/me/prefs', { method: 'PUT', token: me, body: { showName: 'yes' } })).status, 400);
+  const o = (await call('/api/observations', { method: 'POST', token: me, body: { lat: 7.3, lon: 80.6, date: '2026-12-01', district: 'Kandy', notes: 'Small caps' } })).json.observation;
+  assert.equal((await call('/api/observations/' + o.id)).json.observation.by, 'Priya V.');
+  await call('/api/me/prefs', { method: 'PUT', token: me, body: { showName: false } });
+  assert.equal((await call('/api/observations/' + o.id)).json.observation.by, 'Contributor');
+  assert.equal((await call('/api/observations/' + o.id, { token: rv })).json.observation.by, 'Priya Vass'); // reviewers still see who it was
+  // a reviewer asks a question; only the recorder can answer, and the record returns to the queue
+  await call(`/api/observations/${o.id}/review`, { method: 'PATCH', token: rv, body: { status: 'needs_info', note: 'What was it growing on?' } });
+  assert.equal((await call(`/api/observations/${o.id}/reply`, { method: 'POST', token: rv, body: { text: 'x' } })).status, 404);
+  const ans = await call(`/api/observations/${o.id}/reply`, { method: 'POST', token: me, body: { text: 'On a fallen jak log', substrate: 'Fallen log' } });
+  assert.equal(ans.status, 200); assert.equal(ans.json.observation.status, 'review'); assert.equal(ans.json.observation.substrate, 'Fallen log'); assert.match(ans.json.observation.notes, /jak log/);
+  assert.equal((await call(`/api/observations/${o.id}/reply`, { method: 'POST', token: me, body: { text: 'again' } })).status, 409);
+  // more photos after an evidence request put it back in the queue
+  await call(`/api/observations/${o.id}/review`, { method: 'PATCH', token: rv, body: { status: 'evidence', note: 'Show the gills' } });
+  const seg = (m, payload) => Buffer.concat([Buffer.from([0xff, m, (payload.length + 2) >> 8, (payload.length + 2) & 255]), payload]);
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8]), seg(0xc0, Buffer.from([8, 0, 10, 0, 12, 1, 1, 0x11, 0])), seg(0xda, Buffer.from([1, 1, 0, 0, 63, 0])), Buffer.from([1, 2, 3]), Buffer.from([0xff, 0xd9])]);
+  const up = await call(`/api/observations/${o.id}/photos`, { method: 'POST', token: me, body: { kind: 'underside', image: 'data:image/jpeg;base64,' + jpeg.toString('base64') } });
+  assert.equal(up.json.requeued, true);
+  assert.equal((await call('/api/observations/' + o.id, { token: me })).json.observation.status, 'review');
+  // export holds the exact point and the history
+  const ex = await call('/api/me/export', { token: me });
+  assert.equal(ex.status, 200); assert.equal(ex.json.records.length, 1); assert.equal(ex.json.records[0].lat, 7.3); assert.ok(ex.json.records[0].history.length >= 4);
+  assert.equal((await call('/api/me/export')).status, 401);
+  // forgot password: same answer for unknown emails; admins see real ones once
+  assert.equal((await call('/api/auth/password-help', { method: 'POST', body: { email: 'nobody@fr.lk' } })).status, 200);
+  assert.equal((await call('/api/auth/password-help', { method: 'POST', body: { email: 'pv@fr.lk', note: 'Lost it' } })).status, 200);
+  await call('/api/auth/password-help', { method: 'POST', body: { email: 'pv@fr.lk' } });
+  assert.equal((await call('/api/admin/help', { token: rv })).status, 403);
+  const adm9 = (await login('adm9@fr.lk', 'Field-notes-2026')).json.token;
+  const list = (await call('/api/admin/help', { token: adm9 })).json.requests;
+  assert.equal(list.length, 1); assert.equal(list[0].name, 'Priya Vass');
+  assert.equal((await call(`/api/admin/help/${list[0].id}/done`, { method: 'POST', token: adm9 })).status, 200);
+  assert.equal((await call('/api/admin/help', { token: adm9 })).json.requests.length, 0);
+});
+
 test('security headers and API caching', async () => {
   const r = await fetch(base + '/api/health');
   assert.match(r.headers.get('content-security-policy'), /default-src 'self'/);

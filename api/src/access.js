@@ -110,10 +110,73 @@ accessApi.post('/me/delete', requireAuth, wrap(async (req, res) => {
     if (!others.rows[0].n) return res.status(409).json({ error: 'You are the last admin. Make someone else an admin first.' });
   }
   // Verified records stay (they are part of the scientific record) under an anonymous name. Anything else goes if asked.
-  if (req.body?.records === 'remove') await q("update observations set deleted_at = now() where user_id = $1 and status <> 'verified' and deleted_at is null", [req.user.id]);
+  if (req.body?.records === 'remove') {
+    // Removed finds lose their photos at once; the empty record stays only so codes are never reused.
+    await q("delete from photos where observation_id in (select id from observations where user_id = $1 and status <> 'verified')", [req.user.id]);
+    await q("update observations set deleted_at = now(), notes = '', place = '' where user_id = $1 and status <> 'verified' and deleted_at is null", [req.user.id]);
+  }
+  await q('delete from help_requests where user_id = $1', [req.user.id]);
   await q('delete from sessions where user_id = $1', [req.user.id]);
-  await q(`update users set active = false, name = 'Former contributor', email = 'deleted-' || id || '@deleted.invalid', password_hash = $2, avatar = null, avatar_type = null, avatar_at = null where id = $1`, [req.user.id, await hashPassword(newToken())]);
+  await q(`update users set active = false, name = 'Former contributor', email = 'deleted-' || id || '@deleted.invalid', password_hash = $2, avatar = null, avatar_type = null, avatar_at = null, prefs = '{}' where id = $1`, [req.user.id, await hashPassword(newToken())]);
   await audit(req.user.id, 'user.delete_self', req.user.id, { records: req.body?.records === 'remove' ? 'removed' : 'kept' });
   clearCookie(res);
+  res.json({ ok: true });
+}));
+
+/* ---- privacy choices ---- */
+export const PREF_DEFAULTS = { hideExact: true, showName: true, contactOk: false };
+export const prefsOf = u => ({ ...PREF_DEFAULTS, ...((u && u.prefs) || {}) });
+accessApi.get('/me/prefs', requireAuth, wrap(async (req, res) => {
+  const { rows } = await q('select prefs from users where id = $1', [req.user.id]);
+  res.json({ prefs: prefsOf(rows[0]) });
+}));
+accessApi.put('/me/prefs', requireAuth, wrap(async (req, res) => {
+  const b = req.body || {}, patch = {};
+  for (const k of Object.keys(PREF_DEFAULTS)) if (k in b) { if (typeof b[k] !== 'boolean') return res.status(400).json({ error: 'Choices must be on or off.' }); patch[k] = b[k]; }
+  const { rows } = await q("update users set prefs = prefs || $2::jsonb where id = $1 returning prefs", [req.user.id, JSON.stringify(patch)]);
+  await audit(req.user.id, 'user.prefs', req.user.id, patch);
+  res.json({ prefs: prefsOf(rows[0]) });
+}));
+
+/* ---- a copy of everything you have submitted ---- */
+accessApi.get('/me/export', requireAuth, wrap(async (req, res) => {
+  const u = (await q('select id, name, email, role, created_at, last_login_at, prefs from users where id = $1', [req.user.id])).rows[0];
+  const obs = (await q(`select o.id, o.code, o.observed_at, o.created_at, o.lat, o.lng, o.accuracy_m, o.place, o.district, o.habitat, o.substrate, o.notes, o.exact, o.status, o.species, o.review_note,
+      (select json_agg(json_build_object('n', p.position, 'kind', p.kind, 'bytes', p.bytes) order by p.position) from photos p where p.observation_id = o.id) photos,
+      (select json_agg(json_build_object('at', e.at, 'by', e.actor_name, 'what', e.text) order by e.at) from observation_events e where e.observation_id = o.id) history
+    from observations o where o.user_id = $1 and o.deleted_at is null order by o.created_at`, [req.user.id])).rows;
+  const origin = `${req.protocol}://${req.get('host')}`;
+  res.set('content-disposition', 'attachment; filename="fungal-roots-my-data.json"');
+  res.json({
+    exported: new Date().toISOString(),
+    account: { name: u.name, email: u.email, role: u.role, joined: u.created_at, lastSignIn: u.last_login_at, privacy: prefsOf(u) },
+    records: obs.map(o => ({ code: o.code, observed: o.observed_at, submitted: o.created_at, lat: o.lat, lon: o.lng, accuracyMetres: o.accuracy_m, place: o.place, district: o.district,
+      habitat: o.habitat, substrate: o.substrate, notes: o.notes, exactLocationPublic: o.exact, status: o.status, verifiedGenus: o.species, reviewNote: o.review_note,
+      photos: (o.photos || []).map(p => ({ ...p, url: `${origin}/api/observations/${o.code}/photos/${p.n}` })), history: o.history || [] }))
+  });
+}));
+
+/* ---- forgot password: a request an admin handles (no email service yet) ---- */
+const helpHits = new Map();
+accessApi.post('/auth/password-help', wrap(async (req, res) => {
+  const ip = req.ip, now = Date.now(), hits = (helpHits.get(ip) || []).filter(t => now - t < 3600e3);
+  if (hits.length >= 5) return res.status(429).json({ error: 'Too many requests from this network. Try again later.' });
+  helpHits.set(ip, [...hits, now]);
+  const email = clean(req.body?.email, 200);
+  if (!isEmail(email)) return res.status(400).json({ error: 'Enter the email address you sign in with.' });
+  const u = (await q('select id from users where lower(email) = lower($1) and active', [email])).rows[0];
+  // Same answer whether or not the email has a login, so the form cannot be used to find accounts.
+  if (u && !(await q('select 1 from help_requests where user_id = $1 and handled_at is null', [u.id])).rows.length)
+    await q('insert into help_requests (email, note, user_id) values ($1,$2,$3)', [email, clean(req.body?.note, 300), u.id]);
+  res.json({ ok: true });
+}));
+accessApi.get('/admin/help', requireRole('admin'), wrap(async (_req, res) => {
+  const { rows } = await q(`select h.id, h.email, h.note, h.created_at, u.name from help_requests h join users u on u.id = h.user_id where h.handled_at is null order by h.created_at`);
+  res.json({ requests: rows.map(r => ({ id: r.id, email: r.email, name: r.name, note: r.note, at: r.created_at })) });
+}));
+accessApi.post('/admin/help/:id/done', requireRole('admin'), wrap(async (req, res) => {
+  const { rowCount } = await q('update help_requests set handled_at = now(), handled_by = $2 where id = $1 and handled_at is null', [req.params.id, req.user.id]);
+  if (!rowCount) return res.status(404).json({ error: 'Request not found.' });
+  await audit(req.user.id, 'help.done', null, { id: req.params.id });
   res.json({ ok: true });
 }));

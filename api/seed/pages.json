@@ -1,0 +1,55 @@
+[
+ {"id":"about","kind":"page","title":"About Fungal Roots","dek":"A shared record of where fungi grow in Sri Lanka.","cover":"img/land-knuckles.jpg","blocks":[
+  {"t":"h","text":"What this platform is for"},
+  {"t":"p","text":"Fungal Roots Sri Lanka is a place for anyone in the country to record the fungi they find, and for the Fungal Roots review team to check those records and turn them into shared knowledge."},
+  {"t":"p","text":"Every record holds photos, a date, a place and a few details about where the fungus was growing. Reviewers confirm the genus, ask for more photos when they need them, and keep sensitive places hidden from the public map."},
+  {"t":"p","text":"Verified records build the species library, the sightings map and the reports the team shares with researchers."}
+ ]},
+ {"id":"privacy","kind":"page","title":"Privacy policy","dek":"What we collect, why, who can see it and how to delete it.","blocks":[
+  {"t":"p","text":"This policy covers the Fungal Roots Sri Lanka website and the Fungal Roots apps for Android and iOS. Questions go to {{contact}}."},
+  {"t":"h","text":"What we collect"},
+  {"t":"p","text":"Your account: your name, email address and password. Passwords are stored only as a one-way hash. A profile picture is optional.\nYour records: the photos you add, the place you pin, the date, the habitat and substrate, and any notes. Location data (EXIF) and camera details are removed from photos before they are stored.\nSign-in details: the type of device and the time of each sign-in, so you can see and end your sessions from your profile."},
+  {"t":"p","text":"We do not use advertising, we do not sell data, and we do not run third-party tracking or analytics."},
+  {"t":"h","text":"Why we use it"},
+  {"t":"p","text":"To run your account, to show your records, to let the review team identify them, and to build the map, the species library and research reports."},
+  {"t":"h","text":"Who can see your records"},
+  {"t":"p","text":"The public sees your photos, the date, the habitat and an approximate location, rounded to about 5 km. The exact point is shown publicly only if you choose that for a record and the species is not sensitive.\nThe public sees your first name and the first letter of your surname, or \"Contributor\" if you turn names off in your profile.\nReviewers and admins of Fungal Roots see the exact location and your full name so they can check and follow up on records."},
+  {"t":"h","text":"Services that process data for us"},
+  {"t":"p","text":"Hosting and database: our servers and database run with cloud hosting providers.\nPhoto identification: when automatic suggestions are switched on, your photos are sent to an AI provider to produce a genus suggestion. The provider does not use them to train its models under our agreement.\nMaps: map tiles may be loaded from a map provider, which receives your device's internet address when the map loads."},
+  {"t":"h","text":"How long we keep it"},
+  {"t":"p","text":"Your account is kept until you delete it. Sign-in sessions expire on their own. Records verified by the review team become part of the scientific record and are kept after an account is deleted, without your name."},
+  {"t":"h","text":"Deleting your account"},
+  {"t":"p","text":"Open Profile and choose Delete account. You can keep your unverified finds anonymously or remove them. Your login, name, email and profile picture are removed at once. If you cannot sign in, write to {{contact}} from the email address on the account."},
+  {"t":"h","text":"Children"},
+  {"t":"p","text":"Accounts are for people aged 13 and over. Younger people can take part through a parent, guardian or teacher."},
+  {"t":"h","text":"Changes"},
+  {"t":"p","text":"If this policy changes, we update this page and the date below."},
+  {"t":"callout","text":"Last updated: {{updated}}"}
+ ]},
+ {"id":"terms","kind":"page","title":"Terms of use","dek":"The rules for recording on Fungal Roots.","blocks":[
+  {"t":"h","text":"Never eat a wild mushroom from a photo"},
+  {"t":"callout","text":"No identification on this platform, by AI or by a reviewer, says a mushroom is safe to eat. Photo identification cannot confirm safety. Do not eat, taste or give anyone a wild mushroom based on anything you read here."},
+  {"t":"h","text":"Your records"},
+  {"t":"p","text":"Record only what you saw yourself, with photos you took. Do not post photos of people without their permission."},
+  {"t":"p","text":"You keep the copyright in your photos. By adding them you allow Fungal Roots to show them on the platform, use them in research and share them in reports, with credit to you or to \"Contributor\" if you turn names off."},
+  {"t":"h","text":"Protected and private land"},
+  {"t":"p","text":"Follow the rules of reserves and parks, and ask before entering private land. Do not collect specimens where collecting is not allowed. Recording with photos does not need collecting."},
+  {"t":"h","text":"Review"},
+  {"t":"p","text":"Reviewers may change an identification, ask for more photos, mark a record as a duplicate or as not a fungus, and hide a location to protect a species."},
+  {"t":"h","text":"Accounts"},
+  {"t":"p","text":"Keep your password private. Admins may turn off an account that posts false records, abuse or spam."},
+  {"t":"h","text":"Contact"},
+  {"t":"p","text":"Questions about these terms go to {{contact}}."},
+  {"t":"callout","text":"Last updated: {{updated}}"}
+ ]},
+ {"id":"delete-account","kind":"page","title":"Delete your account","dek":"How to remove your Fungal Roots account and data.","blocks":[
+  {"t":"h","text":"From the app or website"},
+  {"t":"p","text":"1. Sign in.\n2. Open Profile.\n3. Choose Delete account, enter your password, and choose whether to keep your unverified finds anonymously or remove them."},
+  {"t":"h","text":"What is deleted"},
+  {"t":"p","text":"Your login, name, email address, profile picture and sign-in sessions are deleted at once. If you choose to remove them, your unverified finds and their photos are removed too."},
+  {"t":"h","text":"What is kept"},
+  {"t":"p","text":"Records already verified by the review team stay as part of the scientific record, shown as \"Former contributor\" with no link to you."},
+  {"t":"h","text":"If you cannot sign in"},
+  {"t":"p","text":"Write to {{contact}} from the email address on your account and ask for deletion. We act on it within 30 days."}
+ ]}
+]

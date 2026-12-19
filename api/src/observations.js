@@ -31,14 +31,14 @@ const shape = (r, me) => {
     date: new Date(r.observed_at).toISOString().slice(0, 10), place: r.place || '', district: r.district || '',
     lat: showExact ? r.lat : +round(r.lat).toFixed(2), lon: showExact ? r.lng : +round(r.lng).toFixed(2),
     approx: !showExact, acc: showExact ? r.accuracy_m : null, habitat: r.habitat || '', substrate: r.substrate || '', notes: r.notes || '',
-    by: staff || mine ? r.name : short(r.name), sensitive: r.sensitive, exact: r.exact,
+    by: staff || mine ? r.name : (r.prefs && r.prefs.showName === false ? 'Contributor' : short(r.name)), sensitive: r.sensitive, exact: r.exact,
     photos: r.photos || [], mine,
     ...(staff || mine ? { note: r.review_note || '', dupOf: r.dup_of || null, aiResult: r.ai_result || null } : {}),
     ...(staff ? { rev: r.reviewer_name || null } : {})
   };
 };
 
-const BASE = `select o.*, u.name,
+const BASE = `select o.*, u.name, u.prefs,
   (select name from users where id = o.reviewed_by) as reviewer_name,
   (select coalesce(json_agg(json_build_object('n', p.position, 'kind', p.kind) order by p.position), '[]'::json) from photos p where p.observation_id = o.id) as photos
   from observations o join users u on u.id = o.user_id where o.deleted_at is null`;
@@ -110,8 +110,11 @@ obsApi.post('/observations/:code/photos', requireAuth, express.json({ limit: '1.
   const pos = n.rows[0].next;
   await q('insert into photos (id, observation_id, kind, position, data, content_type, bytes, width, height) values (gen_random_uuid(), $1,$2,$3,$4,$5,$6,$7,$8)',
     [o.id, kind, pos, img.data, 'image/jpeg', img.data.length, img.width, img.height]);
-  await event(o.id, req.user, `Added a ${kind} photo`);
-  res.status(201).json({ n: pos, kind });
+  // A photo sent after a reviewer asked for more puts the record back in the review queue.
+  const back = ['evidence', 'needs_info'].includes(o.status);
+  if (back) await q("update observations set status = 'review' where id = $1", [o.id]);
+  await event(o.id, req.user, `Added a ${kind} photo` + (back ? '. Back in the review queue.' : ''));
+  res.status(201).json({ n: pos, kind, requeued: back });
 }));
 
 obsApi.get('/observations/:code/photos/:n', wrap(async (req, res) => {
@@ -146,6 +149,21 @@ obsApi.post('/observations/:code/identify', requireAuth, aiWrap(async (req, res)
     [o.id, alts, alts[0] || null, conf, result, alts.length > 0]);
   await event(o.id, null, alts.length ? `AI suggested ${result.candidates.map(c => c.genus).join(', ')} (${conf || 'low'} confidence). Not verified.` : 'AI could not suggest a genus.');
   res.json({ result, observation: (await load(req.params.code, req.user)).obs });
+}));
+
+// The recorder answers a reviewer's question. The answer is added to the notes and the record goes back to the queue.
+obsApi.post('/observations/:code/reply', requireAuth, wrap(async (req, res) => {
+  const { rows } = await q('select id, user_id, status, notes from observations where code = $1 and deleted_at is null', [req.params.code]);
+  const o = rows[0];
+  if (!o || o.user_id !== req.user.id) return res.status(404).json({ error: 'Record not found.' });
+  if (!['needs_info', 'evidence'].includes(o.status)) return res.status(409).json({ error: 'This record is not waiting for an answer.' });
+  const text = clean(req.body?.text, 600);
+  if (text.length < 2) return res.status(400).json({ error: 'Write your answer.' });
+  const sub = clean(req.body?.substrate, 60), hab = clean(req.body?.habitat, 60);
+  await q(`update observations set status = 'review', notes = left(trim(both from coalesce(notes, '') || E'\n' || $2), 1200),
+    substrate = coalesce(nullif($3, ''), substrate), habitat = coalesce(nullif($4, ''), habitat) where id = $1`, [o.id, 'Answer: ' + text, sub, hab]);
+  await event(o.id, req.user, `Answered: ${text}`);
+  res.json({ observation: (await load(req.params.code, req.user)).obs });
 }));
 
 // One review decision. Used by the single review route and by bulk review, so the rules are the same in both.
