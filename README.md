@@ -4,9 +4,11 @@ Website, web platform and (final phase) Android and iOS apps for recording and m
 
 - `web/`: the app every surface runs. Vanilla HTML, CSS and JS, hash routes.
 - `api/`: Node and Express API with Postgres. Serves `web/` on the same origin.
-- `mobile/`: Capacitor shell for Android and iOS (final phase).
+- `mobile/`: Capacitor shell for Android and iOS. Built in GitHub Actions (`.github/workflows/android.yml`).
 - `docs/ROUTES.md`: every screen and API route, with who can use it.
 - `docs/KEYS.md`: keys and accounts to set up.
+- `docs/DEPLOY.md`: Neon, Render, domain, first sign-in.
+- `docs/PLAY-STORE.md`: Play Console listing, Data safety answers, signing and release.
 
 ## Run locally
 
@@ -28,4 +30,4 @@ The tests drop and recreate the schema, so point them at a throwaway database.
 
 ## Status
 
-Phase 1 in progress. Done: accounts, roles, admin-created logins. Records, photos and the map still read sample data from `web/data/obs.json` until the observations API lands.
+Phase 1 build complete and tested: accounts and roles, recording with photos and location privacy, offline queue, review with questions and evidence requests, AI suggestions (when a key is set), species manager, stories and site pages editor, reports with CSV, Darwin Core and GeoJSON, invites and CSV import, account deletion and data download. Android and iOS app shell ready; the release build needs the store accounts and signing key (see docs/PLAY-STORE.md).
