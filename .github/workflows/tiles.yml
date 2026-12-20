@@ -2,6 +2,9 @@
 # and commits it to web/tiles/sri-lanka.pmtiles. Run it by hand when the map needs refreshing.
 name: Map tiles
 on:
+  push:
+    branches: [feature/phase-1-backend, production]
+    paths: ['.github/workflows/tiles.yml']
   workflow_dispatch:
     inputs:
       maxzoom:
@@ -30,7 +33,7 @@ jobs:
       - name: Cut out Sri Lanka
         run: |
           mkdir -p web/tiles
-          ./pmtiles extract "${{ steps.src.outputs.url }}" web/tiles/sri-lanka.pmtiles --bbox=79.4,5.8,82.1,9.95 --maxzoom=${{ inputs.maxzoom }}
+          ./pmtiles extract "${{ steps.src.outputs.url }}" web/tiles/sri-lanka.pmtiles --bbox=79.4,5.8,82.1,9.95 --maxzoom=${{ inputs.maxzoom || '14' }}
           ls -la web/tiles
           size=$(stat -c%s web/tiles/sri-lanka.pmtiles)
           if [ "$size" -gt 95000000 ]; then echo "Too large for git ($size bytes). Run again with a lower maxzoom."; exit 1; fi
@@ -39,5 +42,5 @@ jobs:
           git config user.name "fungal-roots-bot"
           git config user.email "actions@users.noreply.github.com"
           git add web/tiles/sri-lanka.pmtiles
-          git commit -m "Street map tiles for Sri Lanka (maxzoom ${{ inputs.maxzoom }})" || echo "No change"
-          git push
+          git commit -m "Street map tiles for Sri Lanka (maxzoom ${{ inputs.maxzoom || '14' }})" || echo "No change"
+          git pull --rebase origin "${GITHUB_REF_NAME}" && git push
