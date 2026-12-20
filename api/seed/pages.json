@@ -408,7 +408,7 @@
    },
    {
     "t": "p",
-    "text": "fr_session (cookie): keeps you signed in. It holds a random code, not your name or password, and lasts 30 days or until you sign out.\nfr-token (app only): keeps you signed in inside the Android and iPhone app, until you sign out.\nfr-demo-v2: your settings, saved records and field-mode drafts not yet sent.\nfr-obs-cache-v1: a copy of public records, so the map opens quickly with a weak signal.\nfr-layers-box: whether you closed the map layers panel.\nfr-banner (this visit only): hides a site notice you closed.\nOffline cache: the site’s pages and images, so it loads without a connection."
+    "text": "fr_session (cookie): keeps you signed in. It holds a random code, not your name or password, and lasts 30 days or until you sign out.\nfr-token (app only): keeps you signed in inside the Android and iPhone app, until you sign out.\nfr-demo-v2: your settings, saved records and field-mode drafts not yet sent.\nfr-obs-cache-v1: a copy of public records, so the map opens quickly with a weak signal.\nfr-layers-box: whether you closed the map layers panel.\nfr-tips: which page tips you have already seen.\nfr-banner (this visit only): hides a site notice you closed.\nOffline cache: the site’s pages and images, so it loads without a connection."
    },
    {
     "t": "p",

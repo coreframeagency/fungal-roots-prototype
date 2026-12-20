@@ -587,7 +587,7 @@
     const sw = (k, t, s, i) => `<button class="switch-row light-sw" role="switch" aria-checked="${!!p[k]}" data-k="${k}"><span style="display:flex;gap:14px;align-items:center">${ic(i)}<span class="t"><b>${t}</b><span>${s}</span></span></span><span class="sw"></span></button>`;
     app.innerHTML = `<section class="page-top grain paper" style="padding-bottom:36px"><div class="wrap">
       <div class="prof-head"><div class="avatar">${FR.avatarSrc(FR.me) ? `<img src="${FR.avatarSrc(FR.me)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">` : FR.initials(FR.myName())}</div><div><h1 style="font-size:clamp(36px,4.4vw,60px)">${FR.esc(FR.myName())}</h1><p class="small" style="margin:6px 0 0">${esc(FR.me ? FR.me.email : '')}</p></div>
-      <div class="row"><a class="btn btn-line" href="#mine">${ic('list')}My finds</a><a class="btn btn-ochre" href="#record">${ic('plus', 2)}Record</a></div></div>
+      <div class="row"><a class="btn btn-line" href="#mine">${ic('list')}My finds</a><a class="btn btn-line" href="#cards">${ic('star')}Field cards</a><a class="btn btn-ochre" href="#record">${ic('plus', 2)}Record</a></div></div>
       <div class="kpis" style="margin-top:28px"><div class="kpi"><span>Observations</span><b class="num">${mine.length}</b></div><div class="kpi"><span>Verified discoveries</span><b class="num">${ver.length}</b></div><div class="kpi"><span>Districts</span><b class="num">${new Set(mine.map(o => o.district)).size}</b></div><div class="kpi"><span>Genera</span><b class="num">${new Set(ver.map(o => o.sp)).size}</b></div></div>
     </div></section>
     <section class="band tight"><div class="wrap mine-grid">
@@ -603,7 +603,7 @@
         </div>
         <div class="panel"><h3>Notifications</h3>
           ${sw('emailNotify', 'Email me about my finds', 'When a find is verified or a reviewer asks something. One short email, not one per update.', 'bell')}
-          <a class="btn btn-line btn-sm" href="#inbox" style="margin-top:8px">${ic('bell')}See all notifications</a>
+          <div class="row" style="gap:8px;margin-top:8px"><a class="btn btn-line btn-sm" href="#inbox">${ic('bell')}See all notifications</a><button class="btn btn-ghost btn-sm" type="button" id="tipReset">${ic('info')}Show page tips again</button></div>
         </div>
         <div class="panel"><h3>Field mode</h3><button class="switch-row light-sw" role="switch" aria-checked="${!!FR.st.fieldMode}" id="pfField" style="border-top:0;padding-top:0"><span style="display:flex;gap:14px;align-items:center">${ic('wifioff')}<span class="t"><b>Work offline</b><span>Record with no signal. Finds are kept on this phone and sent when you are back online.</span></span></span><span class="sw"></span></button></div>
         <div class="panel"><h3>Your data</h3><p class="small">A copy of everything you have submitted.</p><button class="btn btn-line btn-sm" id="dl">${ic('down')}Download my data</button></div>
@@ -612,6 +612,7 @@
         <div class="panel" style="border-color:rgba(162,79,44,.3)"><h3 style="color:var(--rust)">Delete account</h3><p class="small">Removes your profile. This can’t be undone.</p><button class="btn btn-line btn-sm" id="del" style="color:var(--rust);border-color:rgba(162,79,44,.45)">${ic('trash')}Delete my account</button></div>
       </aside>
     </div></section>${FR.footer()}`;
+    $('#tipReset').onclick = () => FR.resetTips && FR.resetTips();
     $$('[data-k]').forEach(b => b.onclick = async () => {
       const k = b.dataset.k, v = !p[k]; b.setAttribute('aria-checked', v); b.disabled = true;
       try { FR.prefs = (await FR.api('/me/prefs', { method: 'PUT', body: { [k]: v } })).prefs; p[k] = v; FR.toast('Privacy setting saved', 'lock'); }

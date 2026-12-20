@@ -645,6 +645,39 @@ test('notifications about my records, and the contact form', async () => {
   for (const id of ['mushroom-safety', 'guidelines', 'faq', 'cookies']) assert.equal((await call('/api/content/' + id)).status, 200, id);
 });
 
+test('field cards: unlocked on verification, rarity, firsts, showcase, public page', async () => {
+  const pw = await hashPassword('Field-notes-2026');
+  await q("insert into users (email,name,role,password_hash,must_change_password) values ('cd1@fr.lk','Chandra Dias','contributor',$1,false),('cd2@fr.lk','Ravi Kumar','contributor',$1,false),('cdr@fr.lk','Card Reviewer','reviewer',$1,false)", [pw]);
+  const a = (await login('cd1@fr.lk', 'Field-notes-2026')).json.token, b = (await login('cd2@fr.lk', 'Field-notes-2026')).json.token, rv = (await login('cdr@fr.lk', 'Field-notes-2026')).json.token;
+  const rec = async (tok, date, district) => (await call('/api/observations', { method: 'POST', token: tok, body: { lat: 7.3, lon: 80.6, date, district } })).json.observation.id;
+  const a1 = await rec(a, '2026-06-10', 'Kandy'), a2 = await rec(a, '2026-11-02', 'Galle'), b1 = await rec(b, '2026-03-01', 'Kandy'), a3 = await rec(a, '2026-07-01', 'Matale');
+  assert.equal((await call('/api/me/cards', { token: a })).json.cards.length, 0); // nothing until a reviewer verifies
+  for (const [c, sp, extra] of [[a1, 'cookeina', { standout: true }], [a2, 'cookeina', {}], [b1, 'cookeina', {}], [a3, 'clathrus', {}]])
+    await call(`/api/observations/${c}/review`, { method: 'PATCH', token: rv, body: { status: 'verified', sp, ...extra } });
+  const mine = (await call('/api/me/cards', { token: a })).json;
+  assert.equal(mine.cards.length, 2); assert.match(mine.handle, /^[0-9a-f]{8}$/);
+  const ck = mine.cards.find(c => c.key === 'cookeina'), xy = mine.cards.find(c => c.key === 'clathrus');
+  assert.equal(ck.count, 2); assert.equal(ck.national, 3); assert.equal(ck.tier, 'rare');
+  assert.equal(ck.stamps.first, false); // Ravi found one in March, before Chandra
+  assert.deepEqual(ck.stamps.districtFirsts.sort(), ['Galle']); // Ravi was first in Kandy
+  assert.equal(ck.stamps.standout, true); assert.equal(ck.finish, 'shimmer');
+  assert.deepEqual(ck.stamps.seasons, ['Southwest monsoon 2026']);
+  assert.equal(xy.stamps.first, true); assert.equal(xy.tier, 'very-rare'); assert.equal(xy.finish, 'prism');
+  assert.ok(mine.cards.every(c => c.isNew));
+  await call('/api/me/cards/seen', { method: 'POST', token: a, body: { species: ['cookeina'] } });
+  assert.equal((await call('/api/me/cards', { token: a })).json.cards.find(c => c.key === 'cookeina').isNew, false);
+  // showcase: only owned cards, six at most
+  assert.equal((await call('/api/me/showcase', { method: 'PUT', token: a, body: { species: ['ganoderma'] } })).status, 400);
+  assert.equal((await call('/api/me/showcase', { method: 'PUT', token: a, body: { species: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] } })).status, 400);
+  assert.deepEqual((await call('/api/me/showcase', { method: 'PUT', token: a, body: { species: ['clathrus', 'cookeina'] } })).json.showcase, ['clathrus', 'cookeina']);
+  const pub = await call('/api/recorders/' + mine.handle);
+  assert.equal(pub.status, 200); assert.equal(pub.json.name, 'Chandra D.'); assert.equal(pub.json.species, 2); assert.equal(pub.json.showcase[0].key, 'clathrus');
+  assert.ok(!('codes' in pub.json.showcase[0]));
+  await call('/api/me/prefs', { method: 'PUT', token: a, body: { showName: false } });
+  assert.equal((await call('/api/recorders/' + mine.handle)).status, 404);
+  assert.equal((await call('/api/me/cards')).status, 401);
+});
+
 test('security headers and API caching', async () => {
   const r = await fetch(base + '/api/health');
   assert.match(r.headers.get('content-security-policy'), /default-src 'self'/);

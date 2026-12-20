@@ -90,6 +90,7 @@
             <div class="field"><label for="tx">${ic('mush')}Taxon</label><select id="tx"><option value="" ${sel ? '' : 'selected'}>Choose a genus…</option>${FR.speciesKeys().map(k => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(FR.SPECIES[k].name)}</option>`).join('')}</select></div>
             <div class="field"><span class="lab">${ic('shield')}Certainty</span><div class="choice" id="cert"><button aria-pressed="true" data-c="Confirmed">Confirmed</button><button aria-pressed="false" data-c="Probable">Probable</button><button aria-pressed="false" data-c="Genus only">Genus only</button></div></div>
             <div class="field"><label for="rn">${ic('edit')}Reviewer note</label><textarea class="input" id="rn" style="min-height:80px" placeholder="Visible features, reasoning, anything for the contributor"></textarea></div>
+            <label class="check-row"><input type="checkbox" id="rStand"${o.standout ? ' checked' : ''}><span><b>Standout photo</b><small>When you verify, the recorder's field card gets a special finish.</small></span></label>
             <div style="display:grid;gap:8px"><button class="btn btn-ochre btn-block" id="vf">${ic('shield', 2)}Verify identification</button>
             <div class="rv-acts"><button class="btn btn-line" id="ev">${ic('camera')}Ask for photos</button><button class="btn btn-line" id="ask">${ic('info')}Ask a question</button><button class="btn btn-line" id="dp">${ic('dup')}Duplicate${near.length ? ` (${near.length})` : ''}</button><button class="btn btn-line" id="rj">${ic('x')}Not a fungus</button></div></div>
             <p class="small" style="margin:12px 0 0">Verification is recorded as ${FR.esc(FR.myName())}, with time and any change from the AI suggestion.</p>
@@ -115,7 +116,7 @@
     $('#vf').onclick = async () => {
       const tx = $('#tx').value; if (!tx) return FR.toast('Choose the genus first', 'info');
       const btn = $('#vf'); btn.disabled = true;
-      const r = await act(o.id, { status: 'verified', sp: tx, certainty: cert, note: $('#rn').value }, () => { FR.toast('Verified · recorded as ' + FR.myName(), 'shield'); location.hash = next && next.id !== o.id ? 'rv-' + next.id : 'review'; });
+      const r = await act(o.id, { status: 'verified', sp: tx, certainty: cert, note: $('#rn').value, standout: !!($('#rStand') && $('#rStand').checked) }, () => { FR.toast('Verified · recorded as ' + FR.myName(), 'shield'); location.hash = next && next.id !== o.id ? 'rv-' + next.id : 'review'; });
       if (!r) btn.disabled = false;
     };
     // assignment and project: lists load after the screen is drawn

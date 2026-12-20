@@ -4,6 +4,8 @@ window.FR = (function () {
 
   /* ---------- icons (24px line set) ---------- */
   const P = {
+    star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+    rain: '<path d="M17.5 15a4.5 4.5 0 0 0-.4-9 6 6 0 0 0-11.4 2A3.5 3.5 0 0 0 6.5 15h11z"/><path d="M8 18.5 7 21M12 18.5 11 21M16 18.5 15 21"/>',
     chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-5A8 8 0 1 1 21 12z"/>',
     bell: '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
     phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
@@ -259,7 +261,7 @@ window.FR = (function () {
     FR.paintDot();
     FR.$('#roleMenu').innerHTML = me
       ? `<div class="mh">${FR.esc(me.name)}<span class="d" style="display:block;text-transform:none;letter-spacing:0;font-weight:500">${FR.esc(me.email)} · ${me.role === 'admin' ? 'Admin' : me.role === 'reviewer' ? 'Reviewer' : 'Contributor'}</span></div>`
-        + (r === 'contributor' ? `<a href="#mine">${FR.ic('list')}My finds</a><a href="#profile">${FR.ic('user')}Profile</a>` : `<a href="#review">${FR.ic('shield')}Review queue</a>`)
+        + (r === 'contributor' ? `<a href="#mine">${FR.ic('list')}My finds</a><a href="#cards">${FR.ic('star')}Field cards</a><a href="#profile">${FR.ic('user')}Profile</a>` : `<a href="#review">${FR.ic('shield')}Review queue</a><a href="#cards">${FR.ic('star')}Field cards</a>`)
         + (FR.isAdmin ? `<a href="#users">${FR.ic('users')}Users and logins</a>` : '')
         + `<button data-avatar="1">${FR.ic('camera')}Profile picture</button><a href="#password">${FR.ic('lock')}Change password</a><button data-signout="1">${FR.ic('logout')}Sign out</button>`
       : `<a href="#signin">${FR.ic('user')}Sign in</a>${canJoin ? `<a href="#signup">${FR.ic('plus')}Create an account</a>` : ''}<a href="#about">${FR.ic('info')}About Fungal Roots</a>`;
@@ -267,10 +269,10 @@ window.FR = (function () {
     FR.renderMenu(cur);
     FR.netPill();
   };
-  const DESC = { home: 'Start here', explore: 'Map of sightings', species: 'Fungi profiles', stories: 'Field notes and how-tos', about: 'Who we are', brand: 'Logo, colour and type', mine: 'Your record of finds', profile: 'Account and privacy', review: 'Verify sightings', dashboard: 'Charts and coverage', reports: 'Build and export reports', signin: 'Record and follow your finds' };
+  const DESC = { cards: 'Your collection of species cards', inbox: 'News about your finds', contact: 'Questions and partnerships', home: 'Start here', explore: 'Map of sightings', species: 'Fungi profiles', stories: 'Field notes and how-tos', about: 'Who we are', brand: 'Logo, colour and type', mine: 'Your record of finds', profile: 'Account and privacy', review: 'Verify sightings', dashboard: 'Charts and coverage', reports: 'Build and export reports', signin: 'Record and follow your finds' };
   DESC.compare = 'Two districts side by side'; DESC.projects = 'Surveys, walks and forays'; DESC.cms = 'Write and edit stories'; DESC.users = 'Create and manage logins';
-  const MMENU = { visitor: ['home', 'explore', 'compare', 'species', 'projects', 'stories', 'about', 'signin'], contributor: ['home', 'explore', 'mine', 'profile', 'projects', 'compare', 'species', 'stories'], staff: ['review', 'dashboard', 'reports', 'cms', 'users', 'profile', 'explore', 'projects', 'compare', 'species'] };
-  const LBL = { home: ['Home', 'home'], signin: ['Sign in', 'user'], signup: ['Join', 'user'], compare: ['Compare districts', 'vs'] };
+  const MMENU = { visitor: ['home', 'explore', 'compare', 'species', 'projects', 'stories', 'about', 'signin'], contributor: ['home', 'explore', 'mine', 'cards', 'profile', 'projects', 'compare', 'species', 'stories'], staff: ['review', 'dashboard', 'reports', 'cms', 'users', 'profile', 'explore', 'projects', 'compare', 'species'] };
+  const LBL = { cards: ['Field cards', 'star'], inbox: ['Notifications', 'bell'], contact: ['Contact', 'mail'], recorder: ['Recorder', 'user'], home: ['Home', 'home'], signin: ['Sign in', 'user'], signup: ['Join', 'user'], compare: ['Compare districts', 'vs'] };
   Object.values(TABS).flat().forEach(t => { if (Array.isArray(t)) LBL[t[0]] = [t[1], t[2]]; });
   FR.renderMenu = (cur) => {
     const r = FR.st.role;

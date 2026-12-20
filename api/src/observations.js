@@ -34,14 +34,14 @@ const shape = (r, me) => {
     date: new Date(r.observed_at).toISOString().slice(0, 10), place: r.place || '', district: r.district || '',
     lat: showExact ? r.lat : +round(r.lat).toFixed(2), lon: showExact ? r.lng : +round(r.lng).toFixed(2),
     approx: !showExact, acc: showExact ? r.accuracy_m : null, habitat: r.habitat || '', substrate: r.substrate || '', notes: r.notes || '',
-    by: staff || mine ? r.name : (r.prefs && r.prefs.showName === false ? 'Contributor' : short(r.name)), sensitive: r.sensitive, exact: r.exact,
+    by: staff || mine ? r.name : (r.prefs && r.prefs.showName === false ? 'Contributor' : short(r.name)), byHandle: r.prefs && r.prefs.showName === false ? null : r.handle || null, standout: !!r.standout, sensitive: r.sensitive, exact: r.exact,
     photos: r.photos || [], mine, project: r.project_id ? { id: r.project_id, title: r.project_title } : null,
     ...(staff || mine ? { note: r.review_note || '', dupOf: r.dup_of || null, aiResult: r.ai_result || null } : {}),
     ...(staff ? { rev: r.reviewer_name || null, trusted: !!r.trusted, assignedTo: r.assigned_to ? { id: r.assigned_to, name: r.assignee_name } : null } : {})
   };
 };
 
-const BASE = `select o.*, u.name, u.prefs, u.trusted,
+const BASE = `select o.*, u.name, u.prefs, u.trusted, u.handle,
   (select name from users where id = o.assigned_to) as assignee_name,
   (select title from projects where id = o.project_id) as project_title,
   (select name from users where id = o.reviewed_by) as reviewer_name,
@@ -194,8 +194,8 @@ const applyReview = async (code, user, b) => {
   if (b.status === 'verified' && sens === null && (await q('select 1 from taxa where key = $1 and sensitive', [sp])).rows.length) sens = true;
   const { rows } = await q(
     `update observations set status = $2, species = case when $2 = 'verified' then $3 else coalesce($3, species) end, review_note = $4, reviewed_by = $5, reviewed_at = now(),
-            sensitive = coalesce($6, sensitive), dup_of = $7 where code = $1 and deleted_at is null returning id, code`,
-    [code, b.status, sp, note, user.id, sens, dupOf]);
+            sensitive = coalesce($6, sensitive), dup_of = $7, standout = case when $2 = 'verified' then coalesce($8, standout) else standout end where code = $1 and deleted_at is null returning id, code`,
+    [code, b.status, sp, note, user.id, sens, dupOf, typeof b.standout === 'boolean' ? b.standout : null]);
   if (!rows[0]) throw new Refusal('Record not found.', 404);
   const label = { verified: `Verified as ${sp}${b.certainty ? ' (' + clean(b.certainty, 20).toLowerCase() + ')' : ''}`, evidence: 'Asked for more photos', needs_info: 'Asked for more information', rejected: 'Marked not a fungus', duplicate: `Flagged as a duplicate of ${dupOf}`, review: 'Returned to the review queue', ai: 'Returned to the review queue' }[b.status];
   await event(rows[0].id, user, label + (note ? `: ${note}` : '') + (sens && b.status === 'verified' ? '. Location hidden (sensitive genus).' : ''));
