@@ -30,6 +30,7 @@ const block = b => ({
 export function mountPages(app) {
   const paths = { '/privacy': 'privacy', '/terms': 'terms', '/delete-account': 'delete-account', '/about-fungal-roots': 'about', '/cookies': 'cookies', '/faq': 'faq', '/recording-guidelines': 'guidelines', '/mushroom-safety': 'mushroom-safety' };
   app.get('/contact', (_req, res) => res.redirect(302, '/#contact'));
+  app.get(['/join-us', '/join'], (req, res) => res.redirect(302, '/' + (req.query.lang ? '?lang=' + encodeURIComponent(String(req.query.lang).slice(0, 2)) : '') + '#joinus'));
   app.get(Object.keys(paths), async (req, res, next) => {
     try {
       const id = paths[req.path];

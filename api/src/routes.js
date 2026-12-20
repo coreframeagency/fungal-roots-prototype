@@ -15,6 +15,7 @@ import { messagesApi } from './messages.js';
 import { sampleApi } from './sample.js';
 import { featuredApi } from './featured.js';
 import { customApi } from './sitecustom.js';
+import { joinApi } from './joinform.js';
 import { packsApi, userOut, issueTicket } from './packs.js';
 import { checkPasswordStrength, hashPassword, hashToken, isEmail, tempPassword, verifyPassword } from './security.js';
 
@@ -316,6 +317,7 @@ api.use(messagesApi);
 api.use(sampleApi);
 api.use(featuredApi);
 api.use(customApi);
+api.use(joinApi);
 api.use('/admin', admin);
 api.use(obsApi);
 api.use(taxaApi);
