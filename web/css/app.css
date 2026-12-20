@@ -1806,17 +1806,14 @@ a.notice.ask-n b{display:inline-flex;gap:4px;align-items:center;white-space:nowr
   .hw-card{padding:24px}
 }
 @media (max-width:480px){.hw-m{margin-left:0}}
-/* store badges (generic; the official artwork goes in once the listings are live) */
-.sbadges{display:flex;flex-wrap:wrap;gap:8px;margin-top:24px}
-.sbadge{display:inline-flex;align-items:center;gap:12px;min-height:52px;padding:8px 20px 8px 16px;border-radius:12px;background:#0b1a12;color:#fff;text-decoration:none;border:1px solid rgba(255,255,255,.16);transition:background-color .18s var(--ease-out)}
-.sbadge:hover{background:#000}
-.sbadge svg{width:24px;height:24px;flex:none}
-.sbadge span{display:grid;line-height:1.1}
-.sbadge small{font-size:11px;opacity:.75}
-.sbadge b{font-size:18px;font-weight:600}
-.sbadge.soon{cursor:default;background:#11261a}
-.sbadge.soon svg{opacity:.7}
-footer.ft .sbadge{opacity:1;min-height:52px;display:inline-flex;padding:8px 20px 8px 16px}
+/* store badges: official Google Play and App Store artwork, shown at the same height */
+.sbadges{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px 16px;margin-top:24px}
+.sbadge{display:inline-grid;gap:6px;justify-items:center;text-decoration:none}
+.sbadge img{display:block;height:44px;width:auto}
+a.sbadge{transition:opacity .18s var(--ease-out)}a.sbadge:hover{opacity:.85}
+.sbadge small{font-size:12px;color:var(--muted)}
+footer.ft .sbadge{opacity:1;display:inline-grid;min-height:0;padding:0}
+footer.ft .sbadge small{color:rgba(246,241,230,.6)}
 footer.ft .ft-badges{margin-top:24px}
 /* footer forest floor */
 footer.ft{padding-top:0}

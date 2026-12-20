@@ -72,10 +72,9 @@
     steps.forEach(s => io.observe(s)); FR.cleanup.push(() => io.disconnect());
   };
   // Store badges. Until a listing link is saved in admin settings, a badge reads "Coming soon".
-  FR.storeBadges = (cls) => `<div class="sbadges ${cls || ''}">${[['playUrl', 'Google Play', 'Get it on'], ['appStoreUrl', 'App Store', 'Download on the']].map(([k, name, pre]) => {
-    const u = FR.site[k];
-    return u ? `<a class="sbadge" href="${esc(u)}" target="_blank" rel="noopener">${ic('down', 1.8)}<span><small>${pre}</small><b>${name}</b></span></a>`
-      : `<span class="sbadge soon" title="The ${name} listing goes live at launch">${ic('clock', 1.8)}<span><small>Coming soon to</small><b>${name}</b></span></span>`;
+  FR.storeBadges = (cls) => `<div class="sbadges ${cls || ''}">${[['playUrl', 'google-play', 'Get it on Google Play', 146], ['appStoreUrl', 'app-store', 'Download on the App Store', 132]].map(([k, file, alt, w]) => {
+    const u = FR.site[k], img = `<img src="img/badges/${file}.png" alt="${alt}" width="${w}" height="44" loading="lazy">`;
+    return u ? `<a class="sbadge" href="${esc(u)}" target="_blank" rel="noopener">${img}</a>` : `<span class="sbadge soon">${img}<small>Coming soon</small></span>`;
   }).join('')}</div>`;
 
   /* ---------------- HOME ---------------- */
