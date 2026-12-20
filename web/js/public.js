@@ -248,7 +248,7 @@
           </div>
         </div>
         <div class="mctl br"><div class="zoom glass-f"><button id="zi" aria-label="Zoom in">${ic('add', 2)}</button><button id="zo" aria-label="Zoom out">${ic('minus', 2)}</button><button id="z3" class="z3" aria-label="Tilt the map to 3D" aria-pressed="false">3D</button><button id="zr" aria-label="Reset view">${ic('target')}</button><button id="zme" aria-label="Near me">${ic('gps')}</button></div></div>
-        <div class="mctl bl"><div class="legend glass-f">${['verified', 'ai', 'review', 'evidence'].map(k => `<span><i style="background:${FR.STATUS[k].col}"></i>${FR.STATUS[k].t}</span>`).join('')}<span style="opacity:.6;font-size:13px;margin-top:4px">Boundaries: geoBoundaries, CC BY 4.0</span><span id="satCredit" hidden style="opacity:.6;font-size:13px">Imagery: <a href="https://s2maps.eu" target="_blank" rel="noopener" style="color:inherit">Sentinel-2 cloudless</a> by EOX, Copernicus data 2016–17</span></div></div>
+        <div class="mctl bl"><div class="legend glass-f">${['verified', 'ai', 'review', 'evidence'].map(k => `<span><i style="background:${FR.STATUS[k].col}"></i>${FR.STATUS[k].t}</span>`).join('')}<span style="opacity:.6;font-size:13px;margin-top:4px">Boundaries: geoBoundaries, CC BY 4.0</span></div></div>
         <div class="map-note glass-d" id="mnote"></div>
         <section class="gview" id="gview" aria-label="Photo gallery"></section>
         <div class="tline glass-f" id="tline" hidden><button class="tplay" id="tPlay" aria-label="Play timeline">${ic('play', 2)}</button><div class="tmid"><div class="trow"><b id="tLbl">All dates</b><span id="tCnt" class="num"></span></div><div class="ttrack"><div class="bands" id="tBands"></div><input type="range" id="tRange" aria-label="Show sightings up to month"></div><div class="tlegend"><span><i class="sw1"></i>SW monsoon</span><span><i class="sw2"></i>NE monsoon</span></div></div><button class="ibtn tx" id="tX" aria-label="Close timeline">${ic('x', 2)}</button></div>
@@ -404,10 +404,21 @@
       document.addEventListener('click', seeHandler);
       FR.cleanup.push(() => document.removeEventListener('click', seeHandler));
       el('chipMe').onclick = () => { el('zme').click(); };
-      let meMk = null;
+      FR.mapCredit(map, 'bl');
+      let meOn = false;
       el('zme').onclick = () => {
-        const show = (la, lo, demo) => { if (meMk) meMk.remove(); const e = document.createElement('div'); e.innerHTML = '<span style="display:block;width:18px;height:18px;border-radius:50%;background:#e7ad4b;border:3px solid #fff;box-shadow:0 0 0 8px rgba(231,173,75,.3)"></span>'; meMk = new maplibregl.Marker({ element: e }).setLngLat([lo, la]).addTo(map); map.flyTo({ center: [lo, la], zoom: 10.5, duration: 1200 }); note(demo ? 'Location is blocked here, so this is a demo position near Kandy.' : 'Showing sightings near you.', 3000); };
-        try { navigator.geolocation.getCurrentPosition(p => { const { latitude: la, longitude: lo } = p.coords; FR.districtOf(lo, la) ? show(la, lo) : show(7.29, 80.63, true); }, () => show(7.29, 80.63, true), { timeout: 4000 }); } catch (e) { show(7.29, 80.63, true); }
+        const me = FR.meDot(map);
+        if (meOn) { meOn = false; me.clear(); el('zme').setAttribute('aria-pressed', 'false'); note('Location off.', 1800); return; }
+        if (!navigator.geolocation) { note('This device cannot share its location.', 3200); return; }
+        el('zme').classList.add('busy');
+        navigator.geolocation.getCurrentPosition(p => {
+          el('zme').classList.remove('busy');
+          const { latitude: la, longitude: lo, accuracy } = p.coords;
+          if (!FR.districtOf(lo, la)) { note('You appear to be outside Sri Lanka.', 3400); return; }
+          meOn = true; el('zme').setAttribute('aria-pressed', 'true');
+          me.set(la, lo, accuracy); map.flyTo({ center: [lo, la], zoom: 14, duration: 1200 });
+          me.track(true); note('Showing your position and the finds near you. Tap again to turn it off.', 3200);
+        }, err => { el('zme').classList.remove('busy'); note(err && err.code === 1 ? 'Location is blocked. Allow it in your browser settings to see finds near you.' : 'Could not get your location. Try again outdoors.', 3800); }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 });
       };
       let tourT = null, touring = false;
       const stopTour = () => { touring = false; clearTimeout(tourT); const b = el('tourB'); if (b) { b.setAttribute('aria-pressed', 'false'); b.querySelector('span').textContent = 'Fly-through tour'; } };
@@ -428,8 +439,8 @@
       $$('#layers .ltile').forEach(b => b.onclick = () => {
         const on = b.getAttribute('aria-pressed') !== 'true', l = b.dataset.l;
         if (l === 'sat') {
-          if (!has.sat) { b.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'translateX(0)' }], { duration: 300 }); note('Satellite imagery switches on once a MapTiler key is added to the server.', 4200); return; }
-          FR.setBase(map, on ? 'sat' : 'streets'); b.setAttribute('aria-pressed', on); const sc = el('satCredit'); if (sc) sc.hidden = !on || !!(FR.mapCfg.satellite || {}).key; return;
+          if (!has.sat) { b.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'translateX(0)' }], { duration: 300 }); note('Satellite imagery is not available here right now.', 3600); return; }
+          FR.setBase(map, on ? 'sat' : 'streets'); b.setAttribute('aria-pressed', on); return;
         }
         b.setAttribute('aria-pressed', on);
         if (l === 'rings') { ringsOn = on; rings.set(filtered, on); if (on) note('Rings show where unreviewed finds pile up. Tap one to open the queue.', 3600); }

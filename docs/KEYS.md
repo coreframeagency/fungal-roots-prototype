@@ -20,7 +20,8 @@ Set these in Render (service `fungal-roots`, Environment). Never commit them.
 | `AI_PROVIDER` | `anthropic` (default) or `openai` | Optional. For `openai`, also set `AI_MODEL` |
 | `AI_MODEL_REPORTS`, `AI_MODEL_VISION` | Which models | Optional. Defaults: a small fast model for reports, a stronger one for photos |
 | `AI_DAILY_PER_USER`, `AI_MONTHLY_TOTAL` | Spending caps (requests) | Optional. Defaults 30 per person per day, 3000 a month for the whole site |
-| `MAPTILER_KEY` | Satellite imagery only | maptiler.com → API keys. Restrict it to the site domain and the app. The key is public by design, so the domain restriction is the protection |
+| `GOOGLE_MAPS_KEY` | Sharper satellite (street-level, sub-metre) | Google Cloud → enable billing and the **Map Tiles API** → Credentials → API key. Restrict it to that one API and to HTTP referrers: the site domain, plus `https://localhost/*` for the Android app. 100,000 tiles a month are free, then about USD 0.60 per 1,000. Set a daily quota and a budget alert in Cloud Console. Takes priority over `MAPTILER_KEY` |
+| `MAPTILER_KEY` | Satellite imagery (alternative) | maptiler.com → API keys. Restrict it to the site domain and the app. The key is public by design, so the domain restriction is the protection |
 | `PMTILES_URL` | Street map of Sri Lanka (self-hosted) | See `docs/MAP-TILES.md`. A public URL to one `.pmtiles` file on Cloudflare R2 |
 | `TERRAIN_TILES_URL` | Height data for 3D | Optional. Defaults to the free public AWS terrain tiles. Replace to self-host |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Scheduled email reports | Optional. resend.com › API keys; `EMAIL_FROM` like `Fungal Roots <reports@fungalroots.com>` on a domain verified in Resend (SPF and DKIM records). Without them, reports are saved and previewed but not sent |

@@ -19,7 +19,8 @@ One Render web service runs the API and serves the website. One Neon Postgres da
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | Yes | Used once, on an empty database. The password must be changed at first sign-in |
 | `CORS_ORIGINS` | Yes (set by the blueprint) | `capacitor://localhost,https://localhost` lets the apps call the API |
 | `AI_API_KEY` | No | Without it, records go straight to reviewers and AI buttons stay hidden |
-| `MAPTILER_KEY` | No | Without it, the Satellite layer shows "Needs key" |
+| `GOOGLE_MAPS_KEY` | No | Google satellite at street level (Map Tiles API). Without it the site uses MapTiler if `MAPTILER_KEY` is set, otherwise free Sentinel-2 imagery that softens past zoom 13 |
+| `MAPTILER_KEY` | No | Alternative satellite source, used only when there is no Google key |
 | `PMTILES_URL` | No | Without it, the map shows district outlines and labels only |
 
 3. Plan: Starter or higher (the free plan sleeps after 15 minutes, so the app would wait about a minute on first open).

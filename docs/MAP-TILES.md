@@ -24,7 +24,7 @@ Until `PMTILES_URL` is set the map shows the district shapes only. Nothing break
 
 ## Satellite and terrain
 
-- Satellite: set `MAPTILER_KEY` (restricted to the site domain). Without it the Satellite tile in the Layers box explains what is missing.
+- Satellite: set `GOOGLE_MAPS_KEY` (Map Tiles API, restricted to the site domain) for street-level imagery. The browser fetches Google tiles itself; our server only holds the session token, because Google's terms forbid relaying or storing tiles. Without a Google key, `MAPTILER_KEY` is used, and without either the map uses free Sentinel-2 imagery. Place names, road names and shops stay on top of satellite as a hybrid layer.
 - Terrain (3D): uses free public height tiles by default. Set `TERRAIN_TILES_URL` (Terrarium encoding, `{z}/{x}/{y}` template) to point at your own copy.
 
 ## Licences

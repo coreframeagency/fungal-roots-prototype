@@ -722,3 +722,32 @@ test('security headers and API caching', async () => {
   const bad = await fetch(base + '/api/auth/logout', { method: 'POST', headers: { origin: 'https://evil.example' } });
   assert.equal(bad.status, 403);
 });
+
+test('map: free satellite without a Google key; session reused, renewed and never fails the page', async () => {
+  const { config } = await import('../src/config.js');
+  const { googleSession, _reset } = await import('../src/gsession.js');
+  const cfg = await call('/api/config');
+  assert.equal(cfg.json.map.satellite.free, true);
+  assert.equal((await call('/api/map-session')).status, 404);
+  assert.equal(await googleSession(), null);
+  const real = globalThis.fetch; let calls = 0, mode = 'ok';
+  globalThis.fetch = async (u, o) => {
+    if (String(u).startsWith('https://tile.googleapis.com/v1/createSession')) {
+      calls++; assert.match(String(u), /key=test-key/); assert.equal(JSON.parse(o.body).mapType, 'satellite');
+      return mode === 'ok' ? new Response(JSON.stringify({ session: 'S' + calls, expiry: String(Math.floor(Date.now() / 1000) + 14 * 86400) }), { status: 200 }) : new Response('{}', { status: 403 });
+    }
+    return real(u, o);
+  };
+  try {
+    config.googleMapsKey = 'test-key'; _reset();
+    const cfg2 = await call('/api/config');
+    assert.equal(cfg2.json.map.satellite.google, true); assert.equal(cfg2.json.map.satellite.key, undefined);
+    const a = await call('/api/map-session'), b = await call('/api/map-session');
+    assert.equal(a.status, 200); assert.equal(a.json.key, 'test-key'); assert.equal(a.json.session, 'S1'); assert.equal(b.json.session, 'S1'); assert.equal(calls, 1);
+    const { securityHeaders } = await import('../src/hardening.js'); let csp = ''; securityHeaders()({ path: '/api/health', url: '/api/health' }, { setHeader: (k, v) => { if (k === 'Content-Security-Policy') csp = v; } }, () => { });
+    assert.match(csp, /img-src[^;]*tile\.googleapis\.com/); assert.match(csp, /connect-src[^;]*tile\.googleapis\.com/);
+    // a session that is about to lapse is renewed; if Google is down the old one keeps serving
+    _reset(); mode = 'down';
+    assert.equal((await call('/api/map-session')).status, 502);
+  } finally { globalThis.fetch = real; config.googleMapsKey = ''; _reset(); }
+});

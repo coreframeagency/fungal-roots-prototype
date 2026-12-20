@@ -40,7 +40,8 @@
   /* Public map settings (tile sources). Missing or failing config just means the plain district map. */
   FR.mapCfg = { pmtiles: null, satellite: null, terrain: null };
   FR.site = { signup: false, signupMode: 'closed', banner: '' };
-  FR.loadConfig = async () => { try { const c = await FR.api('/config'); if (c && c.map) FR.mapCfg = c.map; if (c && c.site) FR.site = c.site; } catch (e) { } };
+  FR.loadConfig = async () => { try { const c = await FR.api('/config'); if (c && c.map) FR.mapCfg = c.map; if (c && c.site) FR.site = c.site; } catch (e) { }
+    if (FR.mapCfg && FR.mapCfg.satellite && FR.mapCfg.satellite.google) { try { FR.gsession = await FR.api('/map-session'); } catch (e) { FR.gsession = null; } } };
   document.addEventListener('click', e => { const x = e.target.closest('[data-banner-x]'); if (!x) return; try { sessionStorage.setItem('fr-banner', FR.site.banner); } catch (err) { } x.parentNode.remove(); });
   FR.bannerHTML = () => {
     let gone = false; try { gone = sessionStorage.getItem('fr-banner') === FR.site.banner; } catch (e) { }

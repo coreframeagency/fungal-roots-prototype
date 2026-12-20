@@ -152,10 +152,24 @@
       boundaries: 'rgba(19,32,25,.28)', city_label: '#22362b', city_label_halo: '#f4eee0', subplace_label: '#5d6e63', subplace_label_halo: '#f4eee0', ocean_label: '#6f8b7d',
       landcover: { grassland: '#e9ecd5', barren: '#f1e9d4', urban_area: '#ebe5d6', farmland: '#ecebd3', glacier: '#f7f4ec', scrub: '#e8e9d1', forest: '#dfe5cb' } }
   };
-  /* Our own sea layer and district names replace the tile background, country name and town names at island scale. */
-  const baseLayers = theme => FRTiles.layers('basemap', flavor(theme), { lang: FR.lang || 'en' })
-    .filter(l => l.id !== 'background' && l.id !== 'places_country')
-    .map(l => l.id === 'places_locality' ? Object.assign({}, l, { minzoom: 8.6 }) : l);
+  /* Our own sea layer and district names replace the tile background, country name and town names at island scale.
+     Buildings turn into 3D blocks from street zoom; the flat footprint layer covers the zooms below that. */
+  const BLD = { night: { c: '#2f5f4a', o: .95 }, paper: { c: '#e2d9c4', o: .96 } };
+  const baseLayers = theme => {
+    const out = [];
+    FRTiles.layers('basemap', flavor(theme), { lang: FR.lang || 'en' }).forEach(l => {
+      if (l.id === 'background' || l.id === 'places_country') return;
+      if (l.id === 'places_locality') l = Object.assign({}, l, { minzoom: 8.6 });
+      if (l.id === 'buildings') {
+        out.push(Object.assign({}, l, { maxzoom: 14.6 }));
+        out.push({ id: 'bld3d', type: 'fill-extrusion', source: 'basemap', 'source-layer': 'buildings', minzoom: 14.6, filter: l.filter,
+          paint: { 'fill-extrusion-color': BLD[theme].c, 'fill-extrusion-height': ['case', ['has', 'height'], ['to-number', ['get', 'height'], 6], 6], 'fill-extrusion-base': ['case', ['has', 'min_height'], ['to-number', ['get', 'min_height'], 0], 0], 'fill-extrusion-opacity': BLD[theme].o, 'fill-extrusion-vertical-gradient': true } });
+        return;
+      }
+      out.push(l);
+    });
+    return out;
+  };
   const flavor = theme => { const f = FRTiles.namedFlavor(flavorOf(theme)), t = TINT[theme] || {}; return Object.assign({}, f, t, { landcover: Object.assign({}, f.landcover, t.landcover || {}) }); };
   FR.addBase = (map, theme) => {
     const cfg = FR.mapCfg || {};
@@ -164,11 +178,19 @@
       map.addSource('dem', { type: 'raster-dem', tiles: [cfg.terrain], encoding: 'terrarium', tileSize: 256, maxzoom: 14, attribution: 'Terrain: Mapzen, NASA SRTM' });
       has.terrain = true;
     }
-    if (cfg.satellite && cfg.satellite.key) {
-      map.addSource('sat', { type: 'raster', tiles: ['https://api.maptiler.com/tiles/satellite-v2/{z}/{x}/{y}.jpg?key=' + encodeURIComponent(cfg.satellite.key)], tileSize: 512, maxzoom: 20, attribution: '© MapTiler © OpenStreetMap contributors' });
+    const sat = cfg.satellite || {}, gs = FR.gsession;
+    map.__satKind = null;
+    if (sat.google && gs && gs.session) {
+      // Google 2D satellite tiles, fetched by the browser itself (their terms forbid relaying or storing tiles).
+      map.addSource('sat', { type: 'raster', tiles: ['https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=' + encodeURIComponent(gs.session) + '&key=' + encodeURIComponent(gs.key)], tileSize: 256, maxzoom: 20 });
+      map.__satKind = 'google';
+    } else if (sat.key) {
+      map.addSource('sat', { type: 'raster', tiles: ['https://api.maptiler.com/tiles/satellite-v2/{z}/{x}/{y}.jpg?key=' + encodeURIComponent(sat.key)], tileSize: 512, maxzoom: 20 });
+      map.__satKind = 'maptiler';
     } else if (cfg.satellite) {
       // Sentinel-2 cloudless 2016: CC BY 4.0, no key. 10 m pixels, so it softens past zoom 13.
-      map.addSource('sat', { type: 'raster', tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg'], tileSize: 256, maxzoom: 15, attribution: '<a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless</a> by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016 & 2017)' });
+      map.addSource('sat', { type: 'raster', tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg'], tileSize: 256, maxzoom: 15 });
+      map.__satKind = 'eox';
     }
     if (map.getSource('sat')) {
       map.addLayer({ id: 'sat', type: 'raster', source: 'sat', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 250, 'raster-saturation': -.08, 'raster-contrast': .06 } });
@@ -186,20 +208,100 @@
   /* Re-skin the street layers when the paper / night switch changes. */
   FR.restyleBase = (map, theme) => {
     if (!map.__has || !map.__has.streets) return;
-    const hidden = map.__base === 'sat';
     map.getStyle().layers.filter(l => l.source === 'basemap').forEach(l => map.removeLayer(l.id));
     const before = map.getLayer('ext') ? 'ext' : undefined;
-    baseLayers(theme).forEach(l => { if (hidden) l.layout = Object.assign({}, l.layout, { visibility: 'none' }); map.addLayer(l, before); });
+    baseLayers(theme).forEach(l => map.addLayer(l, before));
     try { map.setSprite(new URL('map-assets/sprites/v4/' + flavorOf(theme), document.baseURI).href); } catch (e) { }
+    map.__so = {}; FR.setBase(map, map.__base || 'streets');
   };
-  /* base: 'streets' | 'sat'. Satellite hides the vector layers and the district fill; boundaries stay. */
+  /* On satellite we keep the place names, road names, road numbers and shops from the street map as a hybrid layer,
+     in white with a dark halo so they read on imagery. The original colours come back when satellite is switched off. */
+  const SAT_KEEP = /^(roads_labels|roads_shields|places_|pois$|address_label|water_label|water_waterway_label|earth_label)/;
+  const satLabel = (map, id, on) => {
+    const o = (map.__so = map.__so || {});
+    if (on) {
+      if (!o[id]) o[id] = ['text-color', 'text-halo-color', 'text-halo-width'].map(k => map.getPaintProperty(id, k));
+      map.setPaintProperty(id, 'text-color', '#ffffff'); map.setPaintProperty(id, 'text-halo-color', 'rgba(8,22,15,.92)'); map.setPaintProperty(id, 'text-halo-width', 1.6);
+    } else if (o[id]) {
+      ['text-color', 'text-halo-color', 'text-halo-width'].forEach((k, i) => map.setPaintProperty(id, k, o[id][i])); delete o[id];
+    }
+  };
+  /* base: 'streets' | 'sat'. */
   FR.setBase = (map, which) => {
     const h = map.__has || {}; if (which === 'sat' && !h.sat) return false;
+    const sat = which === 'sat';
     const vis = (id, v) => { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', v ? 'visible' : 'none'); };
-    map.getStyle().layers.forEach(l => { if (l.source === 'basemap') vis(l.id, which !== 'sat'); });
-    vis('sat', which === 'sat'); map.__base = which;
+    map.getStyle().layers.forEach(l => {
+      if (l.source !== 'basemap') return;
+      const keep = sat && SAT_KEEP.test(l.id);
+      vis(l.id, sat ? keep : true);
+      if (l.type === 'symbol') satLabel(map, l.id, keep);
+    });
+    vis('sat', sat); map.__base = which;
+    FR.updateCredit(map); if (sat) viewportCopyright(map);
     return true;
   };
+
+  /* ---------- credit line (Google needs its name and the viewport's copyright text on the map) ---------- */
+  const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const OSM = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors · <a href="https://protomaps.com" target="_blank" rel="noopener">Protomaps</a>';
+  const OSM_S = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors';
+  FR.updateCredit = map => {
+    const el = map.__credit; if (!el) return;
+    const sat = map.__base === 'sat', k = map.__satKind;
+    el.innerHTML = !sat ? OSM
+      : k === 'google' ? '<b>Google Maps</b> · ' + esc(map.__gcopy || 'Imagery © Google') + ' · Labels ' + OSM_S
+      : k === 'maptiler' ? '© MapTiler · Labels ' + OSM_S
+      : '<a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless</a> by EOX, Copernicus data 2016–17 · Labels ' + OSM_S;
+  };
+  const viewportCopyright = async map => {
+    if (map.__base !== 'sat' || map.__satKind !== 'google' || !FR.gsession) return;
+    const b = map.getBounds(), z = Math.max(0, Math.min(22, Math.round(map.getZoom())));
+    const q = new URLSearchParams({ session: FR.gsession.session, key: FR.gsession.key, zoom: z, north: Math.min(89, b.getNorth()), south: Math.max(-89, b.getSouth()), east: Math.min(179, b.getEast()), west: Math.max(-179, b.getWest()) });
+    try { const r = await fetch('https://tile.googleapis.com/tile/v1/viewport?' + q); if (!r.ok) return; const j = await r.json(); if (j.copyright) { map.__gcopy = j.copyright; FR.updateCredit(map); } } catch (e) { }
+  };
+  FR.mapCredit = (map, pos) => {
+    const host = map.getContainer(); let el = host.querySelector('.mcredit');
+    if (!el) { el = document.createElement('div'); el.className = 'mcredit ' + (pos || 'bl'); host.appendChild(el); }
+    map.__credit = el; FR.updateCredit(map);
+    if (!map.__cr) { map.__cr = true; let t = 0; map.on('moveend', () => { clearTimeout(t); t = setTimeout(() => viewportCopyright(map), 600); }); }
+    return el;
+  };
+
+  /* ---------- you-are-here: blue dot, accuracy circle, optional live tracking ---------- */
+  FR.meDot = map => {
+    if (map.__me) return map.__me;
+    map.addSource('me-acc', { type: 'geojson', data: FR.circle(0, 0, 1) });
+    map.addLayer({ id: 'me-accf', type: 'fill', source: 'me-acc', paint: { 'fill-color': '#3b82f6', 'fill-opacity': .14 } });
+    map.addLayer({ id: 'me-accl', type: 'line', source: 'me-acc', paint: { 'line-color': '#3b82f6', 'line-width': 1, 'line-opacity': .55 } });
+    const e = document.createElement('div'); e.className = 'medot'; e.innerHTML = '<i></i>';
+    const mk = new maplibregl.Marker({ element: e });
+    let watch = null;
+    const me = map.__me = {
+      pos: null, acc: null,
+      set(lat, lon, acc) { me.pos = [lon, lat]; me.acc = acc || null; mk.setLngLat([lon, lat]).addTo(map); map.getSource('me-acc').setData(FR.circle(lon, lat, Math.max(acc || 12, 8))); },
+      clear() { mk.remove(); me.pos = null; try { map.getSource('me-acc').setData(FR.circle(0, 0, 1)); } catch (x) { } me.stop(); },
+      track(on, cb) {
+        me.stop(); if (!on || !navigator.geolocation) return;
+        watch = navigator.geolocation.watchPosition(p => { if (!FR.districtOf(p.coords.longitude, p.coords.latitude)) return; me.set(p.coords.latitude, p.coords.longitude, p.coords.accuracy); cb && cb(p); }, () => { }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+      },
+      stop() { if (watch != null) { navigator.geolocation.clearWatch(watch); watch = null; } }
+    };
+    FR.cleanup.push(() => me.stop());
+    return me;
+  };
+
+  /* ---------- corner tile that shows the other base map and switches to it ---------- */
+  const SW_SAT = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="#3d5a32"/><path d="M0 40c12-10 20 2 34-8s22-6 30-14v46H0z" fill="#2f4a2a"/><path d="M-4 20c18 6 28-6 44 4s18 8 28 2" fill="none" stroke="#8a8f6b" stroke-width="3"/><circle cx="46" cy="44" r="9" fill="#556b3e"/><rect x="12" y="12" width="12" height="9" rx="1" fill="#b7a58b"/><rect x="30" y="50" width="10" height="8" rx="1" fill="#a59679"/></svg>';
+  const SW_MAP = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="#f1ead9"/><path d="M0 52C14 44 22 52 34 44s20-4 30-12v32H0z" fill="#cfdcd3"/><path d="M8 0l14 64" stroke="#fff" stroke-width="5"/><path d="M-2 26l70 8" stroke="#fff" stroke-width="4"/><path d="M8 0l14 64M-2 26l70 8" stroke="#d6cdb6" stroke-width="1"/><rect x="34" y="6" width="22" height="14" rx="3" fill="#dfe6c8"/></svg>';
+  FR.baseTile = (map, host, o) => {
+    o = Object.assign({ cls: '' }, o || {});
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btile ' + o.cls;
+    const paint = () => { const sat = map.__base === 'sat'; b.innerHTML = (sat ? SW_MAP : SW_SAT) + '<span>' + (sat ? 'Map' : 'Satellite') + '</span>'; b.setAttribute('aria-label', sat ? 'Switch to the street map' : 'Switch to satellite imagery'); };
+    b.onclick = () => { FR.setBase(map, map.__base === 'sat' ? 'streets' : 'sat'); paint(); o.onChange && o.onChange(map.__base); };
+    paint(); host.appendChild(b); return b;
+  };
+
   /* Tilt the map and drape it over real terrain. */
   FR.set3D = (map, on, o) => {
     const h = map.__has || {};
@@ -227,7 +329,7 @@
     const fail = () => { if (done) return; done = true; try { map && map.remove(); } catch (e) { } resolve(null); };
     try {
       map = new maplibregl.Map({
-        container: el, attributionControl: false, bounds: opt.center ? undefined : FR.BOUNDS, center: opt.center, zoom: opt.zoom, fitBoundsOptions: { padding: opt.pad || 40 }, maxBounds: [[77.5, 4.5], [84, 11.2]], minZoom: 4.5, maxZoom: 15.5, dragRotate: true, pitchWithRotate: true, maxPitch: 70,
+        container: el, attributionControl: false, bounds: opt.center ? undefined : FR.BOUNDS, center: opt.center, zoom: opt.zoom, fitBoundsOptions: { padding: opt.pad || 40 }, maxBounds: [[77.5, 4.5], [84, 11.2]], minZoom: 4.5, maxZoom: 20, dragRotate: true, pitchWithRotate: true, maxPitch: 70,
         style: { version: 8, glyphs: new URL('map-assets/', document.baseURI).href + 'fonts/{fontstack}/{range}.pbf', sprite: new URL('map-assets/sprites/v4/' + (opt.theme === 'night' ? 'dark' : 'light'), document.baseURI).href, sources: {}, layers: [{ id: 'sea', type: 'background', paint: { 'background-color': T.sea } }] }
       });
     } catch (e) { return fail(); }

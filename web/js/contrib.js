@@ -276,11 +276,12 @@
         <div class="flow-bar"><button class="btn btn-ochre" id="next" ${d.photos.every(Boolean) ? '' : 'disabled'}>${d.photos.every(Boolean) ? 'Continue to location ' + ic('ar', 2) : 'Add ' + (3 - d.photos.filter(Boolean).length) + ' more photo' + (3 - d.photos.filter(Boolean).length > 1 ? 's' : '') + ' to continue'}</button></div>`;
     };
     const step2 = () => `<div class="picker"><div class="mapc" id="pk"></div>
-        <div class="mctl tr" style="top:14px;right:14px"><div class="zoom glass-d"><button id="pzi" aria-label="Zoom in">${ic('add', 2)}</button><button id="pzo" aria-label="Zoom out">${ic('minus', 2)}</button></div></div>
+        <div class="pk-pin" id="pkPin"><button type="button" class="pk-tip" id="pkTip"></button><svg width="40" height="52" viewBox="0 0 44 56" aria-hidden="true"><path d="M22 54s18-17 18-31A18 18 0 0 0 4 23c0 14 18 31 18 31Z" fill="#e7ad4b" stroke="#fff" stroke-width="3"/><circle cx="22" cy="23" r="6.5" fill="#16382a"/></svg><i class="pk-sh"></i></div>
+        <div class="mctl tr" style="top:14px;right:14px"><div class="zoom glass-d"><button id="pzi" aria-label="Zoom in">${ic('add', 2)}</button><button id="pzo" aria-label="Zoom out">${ic('minus', 2)}</button><button id="p3d" class="z3" aria-label="Tilt the map to 3D" aria-pressed="false">3D</button></div></div>
         <button class="btn btn-glass" id="gpsB" style="position:absolute;z-index:4;left:50%;transform:translateX(-50%);bottom:44px;background:rgba(246,241,230,.92);color:var(--forest)">${ic('nav', 2)}Use my current location</button></div>
       <div class="loc-sheet">
         <div class="row" style="justify-content:space-between"><b style="font-family:var(--serif);font-weight:450;font-size:21px">${d.placed && d.district ? esc(d.district) + ' District' : 'Drop a pin or use GPS'}</b>${d.placed ? `<span class="acc ${d.acc && d.acc <= 30 ? '' : 'warn2'}">${ic('gps', 2)}${d.acc ? 'GPS accuracy ±' + d.acc + ' m' : 'Manual pin'}</span>` : ''}</div>
-        <p class="small" style="margin:4px 0 14px">${d.placed && d.district ? esc(FR.PROVINCE[d.district] || '') + ' Province · ' + d.lat.toFixed(5) + ', ' + d.lon.toFixed(5) : 'Drag the pin to the exact spot.'}</p>
+        <p class="small" style="margin:4px 0 14px">${d.placed && d.district ? esc(FR.PROVINCE[d.district] || '') + ' Province · ' + d.lat.toFixed(5) + ', ' + d.lon.toFixed(5) : 'Move the map so the pin sits on the exact spot.'}</p>
         <div class="search" style="position:relative">${ic('search')}<input id="ls" type="search" placeholder="Search a place, e.g. Sinharaja" autocomplete="off" aria-label="Search a place"><div class="suggest glass-l" id="sugg" role="listbox"></div></div>
         <button class="switch-row" role="switch" aria-checked="${d.hide}" id="hideT" style="margin-top:14px"><span style="display:flex;gap:12px;align-items:center">${ic('lock')}<span class="t"><b>Hide exact location publicly</b><span>The public map shows an approximate area. Researchers keep the precise point.</span></span></span><span class="light-sw"><span class="sw" style="${d.hide ? 'background:var(--forest)' : ''}"></span></span></button>
         <label class="check" style="padding-top:12px;border-top:1px solid var(--line)"><input type="checkbox" id="cl" ${d.consentLoc ? 'checked' : ''}><span>Share this location with the Fungal Roots research team<small>Needed to use the record in research and reports.</small></span></label>
@@ -313,31 +314,55 @@
       $('#next').onclick = () => { d.step = 3; render(); };
     };
     let moveMarker = () => { };
+    let gpsFix = () => { };
     const bindStep2 = () => {
       bindSheet();
       if (d.lat == null) { d.lat = 7.2989; d.lon = 80.6402; d.acc = null; d.placed = false; d.district = null; }
       const start = [d.lon, d.lat];
       const accFC = () => d.acc ? FR.circle(d.lon, d.lat, Math.max(d.acc, 8)) : FR.circle(d.lon, d.lat, 1);
-      FR.glMap($('#pk'), { theme: 'night', grid: true, center: start, zoom: 12.5 }).then(m => {
+      FR.glMap($('#pk'), { theme: 'paper', center: start, zoom: d.placed ? 16 : 12.5 }).then(m => {
         if (!$('#pk')) { if (m) m.remove(); return; }
         if (!m) {
-          const el = $('#pk'); el.style.display = 'grid';
+          const el = $('#pk'); el.style.display = 'grid'; if ($('#pkPin')) $('#pkPin').remove();
           const draw = () => { const svg = FR.svgMap(el, { obs: [], pins: false, theme: 'dark', focus: [d.lat, d.lon], focusSpan: 40, point: [d.lat, d.lon] }); svg.addEventListener('click', e => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(svg.getScreenCTM().inverse()); const lon = q.x / (Math.cos(7.8 * Math.PI / 180) * 100) + 79.5, lat = 9.9 - q.y / 100; setLoc(lat, lon, null); draw(); refreshSheet(); }); };
           draw(); moveMarker = draw; FR.toast('Simple map mode: tap the map to place the pin.', 'info'); return;
         }
         pickerMap = m;
+        $('#pk').classList.add('paper-map');
         m.addControl(new maplibregl.ScaleControl({ maxWidth: 100 }), 'bottom-left');
-        m.addSource('acc', { type: 'geojson', data: accFC() });
-        m.addLayer({ id: 'accf', type: 'fill', source: 'acc', paint: { 'fill-color': '#e7ad4b', 'fill-opacity': .22 } });
-        m.addLayer({ id: 'accl', type: 'line', source: 'acc', paint: { 'line-color': '#e7ad4b', 'line-width': 1.5 } });
-        FR.GAZ.forEach(p => { const e = document.createElement('div'); e.className = 'dlabel'; e.innerHTML = '<span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#fff;margin-right:6px;vertical-align:1px"></span>' + esc(p[0]); new maplibregl.Marker({ element: e, anchor: 'left' }).setLngLat([p[2], p[1]]).addTo(m); });
-        const pe = document.createElement('div'); pe.innerHTML = `<svg width="44" height="56" viewBox="0 0 44 56" aria-hidden="true"><path d="M22 54s18-17 18-31A18 18 0 0 0 4 23c0 14 18 31 18 31Z" fill="#e7ad4b" stroke="#fff" stroke-width="3"/><circle cx="22" cy="23" r="7" fill="#fff"/></svg>`; pe.style.cursor = 'grab'; pe.setAttribute('aria-label', 'Observation pin. Drag to move.');
-        marker = new maplibregl.Marker({ element: pe, anchor: 'bottom', draggable: true }).setLngLat(start).addTo(m);
-        marker.on('drag', () => { const ll = marker.getLngLat(); m.getSource('acc').setData(FR.circle(ll.lng, ll.lat, 1)); });
-        marker.on('dragend', () => { const ll = marker.getLngLat(); setLoc(ll.lat, ll.lng, null); refreshSheet(); });
-        m.on('click', e => { marker.setLngLat(e.lngLat); setLoc(e.lngLat.lat, e.lngLat.lng, null); m.getSource('acc').setData(accFC()); refreshSheet(); });
-        moveMarker = (fly) => { marker.setLngLat([d.lon, d.lat]); m.getSource('acc').setData(accFC()); if (fly) m.flyTo({ center: [d.lon, d.lat], zoom: 13, duration: 900 }); };
+        FR.mapCredit(m, 'tl');
+        if (m.__satKind === 'google') FR.setBase(m, 'sat');
+        FR.baseTile(m, $('.picker'), { cls: 'pk-bt' });
+        const me = FR.meDot(m);
+        if (d.placed && d.acc) me.set(d.lat, d.lon, d.acc);
+        m.addSource('pk-line', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+        m.addLayer({ id: 'pk-line', type: 'line', source: 'pk-line', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#3b82f6', 'line-width': 3, 'line-dasharray': [.1, 2], 'line-opacity': .9 } });
+        FR.GAZ.forEach(p => { const e = document.createElement('div'); e.className = 'dlabel'; e.innerHTML = '<span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--forest);margin-right:6px;vertical-align:1px"></span>' + esc(p[0]); new maplibregl.Marker({ element: e, anchor: 'left' }).setLngLat([p[2], p[1]]).addTo(m); });
+        const zc = () => $('#pk') && $('#pk').classList.toggle('zfar', m.getZoom() < 13.5); m.on('zoom', zc); zc();
+        const pin = $('#pkPin'), tip = $('#pkTip');
+        let prog = false, tapMove = false;
+        const paintTip = () => { tip.textContent = d.placed ? (d.place || 'Pin set') : 'Tap to set the pin here'; tip.classList.toggle('set', !!d.placed); };
+        const line = () => {
+          const c = m.getCenter(), g = me.pos, f = [];
+          if (g && d.placed && Math.hypot((c.lng - g[0]) * 111320 * Math.cos(c.lat * Math.PI / 180), (c.lat - g[1]) * 111320) > 4) f.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [g, [c.lng, c.lat]] } });
+          m.getSource('pk-line').setData({ type: 'FeatureCollection', features: f });
+        };
+        const place = () => { const c = m.getCenter(); setLoc(c.lat, c.lng, null); refreshSheet(); paintTip(); line(); };
+        m.on('movestart', () => { if (!prog) pin.classList.add('lift'); });
+        m.on('move', line);
+        m.on('moveend', e => {
+          pin.classList.remove('lift');
+          if (prog && !e.originalEvent) { prog = false; paintTip(); line(); return; }
+          prog = false;
+          if (e.originalEvent || tapMove) { tapMove = false; place(); }
+        });
+        m.on('click', e => { tapMove = true; m.easeTo({ center: e.lngLat, duration: 380 }); });
+        tip.onclick = () => place();
+        gpsFix = (la, lo, acc) => me.set(la, lo, acc);
+        moveMarker = (fly, z) => { prog = true; if (fly) m.flyTo({ center: [d.lon, d.lat], zoom: z || 14.5, duration: 1100 }); else m.jumpTo({ center: [d.lon, d.lat] }); paintTip(); line(); };
+        paintTip(); line();
         $('#pzi').onclick = () => m.zoomIn(); $('#pzo').onclick = () => m.zoomOut();
+        $('#p3d').onclick = () => { const on = m.getPitch() < 5; m.easeTo({ pitch: on ? 58 : 0, duration: 700 }); $('#p3d').setAttribute('aria-pressed', on); };
       });
       $('#gpsB').onclick = () => {
         const b = $('#gpsB'); b.innerHTML = '<span class="spin" style="width:18px;height:18px;border-width:2px;border-color:rgba(14,38,25,.2);border-top-color:var(--forest)"></span>Finding you…';
@@ -349,7 +374,7 @@
           if (done) return; done = true; clearTimeout(t);
           const { latitude: la, longitude: lo, accuracy } = p.coords;
           if (!FR.districtOf(lo, la)) return fail('You appear to be outside Sri Lanka. Drop the pin on the map.');
-          setLoc(la, lo, Math.round(accuracy)); moveMarker(true); refreshSheet(); reset();
+          setLoc(la, lo, Math.round(accuracy)); gpsFix(la, lo, accuracy); moveMarker(true, 17.4); refreshSheet(); reset();
         }, err => { if (done) return; done = true; clearTimeout(t); fail(err && err.code === 1 ? 'Location access is blocked. Allow it in your browser, or drop the pin on the map.' : 'Could not get your location. Drop the pin on the map.'); }, { enableHighAccuracy: true, timeout: 11000, maximumAge: 0 });
       };
     };

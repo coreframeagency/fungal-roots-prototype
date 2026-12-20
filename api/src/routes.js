@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { q, pool } from './db.js';
 import { audit, clearCookie, createSession, readToken, requireAuth, requireRole, requirePerm, permsFor, setRequire2fa } from './auth.js';
 import { config } from './config.js';
+import { googleSession } from './gsession.js';
 import { clearSettingsCache, getSettings, saveSettings, validateSettings } from './settings.js';
 import { AiError, aiConfigured, callTool, checkCaps, logUsage } from './ai.js';
 import { DISTRICTS, IDENTIFY_SYSTEM, identifyTool, reportTool, validateIdentify, validateReport } from './spec.js';
@@ -28,11 +29,19 @@ export const api = Router();
 
 api.get('/health', wrap(async (_req, res) => { await q('select 1'); res.json({ ok: true }); }));
 
-/* Public map settings. The MapTiler key is meant to be public; restrict it to our domains in the MapTiler dashboard. */
+/* Public map settings. Map keys are meant to be public; restrict each one to our domains in its provider's dashboard. */
 api.get('/config', wrap(async (_req, res) => {
   res.set('cache-control', 'public, max-age=60');
   const st = await getSettings();
-  res.json({ site: { signup: !!st.signup, signupMode: modeOf(st), banner: st.banner || '', contact: st.contactEmail || '', playUrl: st.playUrl || '', appStoreUrl: st.appStoreUrl || '' }, map: { pmtiles: config.pmtilesUrl || null, satellite: config.maptilerKey ? { key: config.maptilerKey } : { free: true }, terrain: config.terrainUrl || null } });
+  res.json({ site: { signup: !!st.signup, signupMode: modeOf(st), banner: st.banner || '', contact: st.contactEmail || '', playUrl: st.playUrl || '', appStoreUrl: st.appStoreUrl || '' }, map: { pmtiles: config.pmtilesUrl || null, satellite: config.googleMapsKey ? { google: true } : config.maptilerKey ? { key: config.maptilerKey } : { free: true }, terrain: config.terrainUrl || null } });
+}));
+
+/* Google satellite session for the browser. 404 when no Google key is set, so the site falls back to free imagery. */
+api.get('/map-session', wrap(async (_req, res) => {
+  if (!config.googleMapsKey) return res.status(404).json({ error: 'No Google key set.' });
+  let s; try { s = await googleSession(); } catch (e) { return res.status(502).json({ error: 'Google satellite is unavailable right now.' }); }
+  res.set('cache-control', 'private, max-age=600');
+  res.json({ key: config.googleMapsKey, session: s.session });
 }));
 
 /* ---------- sign in / out ---------- */

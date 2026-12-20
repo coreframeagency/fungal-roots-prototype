@@ -5,7 +5,7 @@ const origin = u => { try { return new URL(u.replace(/\{[^}]+\}/g, '0')).origin;
 // One policy for the whole site. Scripts, styles and fonts come from our own origin only.
 // Map tiles come from the hosts set in the environment; MapLibre needs blob: workers.
 export function securityHeaders() {
-  const tiles = [config.pmtilesUrl, config.terrainUrl, config.maptilerKey ? 'https://api.maptiler.com' : 'https://tiles.maps.eox.at'].map(origin).filter(Boolean);
+  const tiles = [config.pmtilesUrl, config.terrainUrl, 'https://tiles.maps.eox.at', config.maptilerKey ? 'https://api.maptiler.com' : '', config.googleMapsKey ? 'https://tile.googleapis.com' : ''].map(origin).filter(Boolean);
   const csp = [
     "default-src 'self'",
     "script-src 'self'",

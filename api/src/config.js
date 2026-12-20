@@ -10,6 +10,7 @@ export const config = {
   adminName: env.ADMIN_NAME || 'Administrator',
   pmtilesUrl: env.PMTILES_URL || '',
   maptilerKey: env.MAPTILER_KEY || '',
+  googleMapsKey: env.GOOGLE_MAPS_KEY || '',
   terrainUrl: env.TERRAIN_TILES_URL || 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png',
   aiProvider: env.AI_PROVIDER || 'anthropic',
   aiKey: env.AI_API_KEY || '',
