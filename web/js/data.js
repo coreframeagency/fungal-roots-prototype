@@ -72,6 +72,16 @@
     // A record with no stored photo shows a plain placeholder, never another record's photo.
     return [{ src: 'img/forest-floor.jpg', label: 'No photo' }];
   };
+  // Remove one of your own finds. It is hidden at once; an admin can restore it from Removed finds.
+  FR.removeFind = o => new Promise(done => {
+    const ver = o.status === 'verified';
+    FR.dialog(`<h3>Delete ${FR.esc(o.id)}?</h3><p class="small">${ver ? 'This find is verified, so deleting it also takes it off the map, the species pages and your field cards.' : 'It comes off the map and out of the review queue.'} If you delete it by mistake, ask the team and an admin can bring it back.</p>
+      <div class="row" style="justify-content:flex-end;gap:8px;margin-top:16px"><button class="btn btn-line" data-close>Keep it</button><button class="btn btn-rust" id="rmGo">${FR.ic('trash', 2)}Delete find</button></div>`, box => {
+      box.querySelector('#rmGo').onclick = async () => { const b = box.querySelector('#rmGo'); b.disabled = true;
+        try { await FR.api('/observations/' + encodeURIComponent(o.id), { method: 'DELETE' }); FR.BASE = FR.BASE.filter(x => x.id !== o.id); FR.closeDlg(); FR.toast(o.id + ' deleted', 'trash'); done(true); }
+        catch (x) { b.disabled = false; FR.toast(x.message); } };
+    });
+  });
   FR.myObs = () => {
     const local = FR.st.mine.filter(o => o.status === 'draft' || o.status === 'queued');
     return local.concat(FR.BASE.filter(o => o.mine)).sort((a, b) => (b.date || '').localeCompare(a.date || ''));

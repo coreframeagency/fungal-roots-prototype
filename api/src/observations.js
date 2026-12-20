@@ -222,7 +222,7 @@ obsApi.delete('/observations/:code', requireAuth, wrap(async (req, res) => {
   const { rows } = await q(`select id, user_id, status from observations where code = $1 and deleted_at is null`, [req.params.code]);
   const r = rows[0]; if (!r) return res.status(404).json({ error: 'Record not found.' });
   const admin = req.user.role === 'admin';
-  if (!admin && !(r.user_id === req.user.id && r.status !== 'verified')) return res.status(403).json({ error: 'You can only remove your own records that are not verified yet.' });
+  if (!admin && r.user_id !== req.user.id) return res.status(403).json({ error: 'You can only remove your own records.' });
   await q(`update observations set deleted_at = now() where code = $1`, [req.params.code]);
   await event(r.id, req.user, 'Removed');
   await audit(req.user.id, 'observation.delete', null, { code: req.params.code });

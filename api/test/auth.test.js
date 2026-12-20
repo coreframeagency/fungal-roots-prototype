@@ -295,11 +295,13 @@ test('observations: create, location privacy, review rules, soft delete', async 
 
   // my records, delete rules
   assert.equal((await call('/api/me/observations', { token: rec })).json.observations.length, 4);
-  assert.equal((await call('/api/observations/' + o.id, { method: 'DELETE', token: rec })).status, 403); // verified
   const fresh = (await call('/api/observations', { method: 'POST', token: rec, body: { ...rec0, clientId: 'draft-5' } })).json.observation;
   assert.equal((await call('/api/observations/' + fresh.id, { method: 'DELETE', token: rec2 })).status, 403);
   assert.equal((await call('/api/observations/' + fresh.id, { method: 'DELETE', token: rec })).status, 200);
   assert.equal((await call('/api/observations/' + fresh.id)).status, 404);
+  // a recorder may also delete their own verified find; an admin can restore it
+  assert.equal((await call('/api/observations/' + o.id, { method: 'DELETE', token: rec2 })).status, 403);
+  assert.equal((await call('/api/observations/' + o.id, { method: 'DELETE', token: rec })).status, 200);
 });
 
 test('species manager, sensitive genera, bulk review, restore', async () => {
@@ -424,7 +426,7 @@ test('stories and site pages: seeded, staff edit, contributors cannot, safe bloc
   const adm9 = (await login('adm9@fr.lk', 'Field-notes-2026')).json.token;
   const ed = (await login('ed@fr.lk', 'Field-notes-2026')).json.token, cw = (await login('cw@fr.lk', 'Field-notes-2026')).json.token;
   const pub = (await call('/api/stories')).json.stories;
-  assert.equal(pub.length, 6); assert.ok(pub.every(s => s.kind === 'story' && !s.blocks));
+  assert.equal(pub.length, 12); assert.ok(pub.every(s => s.kind === 'story' && !s.blocks));
   const priv = await call('/api/content/privacy');
   assert.equal(priv.status, 200); assert.ok(priv.json.item.blocks.every(b => !String(b.text || '').includes('{{')));
   assert.equal((await call('/api/admin/content/new-one', { method: 'PUT', token: cw, body: { title: 'Nope' } })).status, 403);
@@ -436,10 +438,10 @@ test('stories and site pages: seeded, staff edit, contributors cannot, safe bloc
   assert.equal(draft.status, 201); assert.equal(draft.json.item.status, 'draft');
   assert.equal((await call('/api/content/field-day')).status, 404); // drafts are hidden from the public
   assert.equal((await call('/api/content/field-day', { token: ed })).status, 200);
-  assert.equal((await call('/api/stories?all=1', { token: ed })).json.stories.length, 7);
+  assert.equal((await call('/api/stories?all=1', { token: ed })).json.stories.length, 13);
   const live = await call('/api/admin/content/field-day', { method: 'PUT', token: ed, body: { title: 'Field day', status: 'published', blocks: [{ t: 'p', text: 'Live' }] } });
   assert.equal(live.status, 200); assert.ok(live.json.item.published);
-  assert.equal((await call('/api/stories')).json.stories.length, 7);
+  assert.equal((await call('/api/stories')).json.stories.length, 13);
   // site pages stay published and cannot be deleted
   const pg = await call('/api/admin/content/privacy', { method: 'PUT', token: ed, body: { title: 'Privacy policy', status: 'draft', blocks: [{ t: 'p', text: 'Write to {{contact}}.' }] } });
   assert.equal(pg.json.item.status, 'published');

@@ -3,6 +3,7 @@ Each row: English (exactly as it appears on screen) | Sinhala | Tamil. Drafts by
 import csv, json, os
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROWS = r"""
+Sri Lanka’s flora and fauna are well studied. Its funga remains largely underexplored and underrepresented in conservation. Fungal Roots exists to change that: to explore, document, understand and conserve the island’s fungal biodiversity.|ශ්‍රී ලංකාවේ ශාක සහ සත්ත්ව ලෝකය ගැන හොඳින් අධ්‍යයනය කර ඇතත්, දිලීර ලෝකය තවමත් බොහෝ දුරට ගවේෂණය නොවූ, සංරක්ෂණයේදී අමතක වූ ක්ෂේත්‍රයක්. Fungal Roots ඇත්තේ එය වෙනස් කිරීමටයි: දිවයිනේ දිලීර විවිධත්වය ගවේෂණය කිරීමට, ලේඛනගත කිරීමට, තේරුම් ගැනීමට සහ සංරක්ෂණය කිරීමට.|இலங்கையின் தாவரங்களும் விலங்குகளும் நன்கு ஆய்வு செய்யப்பட்டுள்ளன. ஆனால் அதன் பூஞ்சைகள் இன்னும் பெரும்பாலும் ஆராயப்படாமலும், பாதுகாப்பில் போதிய கவனம் பெறாமலும் உள்ளன. அதை மாற்றவே Fungal Roots உள்ளது: தீவின் பூஞ்சைப் பல்வகைமையை ஆராய, ஆவணப்படுத்த, புரிந்துகொள்ள மற்றும் பாதுகாக்க.
 Home|මුල් පිටුව|முகப்பு
 A community of mycologists, naturalists and citizen scientists documenting the island’s funga, one photographed find at a time.|දිලීර විද්‍යාඥයින්, සොබාදහම් ලෝලීන් සහ පුරවැසි විද්‍යාඥයින්ගෙන් යුත් ප්‍රජාවක්. ෆොටෝ ගත්ත එක් එක් හොයාගැනීමෙන් දිවයිනේ දිලීර වාර්තා කරමින්.|பூஞ்சையியலாளர்கள், இயற்கை ஆர்வலர்கள், குடிமக்கள் விஞ்ஞானிகள் கொண்ட சமூகம். போட்டோ எடுக்கப்பட்ட ஒவ்வொரு கண்டுபிடிப்பின் மூலமும் தீவின் பூஞ்சைகளை ஆவணப்படுத்துகிறது.
 Now: top|දැන්: ඉහළ|இப்போது: மேல்

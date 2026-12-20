@@ -2,6 +2,7 @@
 "lang": "si",
 "note": "Draft by COREFRAME, to be checked by a native speaker.",
 "strings": {
+"Sri Lanka’s flora and fauna are well studied. Its funga remains largely underexplored and underrepresented in conservation. Fungal Roots exists to change that: to explore, document, understand and conserve the island’s fungal biodiversity.": "ශ්‍රී ලංකාවේ ශාක සහ සත්ත්ව ලෝකය ගැන හොඳින් අධ්‍යයනය කර ඇතත්, දිලීර ලෝකය තවමත් බොහෝ දුරට ගවේෂණය නොවූ, සංරක්ෂණයේදී අමතක වූ ක්ෂේත්‍රයක්. Fungal Roots ඇත්තේ එය වෙනස් කිරීමටයි: දිවයිනේ දිලීර විවිධත්වය ගවේෂණය කිරීමට, ලේඛනගත කිරීමට, තේරුම් ගැනීමට සහ සංරක්ෂණය කිරීමට.",
 "Home": "මුල් පිටුව",
 "A community of mycologists, naturalists and citizen scientists documenting the island’s funga, one photographed find at a time.": "දිලීර විද්‍යාඥයින්ගේ සිට සොබාදහමට ආදරය කරන සාමාන්‍ය අය දක්වා හැමෝම එක්ව, ලංකාවේ දිලීර එකින් එක ඡායාරූපගත කර සටහන් කරනවා.",
 "Now: top": "දැන්: ඉහළ",
@@ -61,7 +62,7 @@
 "Coming soon": "ළඟදීම",
 "A shared field record of the fungi of Sri Lanka, built by the people who find them.": "දිලීර සොයන අය විසින්ම ගොඩනඟන, ලංකාවේ දිලීර පිළිබඳ පොදු වාර්තාවක්.",
 "Sightings are recorded by contributors and checked by the review team. Never eat a wild mushroom based on a photo or an AI suggestion.": "වාර්තා දායකයින්ගෙන්, පරීක්ෂාව කණ්ඩායමෙන්. ඡායාරූපයක් හෝ AI යෝජනාවක් බලා කිසිදා වල් හතු කන්න එපා.",
-"Record and map the fungi of Sri Lanka": "අපේ රටේ දිලීර ලෝකය, එකම සිතියමක",
+"Record and map the fungi of Sri Lanka": "ශ්‍රී ලංකාවේ දිලීර ලෝකය, එකම සිතියමක",
 "Photograph a find. Mark the place. Build a clearer picture of fungi across Sri Lanka.": "හතුවක් දැක්කොත් ෆොටෝ එකක් ගන්න. තැන ලකුණු කරන්න. ලංකාව පුරා හතු ගැන හොඳ චිත්‍රයක් හදමු.",
 "Every find, on one living map": "සියලු සොයාගැනීම්, එක සජීවී සිතියමක",
 "Each point is a record from the community. Threads link finds that grew near each other, the way mycelium links a forest floor.": "සිතියමේ සෑම තිතක්ම කවුරුන් හෝ සොයාගත් දිලීරයක්. ළඟ ළඟ හටගත් ඒවා නූල්වලින් එකට බැඳෙනවා, හරියට පොළොව යට ඇති මයිසීලියම් ජාලය වගේ.",

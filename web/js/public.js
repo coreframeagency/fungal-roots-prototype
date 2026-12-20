@@ -96,7 +96,7 @@
     const joinBtn = FR.me ? `<a class="btn btn-ochre" href="#record">${ic('plus', 2)}Record a find</a>` : (FR.site.signupMode === 'closed' ? `<a class="btn btn-ochre" href="#signin">${ic('user', 2)}Sign in</a>` : `<a class="btn btn-ochre" href="#signup">${ic('user', 2)}Join Fungal Roots</a>`);
     app.innerHTML = `
     <section class="hero" id="hero">${FR.bannerHTML()}
-      <picture><img src="img/hero-final.webp" alt="Fungal Roots Sri Lanka logo over moss-covered rocks" fetchpriority="high"></picture>
+      <picture><img data-slot="home-hero" src="${esc(FR.slotImg('home-hero', 'img/hero-final.webp'))}" alt="Fungal Roots Sri Lanka logo over moss-covered rocks" fetchpriority="high"></picture>
       <div class="hero-ui solo">
         <div class="hero-card glass-d fade-in">
           <h1>Record and map the fungi of Sri Lanka</h1>
@@ -131,7 +131,7 @@
     <section class="iow" id="iow" hidden aria-labelledby="iowH"></section>
     <section class="band tight kingdoms" aria-labelledby="kgH"><div class="wrap">
       <p class="kg-k" id="kgH">Three kingdoms. One interconnected world.</p>
-      <p class="kg-w" aria-label="Flora, fauna, funga"><span>Flora.</span> <span>Fauna.</span> <span class="fg">Funga.<svg viewBox="0 0 300 40" preserveAspectRatio="none" aria-hidden="true"><path d="M4 26 C 40 10, 70 36, 104 22 S 168 8, 196 24 S 262 34, 296 16"/><path class="br" d="M104 22 C 112 32, 122 34, 132 38"/><path class="br" d="M196 24 C 204 12, 214 8, 226 6"/></svg></span></p>
+      <p class="kg-w" aria-label="Flora, fauna, funga"><span>Flora.</span> <span>Fauna.</span> <span class="fg">Funga.<svg viewBox="0 0 300 40" aria-hidden="true"><path class="mn" pathLength="1" data-d="M2 18 C 40 8, 70 30, 110 18 S 180 6, 214 20 S 270 30, 298 14" d="M2 18 C 40 8, 70 30, 110 18 S 180 6, 214 20 S 270 30, 298 14"/><path class="br" pathLength="1" style="--d:.7s" data-d="M62 21 C 66 28, 72 33, 80 37" d="M62 21 C 66 28, 72 33, 80 37"/><path class="br" pathLength="1" style="--d:.85s" data-d="M112 18 C 118 11, 127 7, 138 5" d="M112 18 C 118 11, 127 7, 138 5"/><path class="br" pathLength="1" style="--d:1s" data-d="M176 11 C 180 20, 187 27, 198 31" d="M176 11 C 180 20, 187 27, 198 31"/><path class="br" pathLength="1" style="--d:1.15s" data-d="M244 25 C 250 32, 257 36, 266 38" d="M244 25 C 250 32, 257 36, 266 38"/><path class="tp" style="--d:1.3s" data-d="M80 37 l0 0M138 5 l0 0M198 31 l0 0M266 38 l0 0" d="M80 37 l0 0M138 5 l0 0M198 31 l0 0M266 38 l0 0"/><path class="fl" pathLength="1" data-d="M2 18 C 40 8, 70 30, 110 18 S 180 6, 214 20 S 270 30, 298 14" d="M2 18 C 40 8, 70 30, 110 18 S 180 6, 214 20 S 270 30, 298 14"/></svg></span></p>
       <div class="kg-row"><p class="kg-m">Sri Lanka’s flora and fauna are well studied. Its funga remains largely underexplored and underrepresented in conservation. Fungal Roots exists to change that: to explore, document, understand and conserve the island’s fungal biodiversity.</p>
       <a class="btn btn-line" href="#about">${ic('info')}About Fungal Roots</a></div>
     </div></section>
@@ -172,6 +172,11 @@
     const stats = () => { tween($('#lmN'), lm.total); tween($('#lmD'), lm.districts); tween($('#lmV'), lm.total ? Math.round(lm.verified / lm.total * 100) : 0); };
     if ('IntersectionObserver' in window) { const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { stats(); io.disconnect(); } }, { threshold: .35 }); io.observe($('.lmstats')); FR.cleanup.push(() => io.disconnect()); } else stats();
     // the thread under "Funga." draws once when it comes into view
+    // draw the thread at the word's true width, so it is whole in every language
+    const fgs = $('.kingdoms .fg svg');
+    if (fgs) { const fit = () => { const W = Math.max(60, Math.round(fgs.getBoundingClientRect().width)), k = W / 300; fgs.setAttribute('viewBox', `0 0 ${W} 40`);
+        fgs.querySelectorAll('path').forEach(pth => { pth.setAttribute('d', pth.dataset.d.replace(/(-?\d+(?:\.\d+)?)(\s*,?\s*)(-?\d+(?:\.\d+)?)/g, (m, x, sep, y) => (x * k).toFixed(1) + sep + y)); }); };
+      fit(); const roFg = new ResizeObserver(fit); roFg.observe(fgs.parentElement); FR.cleanup.push(() => roFg.disconnect()); if (FR.onLang) FR.onLang(fit); }
     const fg = $('.kingdoms .fg'); if (fg && 'IntersectionObserver' in window) { const io2 = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { fg.classList.add('on'); io2.disconnect(); } }, { threshold: .6 }); io2.observe(fg); FR.cleanup.push(() => io2.disconnect()); } else if (fg) fg.classList.add('on');
     FR.howItWorks(app);
     FR.loadFeatured().then(f => { const el = $('#iow'); if (!f || !el) return; el.innerHTML = FR.iowHTML(f); el.hidden = false; });
@@ -459,7 +464,7 @@
             <div><span>${ic('tree')} Growing on</span><strong>${esc(o.substrate || 'Not recorded')}</strong></div>
           </div>
           ${o.notes ? `<p class="obsh-note">${esc(o.notes)}</p>` : ''}
-          <div class="obsh-actions"><a class="btn btn-ochre" href="#record">${ic('plus', 2)} Record your own find</a>${o.sp ? `<a class="btn btn-glass" href="#sp-${esc(o.sp)}">${ic('mush')} Species profile</a>` : ''}</div>
+          <div class="obsh-actions"><a class="btn btn-ochre" href="#record">${ic('plus', 2)} Record your own find</a>${o.sp ? `<a class="btn btn-glass" href="#sp-${esc(o.sp)}">${ic('mush')} Species profile</a>` : ''}${o.mine ? `<button class="btn btn-glass" type="button" id="rmB">${ic('trash', 2)} Delete this find</button>` : ''}</div>
         </div>
         <div class="obsh-media">
           <div class="obsh-stage"><div class="scroll-x" id="gs">${ph.map((p, i) => `<figure><img class="bg" src="${esc(p.src)}" alt=""><img class="fg" src="${esc(p.src)}" alt="${esc(p.label)} photo, sighting ${esc(o.id)}" ${i ? 'loading="lazy"' : ''}><figcaption>${esc(p.label)} · ${i + 1}/${ph.length}</figcaption></figure>`).join('')}</div>
@@ -516,6 +521,7 @@
     gs.addEventListener('scroll', () => { const i = Math.round(gs.scrollLeft / gs.clientWidth); gi = i; $$('.obsh-thumbs button').forEach((b, j) => b.setAttribute('aria-current', j === i)); }, { passive: true });
     if ($('#gp')) { $('#gp').onclick = () => go(gi - 1); $('#gn').onclick = () => go(gi + 1); }
     $$('.obsh-thumbs button').forEach(b => b.onclick = () => go(+b.dataset.i));
+    if ($('#rmB')) $('#rmB').onclick = async () => { if (await FR.removeFind(o)) location.hash = 'mine'; };
     if (FR.isAdmin && o.status === 'verified' && (o.photos || []).filter(Boolean).length) {
       $('.obsh-caption').insertAdjacentHTML('afterend', `<button class="btn btn-glass btn-sm iow-set" id="iowB">${ic('star')}Make this photo the image of the week</button>`);
       $('#iowB').onclick = async () => {
@@ -680,11 +686,11 @@
     if (location.hash.slice(1) !== 'about') return;
     const A = FR.aboutData; if (!A) { app.innerHTML = `<section class="page-top"><div class="wrap"><div class="empty">${ic('info')}<b>Could not load this page</b>Check your connection and try again.</div></div></section>`; return; }
     const join = FR.me ? `<a class="btn btn-ochre" href="#record">${ic('plus', 2)}Record a find</a>` : FR.site.signupMode === 'closed' ? '' : `<a class="btn btn-ochre" href="#signup">${ic('user', 2)}Join Fungal Roots</a>`;
-    app.innerHTML = `<section class="art-hero ab-hero" id="hero"><img src="img/hill-country.jpg" alt="Forested hills of Sri Lanka’s central highlands"><div class="in"><h1>${esc(A.title).replace(' – ', '&nbsp;– ')}</h1><p class="dek ab-tag">${A.tagline.map(esc).join('<br>')}</p></div></section>
+    app.innerHTML = `<section class="art-hero ab-hero" id="hero"><img data-slot="about-hero" src="${esc(FR.slotImg('about-hero', 'img/hill-country.jpg'))}" alt="Forested hills of Sri Lanka’s central highlands"><div class="in"><h1>${esc(A.title).replace(' – ', '&nbsp;– ')}</h1><p class="dek ab-tag">${A.tagline.map(esc).join('<br>')}</p></div></section>
 
     <section class="band grain paper"><div class="wrap ab-split">
       <div><h2>${esc(A.about.heading)}</h2><p class="ab-lead">${esc(A.about.lead)}</p>${A.about.body.map(t => `<p>${esc(t)}</p>`).join('')}</div>
-      <figure class="ab-fig"><img src="img/hand-mushroom.jpg" alt="A hand holding a wild mushroom, soil still on its cap" loading="lazy"><figcaption>Every record starts with someone who stopped to look</figcaption></figure>
+      <figure class="ab-fig"><img data-slot="about-photo" src="${esc(FR.slotImg('about-photo', 'img/hand-mushroom.jpg'))}" alt="A hand holding a wild mushroom, soil still on its cap" loading="lazy"><figcaption>Every record starts with someone who stopped to look</figcaption></figure>
     </div></section>
 
     <section class="band tight"><div class="wrap ab-story">
@@ -699,7 +705,7 @@
       <ol class="ab-mission">${A.mission.items.map((t, i) => `<li><span class="num">${String(i + 1).padStart(2, '0')}</span><p>${esc(t)}</p></li>`).join('')}</ol>
     </div></section>
 
-    <section class="ab-vision on-dark"><img src="img/canopy.jpg" alt="" loading="lazy"><div class="wrap"><h2>${esc(A.vision.heading)}</h2><p class="ab-statement">${esc(A.vision.statement)}</p><p class="ab-vbody">${esc(A.vision.body)}</p></div></section>
+    <section class="ab-vision on-dark"><img data-slot="about-vision" src="${esc(FR.slotImg('about-vision', 'img/canopy.jpg'))}" alt="" loading="lazy"><div class="wrap"><h2>${esc(A.vision.heading)}</h2><p class="ab-statement">${esc(A.vision.statement)}</p><p class="ab-vbody">${esc(A.vision.body)}</p></div></section>
 
     <section class="band"><div class="wrap">
       <h2 style="margin-bottom:32px">${esc(A.values.heading)}</h2>

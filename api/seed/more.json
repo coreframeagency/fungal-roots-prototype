@@ -1,0 +1,101 @@
+{
+  "stories": [
+    {
+      "id": "termite-farmers", "kind": "story", "cat": "Curiosities", "title": "The fungi that farm with termites",
+      "dek": "Some of the largest mushrooms in Sri Lanka grow from a partnership that is millions of years old.",
+      "cover": "img/sp-termitomyces.jpg", "mins": 4,
+      "blocks": [
+        { "t": "p", "text": "Termitomyces is a group of mushrooms that live with fungus-growing termites. Inside the mound, the termites build combs from chewed plant matter, and the fungus grows through them. The termites feed on the fungus, and the fungus gets a steady supply of food and a sheltered home." },
+        { "t": "p", "text": "For most of the year you would never know the fungus is there. After heavy rain, it can push mushrooms up through the soil, often on or around the mound, sometimes in groups." },
+        { "t": "h", "text": "What to record" },
+        { "t": "p", "text": "Photograph the cap from above, the gills underneath and the base of the stem, which often runs deep into the soil. Then take one wider photo that shows the mound or the ground around it. Say in the notes how far the mushrooms are from the mound." },
+        { "t": "quote", "text": "A mushroom next to a termite mound is a sign of a partnership, not proof of a name." },
+        { "t": "h", "text": "A word on eating" },
+        { "t": "p", "text": "Termitomyces are collected for food in many places, and that is exactly why care matters. Other mushrooms grow in the same ground, and some are deadly. Nothing on Fungal Roots says any mushroom is safe to eat. Read Mushroom safety before you touch a wild mushroom with food in mind." }
+      ]
+    },
+    {
+      "id": "bracket-recyclers", "kind": "story", "cat": "Habitats", "title": "Brackets, the slow recyclers of fallen wood",
+      "dek": "The hard shelves on a rotting log are breaking down what almost nothing else can.",
+      "cover": "img/trunk-brackets.jpg", "mins": 4,
+      "blocks": [
+        { "t": "p", "text": "Wood is hard to eat. It is held together by lignin and cellulose, which most living things cannot digest. Bracket fungi can. Their threads run through the wood for months or years, softening it from the inside, and the shelves you see are the fruit." },
+        { "t": "p", "text": "Some brackets leave wood pale and stringy. Others leave it brown and crumbling into cubes. Both return the wood’s nutrients to the soil, where the next generation of the forest can use them." },
+        { "t": "h", "text": "How to photograph a bracket" },
+        { "t": "p", "text": "Most brackets have tiny pores underneath instead of gills. That surface matters more than the colourful top. Take one photo straight down at the pores, in good light, close enough to see them. Then show how the bracket attaches: a stalk, a broad base, or a row of shelves stacked up the trunk." },
+        { "t": "p", "text": "Note whether the wood is a fallen log, a standing dead trunk or a living tree. Some brackets only grow on living trees, and that alone narrows things down for the review team." },
+        { "t": "quote", "text": "The underside of a bracket tells the reviewer more than the top ever will." }
+      ]
+    },
+    {
+      "id": "fuzzy-map", "kind": "story", "cat": "How we work", "title": "Why the map is fuzzy on purpose",
+      "dek": "Public pins sit about 5 km from the real spot. Here is why, and who can see more.",
+      "cover": "img/hill-country.jpg", "mins": 3,
+      "blocks": [
+        { "t": "p", "text": "When you record a find, the app saves the exact place. On the public map, that point is moved to a spot within about 5 km. Anyone looking at the map sees the area, not the tree." },
+        { "t": "h", "text": "The reasons" },
+        { "t": "p", "text": "Some fungi grow in very few places. A precise pin can lead to over-collecting, trampling or damage to a fragile habitat. Some finds are on private land. A fuzzy map protects both the fungi and the people who record them." },
+        { "t": "h", "text": "Who sees the exact point" },
+        { "t": "p", "text": "You always see your own finds exactly. The review team sees the exact point so they can check habitat and range. Researchers who need precise locations work with the team, not with the public map." },
+        { "t": "p", "text": "Some records are marked sensitive by a reviewer. Their location is hidden further, even at district level, until the team decides it is safe to show." }
+      ]
+    },
+    {
+      "id": "jelly-fungi", "kind": "story", "cat": "Field notes", "title": "Wood ears and other jelly fungi",
+      "dek": "Rubbery, translucent and easy to miss, until the rain brings them back to life.",
+      "cover": "img/sp-auricularia.jpg", "mins": 3,
+      "blocks": [
+        { "t": "p", "text": "Jelly fungi feel like soft rubber. Wood ears, Auricularia, are the most familiar: brown, ear-shaped and growing in clusters on dead branches. In dry weather they shrink into hard, dark flakes. After rain they swell back to their full size within hours." },
+        { "t": "p", "text": "That ability to dry out and recover lets them fruit again and again from the same piece of wood, through the gaps between rains." },
+        { "t": "h", "text": "Recording jelly fungi" },
+        { "t": "p", "text": "Photograph both surfaces. The underside of a wood ear is often paler or finely velvety, and that detail helps. Hold a finger or a coin nearby for scale, and note whether it was wet or dry when you found it." },
+        { "t": "quote", "text": "A dry, shrivelled flake on a branch may be a fungus waiting for rain." }
+      ]
+    },
+    {
+      "id": "small-finds", "kind": "story", "cat": "How to", "title": "Cups, candles and other small finds",
+      "dek": "Some of the most striking fungi are smaller than a fingernail. Here is how to record them well.",
+      "cover": "img/sp-cookeina.jpg", "mins": 3,
+      "blocks": [
+        { "t": "p", "text": "Look closely at fallen twigs in a wet forest and you may find bright cups, some fringed with fine hairs. Cookeina is one of these cup fungi. Nearby there may be thin black and white spikes rising from dead wood: Xylaria, sometimes called candlesnuff." },
+        { "t": "p", "text": "Small finds are easy to photograph badly. The camera focuses on the leaf litter behind them, and the fungus ends up as a blur." },
+        { "t": "h", "text": "Three habits that help" },
+        { "t": "p", "text": "Get low and fill the frame with the fungus, then tap the screen on it to focus. Put a finger or a coin beside it for scale. Take one wider photo so the reviewer can see what it is growing on." },
+        { "t": "p", "text": "If the camera struggles, shade the fungus with your hand to cut the glare, or use the phone’s light from the side rather than straight on." }
+      ]
+    },
+    {
+      "id": "after-send", "kind": "story", "cat": "How we work", "title": "What happens after you press Send",
+      "dek": "From your phone to the review team to the public map, step by step.",
+      "cover": "img/phone-photo.jpg", "mins": 3,
+      "blocks": [
+        { "t": "p", "text": "When you send a find, it goes to the review queue with the status Awaiting review. If there was no signal, the app keeps it on your phone and sends it the next time you are online." },
+        { "t": "p", "text": "The app may add an AI suggestion. It is a starting point for the reviewer, never a final answer, and it is always labelled as AI." },
+        { "t": "h", "text": "What the reviewer can do" },
+        { "t": "p", "text": "A reviewer compares your photos with reference material and either confirms a name, asks for more photos, asks a question, or marks it as not a fungus. You see each step under My finds, and you get a notification when something changes." },
+        { "t": "p", "text": "Once a find is verified, it appears on the public map, the species page and the district reports. If it is the first of its kind for you, it also becomes one of your field cards." },
+        { "t": "quote", "text": "Every verified record, even a common one, adds a dated point to what is known about fungi in Sri Lanka." }
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "id": "monsoon-fruiting-watch", "kind": "project", "title": "Monsoon fruiting watch",
+      "summary": "Record what fruits in the weeks after the first heavy rains of each monsoon, wherever you are.",
+      "body": "Fungi fruit in waves after rain, and little is known about which kinds appear first, or where. During the weeks after the first heavy rains of the southwest and northeast monsoons, record every find on your walks and choose this project when you send it. Even common species help, because the dates are what matter.",
+      "place": "", "district": "", "status": "open", "cover": "img/rainforest.jpg"
+    },
+    {
+      "id": "termite-mound-survey", "kind": "project", "title": "Termite mound survey",
+      "summary": "Photograph mushrooms growing on or around termite mounds, in any district.",
+      "body": "Some mushrooms grow in partnership with termites and appear around their mounds after rain. Record any mushroom you find on or near a termite mound and choose this project when you send it. Take one extra photo that shows the mound, and note in the details how far the mushrooms were from it. Never eat a wild mushroom: a photo cannot tell a safe one from a deadly look-alike.",
+      "place": "", "district": "", "status": "open", "cover": "img/sp-termitomyces.jpg"
+    },
+    {
+      "id": "school-grounds", "kind": "project", "title": "Fungi in school grounds",
+      "summary": "For schools and nature clubs: record the fungi that grow in your own grounds through the year.",
+      "body": "School gardens, sports fields and tree lines hold more fungi than most people expect. A teacher or club leader joins, and students help find and photograph what grows. Record each find and choose this project when you send it. Over a year, the records show which fungi appear in each season. Look and photograph only, and wash hands after touching any wild mushroom.",
+      "place": "", "district": "", "status": "open", "cover": "img/misty-field.jpg"
+    }
+  ]
+}

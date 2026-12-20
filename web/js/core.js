@@ -76,6 +76,8 @@ window.FR = (function () {
   FR.ic = (n, sw) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw || 1.6}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || ''}</svg>`;
 
   /* ---------- helpers ---------- */
+  // A page photo the admin can swap (Users → Site photos). Falls back to the built-in photo.
+  FR.slotImg = (slot, def) => { const u = ((FR.custom || {}).images || {})[slot]; return u ? FR.mediaURL(u) : def; };
   FR.esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   FR.$ = (s, r) => (r || document).querySelector(s);
   FR.$$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -262,7 +264,7 @@ window.FR = (function () {
     FR.$('#roleMenu').innerHTML = me
       ? `<div class="mh">${FR.esc(me.name)}<span class="d" style="display:block;text-transform:none;letter-spacing:0;font-weight:500">${FR.esc(me.email)} · ${me.role === 'admin' ? 'Admin' : me.role === 'reviewer' ? 'Reviewer' : 'Contributor'}</span></div>`
         + (r === 'contributor' ? `<a href="#mine">${FR.ic('list')}My finds</a><a href="#cards">${FR.ic('star')}Field cards</a><a href="#messages">${FR.ic('chat')}Messages</a><a href="#profile">${FR.ic('user')}Profile</a>` : `<a href="#review">${FR.ic('shield')}Review queue</a><a href="#team">${FR.ic('chat')}Team inbox</a><a href="#cards">${FR.ic('star')}Field cards</a>`)
-        + (FR.isAdmin ? `<a href="#users">${FR.ic('users')}Users and logins</a>` : '')
+        + (FR.isAdmin ? `<a href="#users">${FR.ic('users')}Users and logins</a><a href="#home" data-edit-site>${FR.ic('edit')}Edit site text and photos</a>` : '')
         + `<button data-avatar="1">${FR.ic('camera')}Profile picture</button><a href="#password">${FR.ic('lock')}Change password</a><button data-signout="1">${FR.ic('logout')}Sign out</button>`
       : `<a href="#signin">${FR.ic('user')}Sign in</a>${canJoin ? `<a href="#signup">${FR.ic('plus')}Create an account</a>` : ''}<a href="#about">${FR.ic('info')}About Fungal Roots</a>`;
     requestAnimationFrame(moveInd);
@@ -372,7 +374,7 @@ window.FR = (function () {
     if (r === 'visitor') { FR.afterSignIn = location.hash.slice(1); location.hash = 'signin'; return false; }
     if (FR.me && FR.me.mustChangePassword) { location.hash = 'password'; return false; }
     if ((role === 'staff' && r !== 'staff') || (role === 'admin' && !FR.isAdmin)) {
-      app.innerHTML = `<section class="auth"><div class="ph"><img src="${FR.esc(FR._featured ? FR.mediaURL(FR._featured.src) : 'img/mist-tea.jpg')}" alt="${FR._featured ? 'Image of the week' : 'Tea bushes and tall trees in hill-country mist'}"></div><div class="f"><h1 style="font-size:clamp(36px,4vw,56px);margin:10px 0 14px">${role === 'admin' ? 'Admin only' : 'Review team only'}</h1><p class="lede">${role === 'admin' ? 'Logins and roles are managed by a Fungal Roots admin.' : 'This area is for the Fungal Roots review team. Ask an admin if you need reviewer access.'}</p><div class="row" style="margin-top:18px"><a class="btn btn-line" href="#home">Back to site</a></div></div></section>`;
+      app.innerHTML = `<section class="auth"><div class="ph"><img src="${FR.esc(FR._featured ? FR.mediaURL(FR._featured.src) : FR.slotImg('access', 'img/mist-tea.jpg'))}" alt="${FR._featured ? 'Image of the week' : 'Tea bushes and tall trees in hill-country mist'}"></div><div class="f"><h1 style="font-size:clamp(36px,4vw,56px);margin:10px 0 14px">${role === 'admin' ? 'Admin only' : 'Review team only'}</h1><p class="lede">${role === 'admin' ? 'Logins and roles are managed by a Fungal Roots admin.' : 'This area is for the Fungal Roots review team. Ask an admin if you need reviewer access.'}</p><div class="row" style="margin-top:18px"><a class="btn btn-line" href="#home">Back to site</a></div></div></section>`;
       return false;
     }
     return true;

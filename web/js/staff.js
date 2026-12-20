@@ -289,7 +289,7 @@
             <p class="small" style="margin:12px 0 0">Staff exports include exact coordinates. Share outside the team only with the public columns.</p>
           </div>
         </div>
-        <div><div class="sheetdoc" id="doc"></div><div class="code" id="csvp" style="margin-top:16px"></div></div>
+        <div><div class="sheetdoc" id="doc"></div></div>
       </div></div></section>`;
     $('#rp').value = R.period; $('#rd').value = R.district; $('#rg').value = R.group || 'none';
     let L = [];
@@ -306,7 +306,7 @@
       ${R.group && R.group !== 'none' ? breakdown(L, R.group) : ''}
       ${R.sec.method ? `<h2>Method and caveats</h2><p>Records are submitted by contributors with photos and GPS or manual pins. AI suggestions are provisional and reported separately; only records confirmed by the review team count as identifications. Sensitive locations are generalised in public outputs. Photo identification never indicates edibility.</p>` : ''}`;
     };
-    const draw = () => { $('#doc').innerHTML = build(false); const c = csvOf(L); $('#csvp').textContent = c.split('\n').slice(0, 7).join('\n') + (L.length > 6 ? `\n… ${L.length - 6} more rows` : ''); };
+    const draw = () => { $('#doc').innerHTML = build(false);  };
     $('#rt').oninput = e => { R.title = e.target.value; draw(); };
     $('#rp').onchange = e => { R.period = e.target.value; draw(); };
     $('#rd').onchange = e => { R.district = e.target.value; draw(); };

@@ -13,7 +13,7 @@
   const th = new URLSearchParams(location.search).get('theme');
   try { if (th === 'dark' || th === 'light') localStorage.setItem('fr-theme', th); if (localStorage.getItem('fr-theme') === 'dark') document.documentElement.dataset.theme = 'dark'; } catch (e) { }
   document.documentElement.lang = lang;
-  let dict = null, pats = [];
+  let dict = null, pats = [], baseDict = {};
   // Pages for the public and recorders. Anything else (review, reports, admin) is left in English.
   const PUBLIC = new Set(['home', 'explore', 'obs', 'compare', 'species', 'sp', 'stories', 'story', 'projects', 'project', 'about', 'page', 'signin', 'signup', 'contact', 'record', 'mine', 'sent', 'ai', 'cards', 'profile', 'inbox', 'recorder', 'invite', 'messages', 'conv']);
   const routeKey = () => { const h = location.hash.slice(1) || 'home', i = h.indexOf('-'); return i > 0 ? h.slice(0, i) : h; };
@@ -24,7 +24,8 @@
     for (const [re, out] of pats) { const m = k.match(re); if (m) return out.replace(/\{(\d)\}/g, (_, n) => m[+n]); }
     return null;
   };
-  const swapText = n => { const t = tr(n.nodeValue); if (t) { const lead = n.nodeValue.match(/^\s*/)[0], tail = n.nodeValue.match(/\s*$/)[0], v = lead + t + tail; if (v !== n.nodeValue) n.nodeValue = v; } }; // only write real changes, or the observer would loop
+  const orig = new WeakMap(); // the English words a node showed before it was swapped, for the site text editor
+  const swapText = n => { const t = tr(n.nodeValue); if (t) { if (!orig.has(n)) orig.set(n, n.nodeValue.replace(/\s+/g, ' ').trim()); const lead = n.nodeValue.match(/^\s*/)[0], tail = n.nodeValue.match(/\s*$/)[0], v = lead + t + tail; if (v !== n.nodeValue) n.nodeValue = v; } }; // only write real changes, or the observer would loop
   const skip = el => el.closest('[data-noi18n],script,style,textarea,code,.fc-name b,.fc-back h3');
   function run(root) {
     if (!dict || !root) return;
@@ -41,19 +42,38 @@
     } while ((n = w.nextNode()));
   }
   FR.translate = run;
+  FR.isPublicRoute = () => PUBLIC.has(routeKey());
+  FR.skipText = el => !!skip(el);
+  FR.origText = n => orig.get(n) || n.nodeValue.replace(/\s+/g, ' ').trim();
+  FR.textFor = (l, key) => l === lang ? (dict && dict[key]) || null : null;
+  // apply an admin edit at once, on this page and on later renders
+  FR.setCustom = (l, key, value) => {
+    FR.custom.text[l] = FR.custom.text[l] || {}; if (value) FR.custom.text[l][key] = value; else delete FR.custom.text[l][key];
+    if (l !== lang) return;
+    if (value) dict[key] = value; else if (baseDict[key]) dict[key] = baseDict[key]; else delete dict[key];
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n;
+    while ((n = w.nextNode())) { if (orig.get(n) === key) { const lead = n.nodeValue.match(/^\s*/)[0], tail = n.nodeValue.match(/\s*$/)[0]; n.nodeValue = lead + (value || (lang === 'en' ? key : tr(key) || key)) + tail; } }
+    run(document.body);
+  };
   FR.t = s => (dict && tr(s)) || s; // for text built in code, such as toasts and titles
 
+  // Wording the admin changed on the site (Users → edit site text) sits on top of the translations.
+  FR.custom = { text: {}, images: {}, slots: {} };
   FR.loadLang = async () => {
-    if (lang === 'en') return;
-    try {
-      const r = await fetch(`data/i18n/${lang}.json`, { cache: 'no-cache' }); const j = await r.json();
-      dict = j.strings || {}; pats = (j.patterns || []).map(p => [new RegExp('^' + p[0] + '$'), p[1]]);
-    } catch (e) { dict = null; return; }
+    let base = {};
+    try { const c = await fetch((FR.API_BASE || '') + '/api/site-custom', { cache: 'no-cache', credentials: 'include' }); if (c.ok) FR.custom = await c.json(); } catch (e) { }
+    if (lang !== 'en') {
+      try {
+        const r = await fetch(`data/i18n/${lang}.json`, { cache: 'no-cache' }); const j = await r.json();
+        base = j.strings || {}; pats = (j.patterns || []).map(p => [new RegExp('^' + p[0] + '$'), p[1]]);
+      } catch (e) { base = {}; }
+    }
+    baseDict = base; dict = Object.assign({}, base, (FR.custom.text || {})[lang] || {});
     run(document.body);
     new MutationObserver(ms => { for (const m of ms) { if (m.type === 'characterData') run(m.target); else m.addedNodes.forEach(run); } })
       .observe(document.body, { childList: true, subtree: true, characterData: true });
     const _title = Object.getOwnPropertyDescriptor(FR, 'title');
-    if (!_title) { let t = ''; Object.defineProperty(FR, 'title', { get: () => t, set: v => { t = FR.t(v); }, configurable: true }); }
+    if (!_title && lang !== 'en') { let t = ''; Object.defineProperty(FR, 'title', { get: () => t, set: v => { t = FR.t(v); }, configurable: true }); }
   };
   // Page title and description in the chosen language, with the words people search for.
   const META = {

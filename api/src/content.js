@@ -141,4 +141,29 @@ export async function seedContent() {
     added += r.rowCount;
   }
   if (added) console.log('seeded', added, 'pages and stories');
+  try { await seedMore(dir); } catch (e) { console.error('starter content skipped', e.message); }
+}
+
+// Later starter stories and project ideas go in once. A list in settings remembers what was offered,
+// so anything an admin edits or deletes is never put back.
+const FIRST = ['monsoon', 'slime', 'safety', 'underside', 'moss', 'three-shots'];
+async function seedMore(dir) {
+  const more = JSON.parse(readFileSync(join(dir, 'more.json'), 'utf8'));
+  const st = await q(`select value from settings where key = 'seedOffered'`);
+  const offered = new Set(st.rows[0] ? st.rows[0].value : FIRST);
+  let n = 0;
+  for (const it of more.stories) {
+    if (offered.has('story:' + it.id)) continue;
+    const r = await q(`insert into content (id, kind, title, dek, cat, cover, mins, blocks, status, published_at) values ($1,$2,$3,$4,$5,$6,$7,$8,'published', now()) on conflict do nothing`,
+      [it.id, it.kind, it.title, it.dek || '', it.cat || '', it.cover || '', it.mins || null, JSON.stringify(cleanBlocks(it.blocks))]);
+    offered.add('story:' + it.id); n += r.rowCount;
+  }
+  for (const p of more.projects) {
+    if (offered.has('project:' + p.id)) continue;
+    const r = await q(`insert into projects (id, kind, title, summary, body, place, district, status, cover) values ($1,$2,$3,$4,$5,$6,$7,$8,$9) on conflict do nothing`,
+      [p.id, p.kind, p.title, p.summary, p.body, p.place || '', p.district || '', p.status, p.cover || '']);
+    offered.add('project:' + p.id); n += r.rowCount;
+  }
+  await q(`insert into settings (key, value) values ('seedOffered', $1::jsonb) on conflict (key) do update set value = excluded.value`, [JSON.stringify([...offered])]);
+  if (n) console.log('added', n, 'starter stories and project ideas');
 }

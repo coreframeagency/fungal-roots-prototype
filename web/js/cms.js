@@ -12,7 +12,7 @@
   FR.storyBlocks = s => s.blocks || [];
   // Uploaded images live on the API; the app shell runs on another origin, so prefix them.
   FR.mediaURL = src => src && src.startsWith('/api/') ? FR.API_BASE + src : src;
-  FR.coverOf = s => FR.mediaURL(s.cover) || 'img/forest-floor.jpg';
+  FR.coverOf = s => FR.mediaURL(s.cover) || FR.slotImg('story-cover', 'img/forest-floor.jpg');
   FR.minsOf = s => s.mins || Math.max(1, Math.round((s.words || FR.storyBlocks(s).map(b => b.text || '').join(' ').split(/\s+/).length) / 200));
   FR.loadStories = async () => {
     try { FR.storyList = (await FR.api('/stories' + (FR.st.role === 'staff' ? '?all=1' : ''))).stories; } catch (e) { FR.storyList = FR.storyList || []; }
@@ -42,6 +42,7 @@
 
   /* ---------- image picking: upload or library ---------- */
   const shrink = file => new Promise((res, rej) => { if (!file || !/^image\//.test(file.type)) return rej(new Error('type')); const u = URL.createObjectURL(file); const im = new Image(); im.onload = () => { const k = Math.min(1, 1400 / Math.max(im.width, im.height)); const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); res(c.toDataURL('image/jpeg', .82)); }; im.onerror = rej; im.src = u; });
+  FR.pickImages = (multi) => pickImages(multi);
   const pickImages = (multi) => new Promise(resolve => {
     FR.dialog(`<div class="row" style="justify-content:space-between;margin-bottom:12px"><h3 style="margin:0">Add ${multi ? 'images' : 'an image'}</h3><button class="ibtn" data-close aria-label="Close">${ic('x')}</button></div>
       <label class="updrop" tabindex="0">${ic('down', 2)}<b>Upload from this device</b><span class="small">JPG or PNG${multi ? ', several at once' : ''}</span><input type="file" accept="image/*" ${multi ? 'multiple' : ''} hidden id="upIn"></label>
