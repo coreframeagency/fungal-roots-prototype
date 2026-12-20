@@ -25,7 +25,7 @@ api.get('/health', wrap(async (_req, res) => { await q('select 1'); res.json({ o
 api.get('/config', wrap(async (_req, res) => {
   res.set('cache-control', 'public, max-age=60');
   const st = await getSettings();
-  res.json({ site: { signup: !!st.signup, signupMode: modeOf(st), banner: st.banner || '', contact: st.contactEmail || '' }, map: { pmtiles: config.pmtilesUrl || null, satellite: config.maptilerKey ? { key: config.maptilerKey } : null, terrain: config.terrainUrl || null } });
+  res.json({ site: { signup: !!st.signup, signupMode: modeOf(st), banner: st.banner || '', contact: st.contactEmail || '', playUrl: st.playUrl || '', appStoreUrl: st.appStoreUrl || '' }, map: { pmtiles: config.pmtilesUrl || null, satellite: config.maptilerKey ? { key: config.maptilerKey } : null, terrain: config.terrainUrl || null } });
 }));
 
 /* ---------- sign in / out ---------- */

@@ -2,7 +2,7 @@
 import { q } from './db.js';
 import { config } from './config.js';
 
-export const DEFAULTS = () => ({ signup: true, banner: '', contactEmail: '', require2faStaff: false, aiDailyPerUser: config.aiDailyPerUser, aiMonthlyTotal: config.aiMonthlyTotal });
+export const DEFAULTS = () => ({ signup: true, banner: '', contactEmail: '', playUrl: '', appStoreUrl: '', require2faStaff: false, aiDailyPerUser: config.aiDailyPerUser, aiMonthlyTotal: config.aiMonthlyTotal });
 let cache = null, at = 0;
 export async function getSettings() {
   if (cache && Date.now() - at < 15000) return cache;
@@ -21,6 +21,10 @@ export function validateSettings(x) {
   if ('require2faStaff' in x) { if (typeof x.require2faStaff !== 'boolean') err.push('require2faStaff'); else out.require2faStaff = x.require2faStaff; }
   if ('banner' in x) { const b = String(x.banner || '').replace(/[\u0000-\u001f]/g, ' ').trim(); if (b.length > 160) err.push('banner'); else out.banner = b; }
   if ('contactEmail' in x) { const e = String(x.contactEmail || '').trim(); if (e && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e) || e.length > 200) err.push('contactEmail'); else out.contactEmail = e; }
+  // Store links: only the official listing hosts, so the badges can't be pointed anywhere else.
+  for (const [k, host] of [['playUrl', 'play.google.com'], ['appStoreUrl', 'apps.apple.com']]) {
+    if (k in x) { const u = String(x[k] || '').trim(); let good = !u; try { if (u) { const v = new URL(u); good = v.protocol === 'https:' && v.hostname === host && u.length <= 300; } } catch (e) { good = false; } if (!good) err.push(k); else out[k] = u; }
+  }
   for (const [k, max] of [['aiDailyPerUser', 500], ['aiMonthlyTotal', 100000]]) {
     if (k in x) { const n = Number(x[k]); if (!Number.isInteger(n) || n < 0 || n > max) err.push(k); else out[k] = n; }
   }

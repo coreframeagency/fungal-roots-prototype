@@ -6,12 +6,77 @@
   /* organic seam between colour bands: a soft curve plus a thin mycelium thread that draws in */
   FR.seam = (from, to, flip, over) => `<div class="seam${flip ? ' flip' : ''}${over ? ' over' : ''}" style="--from:${from};--to:${to}" aria-hidden="true"><svg viewBox="0 0 1440 110" preserveAspectRatio="none"><path class="fill" d="M0 64C180 30 360 92 560 70S900 18 1100 44 1340 86 1440 58V110H0Z"/><path class="thread" pathLength="1" d="M0 52C180 18 360 80 560 58S900 6 1100 32 1340 74 1440 46"/></svg><span class="nodes"><i style="left:12%;top:38%"></i><i style="left:39%;top:56%"></i><i style="left:63%;top:22%"></i><i style="left:88%;top:52%"></i></span></div>`;
   FR.seamWatch = root => { try { const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('drawn'); io.unobserve(e.target); } }), { threshold: .4 }); root.querySelectorAll('.seam').forEach(x => io.observe(x)); FR.cleanup.push(() => io.disconnect()); } catch (e) { root.querySelectorAll('.seam').forEach(x => x.classList.add('drawn')); } };
-  FR.footer = () => `<footer class="ft"><div class="wrap"><div class="cols">
-    <div><img src="img/logo-ivory.png" alt="Fungal Roots Sri Lanka" width="160" height="120" style="height:120px;width:auto;margin-bottom:16px"><p style="max-width:34ch;font-size:15px">A shared field record of the fungi of Sri Lanka, built by the people who find them.</p>${FR.site.contact ? `<p style="margin-top:16px"><a class="ft-mail" href="mailto:${esc(FR.site.contact)}">${ic('mail')}${esc(FR.site.contact)}</a></p>` : ''}</div>
+  FR.footer = () => `<footer class="ft"><div class="ff" aria-hidden="true">${FR.shroomFloor()}</div><div class="wrap"><div class="cols">
+    <div><img src="img/logo-ivory.png" alt="Fungal Roots Sri Lanka" width="160" height="120" style="height:120px;width:auto;margin-bottom:16px"><p style="max-width:34ch;font-size:15px">A shared field record of the fungi of Sri Lanka, built by the people who find them.</p>${FR.storeBadges('ft-badges')}${FR.site.contact ? `<p style="margin-top:16px"><a class="ft-mail" href="mailto:${esc(FR.site.contact)}">${ic('mail')}${esc(FR.site.contact)}</a></p>` : ''}</div>
     <div><h4>Explore</h4><a href="#explore">Sightings map</a><a href="#species">Species library</a><a href="#stories">Stories</a><a href="#compare">Compare districts</a></div>
     <div><h4>Take part</h4><a href="#record">Record a find</a>${FR.me ? `<a href="#mine">My finds</a><a href="#profile">Profile</a>` : `<a href="#signin">Sign in</a>${FR.site.signupMode === 'open' ? '<a href="#signup">Create an account</a>' : ''}`}</div>
     <div><h4>Fungal Roots</h4><a href="#about">About</a><a href="#page-privacy">Privacy policy</a><a href="#page-terms">Terms of use</a><a href="#page-delete-account">Delete your account</a></div>
   </div><div class="disc"><span>Sightings are recorded by contributors and checked by the review team. Never eat a wild mushroom based on a photo or an AI suggestion.</span><span>District boundaries: geoBoundaries (CC BY 4.0). © ${new Date().getFullYear()} Fungal Roots Sri Lanka.</span></div></div></footer>`;
+
+  /* ---------------- FOOTER FOREST FLOOR ---------------- */
+  // Original line drawings of a few fungus forms; they grow once when the footer scrolls into view.
+  const SHROOMS = {
+    parasol: { vb: '0 0 100 160', st: '<path class="stm" d="M46 160 C46 120 47 80 47.5 42 L52.5 42 C53 80 54 120 54 160 Z"/><path class="stm" d="M41 160 Q50 146 59 160Z"/>', cp: '<path class="cap" d="M5 45 Q9 21 50 15 Q91 21 95 45 Q50 38 5 45Z"/><circle class="cap dk" cx="50" cy="17" r="5"/><g class="dots"><circle cx="30" cy="28" r="1.6"/><circle cx="70" cy="28" r="1.6"/><circle cx="42" cy="24" r="1.3"/><circle cx="60" cy="23" r="1.3"/><circle cx="20" cy="36" r="1.3"/><circle cx="80" cy="36" r="1.3"/></g><path class="gill" d="M14 43 L50 40 L86 43"/>' },
+    dome: { vb: '0 0 100 100', st: '<path class="stm" d="M42 100 C43 84 44 72 45 62 L55 62 C56 72 57 84 58 100Z"/>', cp: '<path class="cap" d="M16 64 C16 22 84 22 84 64 Q50 57 16 64Z"/><path class="gill" d="M26 61 L50 59 L74 61"/><path class="shine" d="M30 42 Q34 32 44 28"/>' },
+    cluster: { vb: '0 0 100 120', st: '<path class="thin" d="M44 120 C42 98 36 80 30 64"/><path class="thin" d="M50 120 C51 94 53 70 56 46"/><path class="thin" d="M56 120 C60 104 68 92 76 82"/>', cp: '<path class="cap" d="M21 66 Q30 44 39 66 Q30 63 21 66Z"/><path class="cap" d="M46 48 Q56 22 66 48 Q56 45 46 48Z"/><path class="cap lt" d="M69 84 Q76 66 83 84 Q76 81 69 84Z"/>' },
+    termite: { vb: '0 0 100 160', st: '<path class="stm" d="M47 160 C47.5 130 47.8 100 48 70 L52 70 C52.2 100 52.5 130 53 160Z"/>', cp: '<path class="cap lt" d="M16 72 Q30 54 46 44 L50 28 L54 44 Q70 54 84 72 Q50 65 16 72Z"/><path class="gill" d="M24 70 L50 67 L76 70"/>' },
+    buttons: { vb: '0 0 100 60', st: '<path class="stm" d="M30 60 L31 44 L37 44 L38 60Z"/><path class="stm" d="M61 60 L62 48 L66 48 L67 60Z"/>', cp: '<path class="cap" d="M20 46 C20 22 48 22 48 46 Q34 42 20 46Z"/><path class="cap lt" d="M55 50 C55 34 73 34 73 50 Q64 47 55 50Z"/>' },
+    cup: { vb: '0 0 100 80', st: '<path class="stm" d="M47 80 L48 58 L52 58 L53 80Z"/>', cp: '<path class="cap rust" d="M26 30 Q34 62 50 60 Q66 62 74 30 Q50 40 26 30Z"/><path class="cup-in" d="M26 30 Q50 22 74 30 Q50 40 26 30Z"/>' }
+  };
+  const FLOOR = [['cup', 3, 44, 0], ['parasol', 9, 132, 1], ['buttons', 16, 34, 0], ['dome', 26, 70, 1], ['cluster', 37, 92, 0], ['termite', 50, 118, 1], ['dome', 61, 52, 0], ['parasol', 71, 104, 1], ['cluster', 81, 80, 0], ['termite', 90, 126, 1], ['buttons', 96, 30, 0]];
+  FR.shroomFloor = () => {
+    const xs = FLOOR.map(f => f[1] * 10);
+    const thread = (a, b, k) => `<path pathLength="1" style="--d:${(k * .12).toFixed(2)}s" d="M${a} 4 C${a + 20} ${24 + (k % 3) * 8} ${b - 20} ${20 + ((k + 1) % 3) * 9} ${b} 4"/>`;
+    const roots = xs.map((x, k) => `<path class="rt" pathLength="1" style="--d:${(k * .12 + .3).toFixed(2)}s" d="M${x} 4 l${k % 2 ? 9 : -9} ${14 + (k % 3) * 6}"/>`).join('');
+    return `<svg class="ff-ground" viewBox="0 0 1000 60" preserveAspectRatio="none"><path class="gl" d="M0 4 Q250 1 500 4 T1000 4"/>${xs.slice(1).map((b, k) => thread(xs[k], b, k)).join('')}${roots}</svg>` +
+      FLOOR.map(([kind, left, h, keep], k) => { const m = SHROOMS[kind];
+        return `<div class="sh${keep ? ' keep' : ''}" style="left:${left}%;--h:${h}px;--d:${(.6 + k * .13).toFixed(2)}s;--tilt:${k % 2 ? 3 : -3}deg"><svg viewBox="${m.vb}"><g class="st">${m.st}</g><g class="cp">${m.cp}</g></svg></div>`; }).join('');
+  };
+  const wireFloor = el => {
+    el.classList.add('wired');
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) { el.classList.add('grow', 'still'); return; }
+    // Checked on scroll, so a jump straight to the bottom of the page still starts it.
+    const check = () => { if (!el.isConnected) return removeEventListener('scroll', check); if (el.getBoundingClientRect().top < innerHeight * .8) { el.classList.add('grow'); removeEventListener('scroll', check); } };
+    addEventListener('scroll', check, { passive: true }); check();
+    el.querySelectorAll('.sh').forEach(sh => {
+      let last = 0;
+      sh.addEventListener('pointerenter', () => {
+        if (!el.classList.contains('grow') || Date.now() - last < 1600) return; last = Date.now();
+        for (let i = 0; i < 6; i++) { const sp = document.createElement('i'); sp.className = 'spore';
+          sp.style.cssText = `--x:${(Math.random() * 60 - 30).toFixed(0)}px;--y:${(-40 - Math.random() * 50).toFixed(0)}px;--t:${(1.4 + Math.random() * .8).toFixed(2)}s;left:${40 + Math.random() * 20}%`;
+          sh.appendChild(sp); setTimeout(() => sp.remove(), 2400); }
+      });
+    });
+  };
+  new MutationObserver(() => document.querySelectorAll('.ff:not(.wired)').forEach(wireFloor)).observe(document.getElementById('app') || document.body, { childList: true, subtree: true });
+
+  /* ---------------- HOW IT WORKS ---------------- */
+  FR.HOW = [
+    { on: 'app', app: 'app-1', web: 'web-species', t: 'Photograph the find', d: 'Take three photos: the top, the underside and where it grows. No signal in the forest? Field mode keeps it as a draft and sends it later.' },
+    { on: 'app', app: 'app-2', web: 'web-species', t: 'Pin where it grows', d: 'GPS drops the pin, or you place it yourself. Public maps only show the spot to about 5 km, so sensitive sites stay protected.' },
+    { on: 'web', app: 'app-3', web: 'web-review', t: 'A mycologist checks it', d: 'The review team compares the photos, confirms the name or asks for more. An AI suggestion can help, but a person decides. You follow the status in My finds.' },
+    { on: 'web', app: 'app-4', web: 'web-map', t: 'It joins the living map', d: 'Verified finds appear on the map, the species pages and the district reports, open for anyone to explore.' }
+  ];
+  FR.howItWorks = (root) => {
+    const st = root.querySelector('#hwStage'); if (!st) return;
+    const steps = [...root.querySelectorAll('.hw-s')];
+    const show = k => {
+      const h = FR.HOW[k]; steps.forEach((s, i) => s.classList.toggle('on', i === k));
+      st.dataset.f = h.on;
+      st.querySelectorAll('[data-a]').forEach(im => im.classList.toggle('on', im.dataset.a === h.app));
+      st.querySelectorAll('[data-w]').forEach(im => im.classList.toggle('on', im.dataset.w === h.web));
+    };
+    steps.forEach((s, k) => s.querySelector('.hw-b').onclick = () => show(k));
+    if (!('IntersectionObserver' in window) || !matchMedia('(min-width: 861px)').matches) return;
+    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) show(+e.target.dataset.k); }), { rootMargin: '-45% 0px -45% 0px' });
+    steps.forEach(s => io.observe(s)); FR.cleanup.push(() => io.disconnect());
+  };
+  // Store badges. Until a listing link is saved in admin settings, a badge reads "Coming soon".
+  FR.storeBadges = (cls) => `<div class="sbadges ${cls || ''}">${[['playUrl', 'Google Play', 'Get it on'], ['appStoreUrl', 'App Store', 'Download on the']].map(([k, name, pre]) => {
+    const u = FR.site[k];
+    return u ? `<a class="sbadge" href="${esc(u)}" target="_blank" rel="noopener">${ic('down', 1.8)}<span><small>${pre}</small><b>${name}</b></span></a>`
+      : `<span class="sbadge soon" title="The ${name} listing goes live at launch">${ic('clock', 1.8)}<span><small>Coming soon to</small><b>${name}</b></span></span>`;
+  }).join('')}</div>`;
 
   /* ---------------- HOME ---------------- */
   V.home = (app) => {
@@ -60,12 +125,19 @@
       <a class="btn btn-line" href="#about">${ic('info')}About Fungal Roots</a></div>
     </div></section>
 
-    <section class="band tight"><div class="wrap">
-      <h2 style="margin-bottom:28px">How to record a find</h2>
-      <div class="bento">
-        <div class="tile t-a"><div class="ph"><img src="img/hands.jpg" alt="Hands holding wild mushrooms" loading="lazy"></div><div class="txt glass-d"><span class="step">One</span><h3>Photograph it</h3><p>Top, underside, habitat.</p></div></div>
-        <div class="tile t-b" style="background:var(--forest)"><div class="fig" id="howMap" style="position:absolute;inset:0"></div><div class="txt glass-d"><span class="step">Two</span><h3>Pin where it grows</h3><p>GPS or a manual pin. Public maps show about 5 km.</p></div></div>
-        <div class="tile t-c"><div class="ph"><img src="img/gills-v.jpg" alt="Close-up of mushroom gills" loading="lazy"></div><div class="txt glass-d"><span class="step">Three</span><h3>Get it confirmed</h3><p>The review team checks every record.</p></div></div>
+    <section class="band hw" aria-labelledby="hwH"><div class="wrap">
+      <div class="hw-intro"><h2 id="hwH">From the forest floor to the map</h2><p>You record a find with the app, out in the field. Everything after that happens on the website, where the review team checks it and anyone can explore it.</p></div>
+      <div class="hw-grid">
+        <ol class="hw-steps">${FR.HOW.map((h, k) => `<li class="hw-s${k ? '' : ' on'}" data-k="${k}"><button type="button" class="hw-b" aria-controls="hwStage"><span class="hw-n">${k + 1}</span><span class="hw-where">${ic(h.on === 'app' ? 'phone' : 'monitor')}${h.on === 'app' ? 'In the app' : 'On the website'}</span><b>${esc(h.t)}</b><span class="hw-d">${esc(h.d)}</span></button>
+          <div class="hw-m" aria-hidden="true">${h.on === 'app' ? `<div class="dv-phone"><img src="img/how/${h.app}.webp" alt="" loading="lazy" width="600" height="1298"></div>` : `<div class="dv-web"><span class="dv-bar"><i>fungalroots.com</i></span><img src="img/how/${h.web}.webp" alt="" loading="lazy" width="1440" height="900"></div>`}</div></li>`).join('')}</ol>
+        <div class="hw-stage" id="hwStage" data-f="app" aria-hidden="true">
+          <div class="dv-web">${['web-species', 'web-review', 'web-map'].map((w, k) => `<img data-w="${w}" src="img/how/${w}.webp" alt="" loading="lazy" width="1440" height="900"${k ? '' : ' class="on"'}>`).join('')}<span class="dv-bar"><i>fungalroots.com</i></span><span class="dv-tag">${ic('monitor')}Website</span></div>
+          <div class="dv-phone">${['app-1', 'app-2', 'app-3', 'app-4'].map((a, k) => `<img data-a="${a}" src="img/how/${a}.webp" alt="" loading="lazy" width="600" height="1298"${k ? '' : ' class="on"'}>`).join('')}<span class="dv-tag">${ic('phone')}App</span></div>
+        </div>
+      </div>
+      <div class="hw-two">
+        <div class="hw-card"><span class="hw-ic">${ic('phone', 1.5)}</span><h3>The app</h3><p>For recording. Android and iPhone.</p><ul><li>Camera guide for the three photos</li><li>GPS pin, or place it by hand</li><li>Field mode keeps drafts when there’s no signal</li><li>Follow every record you’ve sent</li></ul>${FR.storeBadges()}</div>
+        <div class="hw-card"><span class="hw-ic">${ic('monitor', 1.5)}</span><h3>The website</h3><p>For exploring, reviewing and running the platform.</p><ul><li>The sightings map, species library and stories</li><li>Review queue for the mycologists</li><li>District reports and data exports</li><li>Admin for logins, roles and site content</li></ul><div class="row" style="gap:8px;margin-top:24px"><a class="btn btn-forest" href="#explore">${ic('map', 2)}Explore the map</a><a class="btn btn-line" href="#species">${ic('book', 2)}Species library</a></div></div>
       </div>
     </div></section>
 
@@ -90,7 +162,7 @@
     if ('IntersectionObserver' in window) { const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { stats(); io.disconnect(); } }, { threshold: .35 }); io.observe($('.lmstats')); FR.cleanup.push(() => io.disconnect()); } else stats();
     // the thread under "Funga." draws once when it comes into view
     const fg = $('.kingdoms .fg'); if (fg && 'IntersectionObserver' in window) { const io2 = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { fg.classList.add('on'); io2.disconnect(); } }, { threshold: .6 }); io2.observe(fg); FR.cleanup.push(() => io2.disconnect()); } else if (fg) fg.classList.add('on');
-    FR.svgMap($('#howMap'), { obs: [], pins: false, theme: 'dark', focus: [7.3, 80.64], focusSpan: 60, point: [7.3, 80.64] });
+    FR.howItWorks(app);
     const sc = $('#finds');
     if (sc) { const step = () => (sc.firstElementChild ? sc.firstElementChild.offsetWidth + 16 : 300);
       $('#cPrev').onclick = () => sc.scrollBy({ left: -step(), behavior: 'smooth' });
