@@ -8,10 +8,10 @@
   const stage = () => `<div class="stage" id="hero">
         <img class="stage-photo" src="img/sp-amanita.jpg" alt="A red Amanita mushroom growing among leaves on a forest floor">
         <div class="stage-copy">
-          <span class="stage-kicker">FUNGAL ROOTS <i></i> FIELD NOTES</span>
+          <span class="stage-kicker">Fungal Roots <i></i> field notes</span>
           <h2>Notice what<br>grows around us.</h2>
           <p>Photograph a find. Mark the place. Build a clearer picture of fungi across Sri Lanka.</p>
-          <div class="stage-rule"><span>01 / 03</span><span>PHOTO · PLACE · DETAILS</span></div>
+          <div class="stage-rule"><span>01 / 03</span><span>Photo · place · details</span></div>
         </div>
       </div>`;
   const pwField = (id, label, auto) => `<div class="fld">${ic('lock')}<input id="${id}" type="password" autocomplete="${auto}" placeholder=" " required><label for="${id}">${label}</label><button type="button" class="fld-eye" data-eye="${id}" aria-label="Show password">${ic('eye')}</button></div>`;
@@ -19,6 +19,47 @@
   const shake = el => { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); };
   const busy = (btn, on, label) => { btn.disabled = on; btn.innerHTML = on ? '<span class="spin" aria-hidden="true"></span>' + label : label; };
   const landing = () => { const next = FR.afterSignIn; FR.afterSignIn = null; return next && next !== 'signin' && next !== 'password' ? next : FR.st.role === 'staff' ? FR.staffHome() : 'mine'; };
+
+  /* ---------------- CREATE AN ACCOUNT ---------------- */
+  V.signup = (app) => {
+    FR.title = 'Join Fungal Roots';
+    if (FR.me) { location.hash = landing(); return; }
+    const mode = FR.site.signupMode;
+    if (mode !== 'open') { location.hash = 'signin'; return; }
+    app.innerHTML = `<section class="signin">${stage()}
+      <div class="sform"><div class="sform-in">
+        <div class="sform-top"><img class="mark" src="img/mark-green.png" alt="" width="36" height="45"><span>FUNGAL ROOTS / SRI LANKA</span></div>
+        <span class="sform-kicker">Join the community</span>
+        <h1>Create an account</h1>
+        <p class="lede">Record the fungi you find, follow each identification and add to Sri Lanka’s shared record.</p>
+        <form id="uf" novalidate style="margin-top:24px">
+          <div class="fld">${ic('user')}<input id="un" autocomplete="name" maxlength="120" placeholder=" " required><label for="un">Full name</label></div>
+          <div class="fld">${ic('mail')}<input id="ue" type="email" autocomplete="email" inputmode="email" placeholder=" " required><label for="ue">Email address</label></div>
+          ${pwField('up', 'Choose a password', 'new-password')}
+          <p class="small" style="margin:0 0 6px;color:var(--muted)">At least 10 characters, with letters and a number.</p>
+          <div class="hp" aria-hidden="true"><label for="uw">Website</label><input id="uw" tabindex="-1" autocomplete="off"></div>
+          <p class="small" id="uErr" role="alert" style="color:var(--rust);min-height:20px;margin:6px 0 10px"></p>
+          <button class="btn btn-forest btn-block" type="submit" id="uBtn" style="min-height:54px">Create account ${ic('ar', 2)}</button>
+          <p class="small" style="margin:12px 0 0;color:var(--muted)">By creating an account you agree to the <a href="#page-terms">terms of use</a> and the <a href="#page-privacy">privacy policy</a>.</p>
+        </form>
+        <p class="sform-disclaimer">Already have an account? <a href="#signin">Sign in</a></p>
+      </div></div></section>`;
+    FR.heroEl = $('#hero'); wireEyes(app); $('#un').focus({ preventScroll: true });
+    $('#uf').onsubmit = async e => {
+      e.preventDefault(); const btn = $('#uBtn'), err = $('#uErr'); err.textContent = '';
+      const name = $('#un').value.trim(), email = $('#ue').value.trim(), pw = $('#up').value;
+      if (name.length < 2) { err.textContent = 'Enter your full name.'; shake($('#uf')); return; }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { err.textContent = 'Enter a valid email address.'; shake($('#uf')); return; }
+      btn.disabled = true;
+      try {
+        const r = await FR.signUp(name, email, pw, $('#uw').value);
+        if (r.user) { FR.toast('Welcome to Fungal Roots, ' + r.user.name.split(' ')[0], 'check'); location.hash = 'record'; }
+        else { err.style.color = 'var(--moss)'; err.textContent = r.message || 'Request received.'; }
+      } catch (x) {
+        err.innerHTML = x.code === 'email_taken' ? `${esc(x.message)} <a href="#signin">Sign in</a>` : esc(x.message); btn.disabled = false; shake($('#uf'));
+      }
+    };
+  };
 
   /* ---------------- INVITE LINK ---------------- */
   V.join = async (app, token) => {
@@ -28,11 +69,11 @@
     FR.heroEl = $('#hero');
     let inv; try { inv = await FR.api('/invites/' + encodeURIComponent(token)); } catch (e) {
       if (!/^#join-/.test(location.hash)) return;
-      app.innerHTML = `<section class="signin">${stage()}<div class="sform"><div class="sform-in"><span class="sform-kicker">INVITE</span><h1>Link no longer valid.</h1><p class="lede">${esc(e.message)}</p><p style="margin-top:24px"><a class="btn btn-forest" href="#signin">Go to sign in</a></p></div></div></section>`; FR.heroEl = $('#hero'); return; }
+      app.innerHTML = `<section class="signin">${stage()}<div class="sform"><div class="sform-in"><span class="sform-kicker">Invite</span><h1>Link no longer valid</h1><p class="lede">${esc(e.message)}</p><p style="margin-top:24px"><a class="btn btn-forest" href="#signin">Go to sign in</a></p></div></div></section>`; FR.heroEl = $('#hero'); return; }
     if (!/^#join-/.test(location.hash)) return;
     app.innerHTML = `<section class="signin">${stage()}<div class="sform"><div class="sform-in">
       <div class="sform-top"><img class="mark" src="img/mark-green.png" alt="" width="36" height="45"><span>FUNGAL ROOTS / SRI LANKA</span></div>
-      <span class="sform-kicker">YOU ARE INVITED</span><h1>Create your login.</h1>
+      <span class="sform-kicker">You are invited</span><h1>Create your login</h1>
       <p class="lede">You will join as ${inv.role === 'reviewer' ? 'a reviewer who checks identifications' : 'a contributor who records finds'}.</p>
       <form id="jf" novalidate style="margin-top:24px">
         <div class="fld">${ic('user')}<input id="jn" autocomplete="name" maxlength="120" placeholder=" " required><label for="jn">Full name</label></div>
@@ -59,8 +100,8 @@
     app.innerHTML = `<section class="signin">${stage()}
       <div class="sform"><div class="sform-in">
         <div class="sform-top"><img class="mark" src="img/mark-green.png" alt="" width="36" height="45"><span>FUNGAL ROOTS / SRI LANKA</span></div>
-        <span class="sform-kicker">YOUR FIELD JOURNAL</span>
-        <h1>Sign in.</h1>
+        <span class="sform-kicker">Your field journal</span>
+        <h1>Sign in</h1>
         <p class="lede">Record finds and follow each identification.</p>
         <form id="sf" novalidate style="margin-top:24px">
           <div class="fld">${ic('mail')}<input id="em" type="email" autocomplete="username" inputmode="email" placeholder=" " required><label for="em">Email address</label></div>
@@ -69,7 +110,7 @@
           <button class="btn btn-forest btn-block" type="submit" id="sBtn" style="min-height:54px">Sign in ${ic('ar', 2)}</button>
         </form>
         <p class="sform-disclaimer"><button type="button" class="linkbtn" id="fgPw">Forgot your password?</button></p>
-        ${FR.site.signup ? `<p class="sform-disclaimer">New here? <button type="button" class="linkbtn" id="reqAcc">Request an account</button>. An admin approves each one.</p>` : `<p class="sform-disclaimer">Logins are created by the Fungal Roots team. Ask your project coordinator for one.</p>`}
+        ${FR.site.signupMode === 'open' ? `<p class="sform-disclaimer">New to Fungal Roots? <a href="#signup">Create an account</a></p>` : FR.site.signupMode === 'approval' ? `<p class="sform-disclaimer">New here? <button type="button" class="linkbtn" id="reqAcc">Request an account</button>. An admin approves each one.</p>` : `<p class="sform-disclaimer">Logins are created by the Fungal Roots team. Ask your project coordinator for one.</p>`}
         <p class="sform-disclaimer small-links"><a href="#page-privacy">Privacy</a> · <a href="#page-terms">Terms</a></p>
       </div></div></section>`;
     FR.heroEl = $('#hero');

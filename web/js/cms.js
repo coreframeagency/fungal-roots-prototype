@@ -70,7 +70,7 @@
     FR.title = 'Blog editor';
     app.innerHTML = `<section class="page-top grain paper" style="min-height:100svh;padding-bottom:64px"><div class="wrap"><div class="shimmer" style="height:320px"></div></div></section>`;
     let pages = [];
-    await FR.loadStories(); try { pages = (await FR.api('/admin/pages')).pages; } catch (e) { }
+    await FR.loadStories(); try { pages = (await FR.api('/admin/pages')).pages.filter(x => x.id !== 'about'); } catch (e) { }
     if (location.hash.slice(1) !== 'cms') return;
     const list = FR.allStories(true);
     const when = d => d ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';

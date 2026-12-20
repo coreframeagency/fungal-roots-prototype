@@ -1,0 +1,63 @@
+{
+  "title": "Fungal Roots – Sri Lanka",
+  "tagline": ["Discovering the unseen.", "Understanding the interconnected.", "Protecting the forgotten."],
+  "about": {
+    "heading": "About us",
+    "lead": "Fungal Roots – Sri Lanka is a community-driven initiative dedicated to the exploration, documentation, research, and conservation of Sri Lanka’s fungal biodiversity.",
+    "body": [
+      "We are building a growing network of mycologists, researchers, naturalists, photographers, citizen scientists, and nature enthusiasts united by a shared curiosity about the fungal kingdom and its fundamental role in sustaining life on Earth.",
+      "Through science, education, field exploration, and collective action, we aspire to bring the often-overlooked world of fungi into the wider conversation on biodiversity and environmental conservation."
+    ]
+  },
+  "story": {
+    "heading": "Our story",
+    "kicker": "Why Fungal Roots exists",
+    "body": [
+      "Sri Lanka is an island of extraordinary biodiversity. While considerable attention has been given to its flora and fauna, its funga remains largely underexplored, underdocumented, and underrepresented in conservation efforts.",
+      "Fungi are among nature’s most essential organisms. They regenerate ecosystems, recycle nutrients, support plant life, enrich soils, and sustain intricate ecological relationships that make life possible.",
+      "Yet, despite their ecological significance, much of their diversity remains unknown.",
+      "Fungal Roots was born from a desire to change this narrative — to look beyond the visible world and understand the hidden networks that sustain our natural environment.",
+      "What began as a shared passion for discovering and documenting fungi is evolving into a promising community with the potential to contribute meaningfully to scientific research, environmental education, and national conservation efforts."
+    ],
+    "quote": "We believe that protecting biodiversity begins with recognising all kingdoms of life, including those that have long remained unseen."
+  },
+  "mission": {
+    "heading": "Our mission",
+    "statement": "To explore, document, understand, and conserve Sri Lanka’s fungal biodiversity by connecting scientific research, citizen science, environmental education, and community participation.",
+    "items": [
+      "Document and contribute towards the identification of Sri Lanka’s fungal species.",
+      "Support mycological research and collaboration with academic and scientific institutions.",
+      "Build an accessible and inclusive community of citizen scientists.",
+      "Promote public awareness of the ecological importance of fungi.",
+      "Advocate for the inclusion of funga within national biodiversity policies, conservation strategies, and environmental legislation.",
+      "Inspire younger generations to explore, appreciate, and protect the fungal kingdom."
+    ]
+  },
+  "vision": {
+    "heading": "Our vision",
+    "statement": "To establish Sri Lanka as an active contributor to global mycological research and fungal conservation, where fungi are recognised, valued, and protected alongside flora and fauna.",
+    "body": "We envision a future where scientific knowledge and community participation work together to safeguard fungal biodiversity, regenerate ecosystems, and strengthen humanity’s relationship with the natural world."
+  },
+  "values": {
+    "heading": "Our core values and principles",
+    "items": [
+      { "n": "01", "t": "Scientific integrity", "d": "We believe in evidence-based research, responsible species identification, accurate documentation, and the continuous pursuit of knowledge." },
+      { "n": "02", "t": "Ecological interconnectedness", "d": "Inspired by the networks of mycelium beneath our feet, we recognise that every organism is part of a greater living system. Protecting fungi means protecting the ecosystems that depend on them." },
+      { "n": "03", "t": "Conservation first", "d": "We prioritise the protection of fungal species, their natural habitats, and the ecological processes they support. Our explorations are guided by respect for nature and minimal environmental disturbance." },
+      { "n": "04", "t": "Community and collaboration", "d": "Like a mycelial network, we grow stronger through connection. We believe meaningful change emerges when researchers, institutions, communities, and individuals share knowledge and work towards a common purpose." },
+      { "n": "05", "t": "Accessible knowledge", "d": "Science should not remain confined to laboratories and academic institutions. We strive to make mycological knowledge accessible, engaging, and inspiring to people of all ages and backgrounds." },
+      { "n": "06", "t": "Curiosity and discovery", "d": "We embrace the unknown and encourage exploration, observation, and critical thinking. Every fungal encounter presents an opportunity to learn something new about our planet." },
+      { "n": "07", "t": "Responsibility to future generations", "d": "We believe that understanding and protecting fungal biodiversity today is an investment in the ecological resilience of tomorrow." }
+    ]
+  },
+  "purpose": {
+    "heading": "Our collective purpose",
+    "body": [
+      "Fungal Roots is more than a mycology community. It is a growing movement to reconnect humanity with one of the most overlooked kingdoms of life.",
+      "Just as mycelium connects and sustains life beneath the forest floor, we aspire to create a living network of people, knowledge, and conservation efforts across Sri Lanka."
+    ],
+    "kingdoms": "Three kingdoms. One interconnected world.",
+    "words": ["Flora", "Fauna", "Funga"],
+    "close": "Rooted in curiosity. Connected by science. Growing towards conservation."
+  }
+}

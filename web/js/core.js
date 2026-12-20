@@ -246,7 +246,10 @@ window.FR = (function () {
     const tabsFor = TABS[r].filter(t => t !== '|' ? okTab(t[0]) : true);
     FR.$('#tabs').innerHTML = '<span class="ind" id="ind"></span>' + tabsFor.map(t => t === '|' ? '<span class="sep"></span>' : `<a href="#${t[0]}"${cur === t[0] ? ' aria-current="page"' : ''}>${FR.ic(t[2])}<span>${t[1]}</span></a>`).join('');
     FR.$('#tabbar').innerHTML = (r === 'staff' ? staffMobile() : MTABS[r]).map(t => t === 'rec' ? `<a class="fab" href="#record" aria-label="Record a find"><i>${FR.ic('add', 2.2)}</i><b>Record</b></a>` : `<a href="#${t[0]}"${cur === t[0] ? ' aria-current="page"' : ''}>${FR.ic(t[2])}<span>${t[1]}</span></a>`).join('');
-    FR.$('#navRec').innerHTML = FR.ic('plus', 2) + 'Record a find';
+    // Signed out and sign-up open: the nav button invites people to join; otherwise it records a find.
+    const canJoin = !FR.me && FR.site && FR.site.signupMode && FR.site.signupMode !== 'closed';
+    FR.$('#navRec').innerHTML = canJoin ? FR.ic('user', 2) + 'Join' : FR.ic('plus', 2) + 'Record a find';
+    FR.$('#navRec').setAttribute('href', canJoin ? '#signup' : '#record');
     const me = FR.me;
     FR.$('#roleLbl').textContent = me ? me.name.split(' ')[0] : 'Sign in';
     FR.paintDot();
@@ -255,7 +258,7 @@ window.FR = (function () {
         + (r === 'contributor' ? `<a href="#mine">${FR.ic('list')}My finds</a><a href="#profile">${FR.ic('user')}Profile</a>` : `<a href="#review">${FR.ic('shield')}Review queue</a>`)
         + (FR.isAdmin ? `<a href="#users">${FR.ic('users')}Users and logins</a>` : '')
         + `<button data-avatar="1">${FR.ic('camera')}Profile picture</button><a href="#password">${FR.ic('lock')}Change password</a><button data-signout="1">${FR.ic('logout')}Sign out</button>`
-      : `<a href="#signin">${FR.ic('user')}Sign in</a><a href="#about">${FR.ic('info')}About Fungal Roots</a>`;
+      : `<a href="#signin">${FR.ic('user')}Sign in</a>${canJoin ? `<a href="#signup">${FR.ic('plus')}Create an account</a>` : ''}<a href="#about">${FR.ic('info')}About Fungal Roots</a>`;
     requestAnimationFrame(moveInd);
     FR.renderMenu(cur);
     FR.netPill();
@@ -263,12 +266,12 @@ window.FR = (function () {
   const DESC = { home: 'Start here', explore: 'Map of sightings', species: 'Fungi profiles', stories: 'Field notes and how-tos', about: 'Who we are', brand: 'Logo, colour and type', mine: 'Your record of finds', profile: 'Account and privacy', review: 'Verify sightings', dashboard: 'Charts and coverage', reports: 'Build and export reports', signin: 'Record and follow your finds' };
   DESC.compare = 'Two districts side by side'; DESC.projects = 'Surveys, walks and forays'; DESC.cms = 'Write and edit stories'; DESC.users = 'Create and manage logins';
   const MMENU = { visitor: ['home', 'explore', 'compare', 'species', 'projects', 'stories', 'about', 'signin'], contributor: ['home', 'explore', 'mine', 'profile', 'projects', 'compare', 'species', 'stories'], staff: ['review', 'dashboard', 'reports', 'cms', 'users', 'profile', 'explore', 'projects', 'compare', 'species'] };
-  const LBL = { home: ['Home', 'home'], signin: ['Sign in', 'user'], compare: ['Compare districts', 'vs'] };
+  const LBL = { home: ['Home', 'home'], signin: ['Sign in', 'user'], signup: ['Join', 'user'], compare: ['Compare districts', 'vs'] };
   Object.values(TABS).flat().forEach(t => { if (Array.isArray(t)) LBL[t[0]] = [t[1], t[2]]; });
   FR.renderMenu = (cur) => {
     const r = FR.st.role;
     FR.$('#mmenu').innerHTML = `<ul class="mm-list">${MMENU[r].filter(FR.okTab).map((k, i) => `<li><a href="#${k}" style="--i:${i}"${cur === k ? ' aria-current="page"' : ''}><i>${FR.ic(LBL[k][1])}</i><span><b>${LBL[k][0]}</b><small>${DESC[k]}</small></span>${FR.ic('cr')}</a></li>`).join('')}</ul>
-      <div class="mm-sec">${FR.me ? `<h4>${FR.esc(FR.me.name)}</h4><div class="row" style="gap:8px"><a class="btn btn-line btn-sm" href="#password">${FR.ic('lock')}Password</a><button class="btn btn-line btn-sm" data-signout="1">${FR.ic('logout')}Sign out</button></div>` : `<a class="btn btn-line btn-block" href="#signin">${FR.ic('user')}Sign in</a>`}</div>
+      <div class="mm-sec">${FR.me ? `<h4>${FR.esc(FR.me.name)}</h4><div class="row" style="gap:8px"><a class="btn btn-line btn-sm" href="#password">${FR.ic('lock')}Password</a><button class="btn btn-line btn-sm" data-signout="1">${FR.ic('logout')}Sign out</button></div>` : `<div class="row" style="gap:8px;flex-wrap:nowrap"><a class="btn btn-line" style="flex:1" href="#signin">${FR.ic('user')}Sign in</a>${FR.site && FR.site.signupMode && FR.site.signupMode !== 'closed' ? `<a class="btn btn-forest" style="flex:1" href="#signup">${FR.ic('plus')}Join</a>` : ''}</div>`}</div>
       <div class="mm-sec"><a class="btn btn-ochre btn-block" href="#record">${FR.ic('plus', 2)}Record a find</a><div class="mm-foot"><a href="#about">About</a><a href="#page-privacy">Privacy</a><a href="#page-terms">Terms</a></div></div>`;
   };
   FR.menu = open => {

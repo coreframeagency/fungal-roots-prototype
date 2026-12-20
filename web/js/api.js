@@ -39,7 +39,7 @@
 
   /* Public map settings (tile sources). Missing or failing config just means the plain district map. */
   FR.mapCfg = { pmtiles: null, satellite: null, terrain: null };
-  FR.site = { signup: false, banner: '' };
+  FR.site = { signup: false, signupMode: 'closed', banner: '' };
   FR.loadConfig = async () => { try { const c = await FR.api('/config'); if (c && c.map) FR.mapCfg = c.map; if (c && c.site) FR.site = c.site; } catch (e) { } };
   document.addEventListener('click', e => { const x = e.target.closest('[data-banner-x]'); if (!x) return; try { sessionStorage.setItem('fr-banner', FR.site.banner); } catch (err) { } x.parentNode.remove(); });
   FR.bannerHTML = () => {
@@ -66,6 +66,12 @@
     FR.applyUser(r.user);
     if (r.recoveryLeft !== undefined) FR.toast(`Recovery code used. ${r.recoveryLeft} left. Set up two-step sign-in again from your profile if your phone is lost.`, 'lock');
     return r.user;
+  };
+  // Open sign-up returns a session at once; approval mode returns a message instead.
+  FR.signUp = async (name, email, password, website) => {
+    const r = await FR.api('/auth/signup', { method: 'POST', body: { name, email, password, website } });
+    if (r.user) { if (native) setToken(r.token); FR.applyUser(r.user); }
+    return r;
   };
   FR.can = p => !!(FR.me && (FR.me.role === 'admin' || (FR.me.perms || {})[p]));
 

@@ -25,7 +25,7 @@ api.get('/health', wrap(async (_req, res) => { await q('select 1'); res.json({ o
 api.get('/config', wrap(async (_req, res) => {
   res.set('cache-control', 'public, max-age=60');
   const st = await getSettings();
-  res.json({ site: { signup: !!st.signup, banner: st.banner || '', contact: st.contactEmail || '' }, map: { pmtiles: config.pmtilesUrl || null, satellite: config.maptilerKey ? { key: config.maptilerKey } : null, terrain: config.terrainUrl || null } });
+  res.json({ site: { signup: !!st.signup, signupMode: modeOf(st), banner: st.banner || '', contact: st.contactEmail || '' }, map: { pmtiles: config.pmtilesUrl || null, satellite: config.maptilerKey ? { key: config.maptilerKey } : null, terrain: config.terrainUrl || null } });
 }));
 
 /* ---------- sign in / out ---------- */
@@ -57,10 +57,13 @@ api.post('/auth/login', wrap(async (req, res) => {
 
 /* Self sign-up: only when an admin has turned it on. The account stays inactive until an admin approves it. */
 const signupHits = new Map();
+// Saved before modes existed: on meant open; off stays closed.
+const modeOf = st => st.signupMode || (st.signup ? 'open' : 'closed');
 api.post('/auth/signup', wrap(async (req, res) => {
-  if (!(await getSettings()).signup) return res.status(403).json({ error: 'Sign-up is closed. Ask the Fungal Roots team for a login.' });
+  const mode = modeOf(await getSettings());
+  if (mode === 'closed') return res.status(403).json({ error: 'Sign-up is closed. Ask the Fungal Roots team for a login.' });
   const ip = req.ip, now = Date.now(); const hits = (signupHits.get(ip) || []).filter(t => now - t < 3600e3);
-  if (hits.length >= 5) return res.status(429).json({ error: 'Too many requests from this network. Try again later.' });
+  if (hits.length >= 8) return res.status(429).json({ error: 'Too many new accounts from this network. Try again in an hour.' });
   const name = String(req.body?.name || '').trim(), email = String(req.body?.email || '').trim(), password = String(req.body?.password || '');
   if (name.length < 2 || name.length > 120) return res.status(400).json({ error: 'Enter your full name.' });
   if (!isEmail(email)) return res.status(400).json({ error: 'Enter a valid email address.' });
@@ -69,6 +72,16 @@ api.post('/auth/signup', wrap(async (req, res) => {
   if (backlog.rows[0].n >= 300) return res.status(503).json({ error: 'Sign-up is paused while we catch up. Try again later.' });
   hits.push(now); signupHits.set(ip, hits);
   const dup = await q('select 1 from users where lower(email) = lower($1)', [email]);
+  // Open sign-up: a contributor login, signed in straight away. Records still go through review.
+  if (mode === 'open') {
+    if (dup.rows.length) return res.status(409).json({ error: 'There is already an account with this email. Sign in, or use Forgot your password.', code: 'email_taken' });
+    if (req.body?.website) return res.status(400).json({ error: 'Could not create the account.' }); // a field only bots fill in
+    const { rows } = await q("insert into users (email, name, role, password_hash, must_change_password, active, approval) values ($1, $2, 'contributor', $3, false, true, 'approved') returning *", [email, name, await hashPassword(password)]);
+    await audit(rows[0].id, 'user.signup', rows[0].id, { email, mode });
+    const { token } = await createSession(res, rows[0].id, req.headers['user-agent']);
+    rows[0].perms = await permsFor(rows[0]);
+    return res.status(201).json({ user: publicUser(rows[0]), token });
+  }
   // Same answer whether or not the email exists, so this cannot be used to find who has an account.
   if (!dup.rows.length) {
     const { rows } = await q("insert into users (email, name, role, password_hash, must_change_password, active, approval) values ($1, $2, 'contributor', $3, false, false, 'pending') returning id", [email, name, await hashPassword(password)]);

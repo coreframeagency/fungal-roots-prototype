@@ -9,63 +9,65 @@
   FR.footer = () => `<footer class="ft"><div class="wrap"><div class="cols">
     <div><img src="img/logo-ivory.png" alt="Fungal Roots Sri Lanka" width="160" height="120" style="height:120px;width:auto;margin-bottom:16px"><p style="max-width:34ch;font-size:15px">A shared field record of the fungi of Sri Lanka, built by the people who find them.</p>${FR.site.contact ? `<p style="margin-top:16px"><a class="ft-mail" href="mailto:${esc(FR.site.contact)}">${ic('mail')}${esc(FR.site.contact)}</a></p>` : ''}</div>
     <div><h4>Explore</h4><a href="#explore">Sightings map</a><a href="#species">Species library</a><a href="#stories">Stories</a><a href="#compare">Compare districts</a></div>
-    <div><h4>Take part</h4><a href="#record">Record a find</a>${FR.me ? `<a href="#mine">My finds</a><a href="#profile">Profile</a>` : `<a href="#signin">Sign in</a>`}</div>
+    <div><h4>Take part</h4><a href="#record">Record a find</a>${FR.me ? `<a href="#mine">My finds</a><a href="#profile">Profile</a>` : `<a href="#signin">Sign in</a>${FR.site.signupMode === 'open' ? '<a href="#signup">Create an account</a>' : ''}`}</div>
     <div><h4>Fungal Roots</h4><a href="#about">About</a><a href="#page-privacy">Privacy policy</a><a href="#page-terms">Terms of use</a><a href="#page-delete-account">Delete your account</a></div>
   </div><div class="disc"><span>Sightings are recorded by contributors and checked by the review team. Never eat a wild mushroom based on a photo or an AI suggestion.</span><span>District boundaries: geoBoundaries (CC BY 4.0). © ${new Date().getFullYear()} Fungal Roots Sri Lanka.</span></div></div></footer>`;
 
   /* ---------------- HOME ---------------- */
   V.home = (app) => {
-    const all = FR.allObs(); const dists = new Set(all.map(o => o.district)); const ver = all.filter(o => o.status === 'verified').length;
+    const all = FR.allObs();
     const latest = all.slice(0, 10);
     const st = FR.allStories().slice(0, 3);
+    const joinBtn = FR.me ? `<a class="btn btn-ochre" href="#record">${ic('plus', 2)}Record a find</a>` : (FR.site.signupMode === 'closed' ? `<a class="btn btn-ochre" href="#signin">${ic('user', 2)}Sign in</a>` : `<a class="btn btn-ochre" href="#signup">${ic('user', 2)}Join Fungal Roots</a>`);
     app.innerHTML = `
     <section class="hero" id="hero">${FR.bannerHTML()}
       <picture><img src="img/hero-final.webp" alt="Fungal Roots Sri Lanka logo over moss-covered rocks" fetchpriority="high"></picture>
-      
-      <div class="hero-ui">
+      <div class="hero-ui solo">
         <div class="hero-card glass-d fade-in">
           <h1>Record and map the fungi of Sri Lanka</h1>
-          <p>Photograph a find, pin where it grows, and the Fungal Roots team confirms what it is.</p>
-          <div class="row"><a class="btn btn-ochre" href="#record">${ic('plus', 2)}Record a find</a><a class="btn btn-glass" href="#explore">${ic('map')}Explore the map</a></div>
+          <p>A community of mycologists, naturalists and citizen scientists documenting the island’s funga, one photographed find at a time.</p>
+          <div class="row">${joinBtn}<a class="btn btn-glass" href="#explore">${ic('map')}Explore the map</a></div>
         </div>
-        <a class="hero-map glass-d fade-in" href="#explore" aria-label="Open the sightings map">
-          <div class="row"><b style="font-family:var(--serif);font-weight:450;font-size:19px">Sightings across Sri Lanka</b></div>
-          <div class="fig" id="heroMap"></div>
-          <div class="row small" style="color:rgba(255,255,255,.8)"><span class="num">${all.length} sightings · ${dists.size} districts</span></div>
-        </a>
       </div>
       <div class="scrollcue" aria-hidden="true"></div>
-      ${FR.seam('transparent', 'var(--ivory)', false, true)}
+      ${FR.seam('transparent', 'var(--forest)', false, true)}
     </section>
+
+    <section class="band on-dark lmband" aria-labelledby="lmH"><div class="wrap lmgrid">
+      <div class="lmtext">
+        <h2 id="lmH">Every find, on one living map</h2>
+        <p class="lmlede">Each point is a record from the community. Threads link finds that grew near each other, the way mycelium links a forest floor.</p>
+        <dl class="lmstats"><div><dt>Records</dt><dd class="num" data-to="0" id="lmN">0</dd></div><div><dt>Districts</dt><dd class="num"><span data-to="0" id="lmD">0</span><small>/25</small></dd></div><div><dt>Expert verified</dt><dd class="num"><span data-to="0" id="lmV">0</span><small>%</small></dd></div></dl>
+        <div class="lmcap" id="lmCap" aria-live="polite"></div>
+        <div class="row" style="gap:8px;margin-top:24px"><a class="btn btn-glass" href="#explore">${ic('map')}Open the full map</a><a class="btn btn-glass" href="#compare">${ic('chart')}Compare districts</a></div>
+      </div>
+      <div class="lmmap" id="lmMap"></div>
+    </div></section>
+    ${FR.seam('var(--ivory)', 'var(--forest)', true)}
 
     <section class="band">
       <div class="wrap">
         <div class="between" style="margin-bottom:28px"><h2>Latest sightings</h2>
         <div class="row"><div class="carousel-ctl"><button class="ibtn" id="cPrev" aria-label="Previous">${ic('cl')}</button><button class="ibtn" id="cNext" aria-label="Next">${ic('cr')}</button></div><a class="btn btn-line btn-sm" href="#explore">View all</a></div></div>
       </div>
-      <div class="scroll-x" id="finds" style="padding:0 max(4vw,18px)">${latest.map(FR.findCard).join('')}</div>
+      ${latest.length ? `<div class="scroll-x" id="finds" style="padding:0 max(4vw,18px)">${latest.map(FR.findCard).join('')}</div>` : `<div class="wrap"><div class="empty" style="padding:40px">${ic('mush')}<b>No sightings yet</b>The first records will appear here.</div></div>`}
     </section>
+
+    <section class="band tight kingdoms" aria-labelledby="kgH"><div class="wrap">
+      <p class="kg-k" id="kgH">Three kingdoms. One interconnected world.</p>
+      <p class="kg-w" aria-label="Flora, fauna, funga"><span>Flora.</span> <span>Fauna.</span> <span class="fg">Funga.<svg viewBox="0 0 300 40" preserveAspectRatio="none" aria-hidden="true"><path d="M4 26 C 40 10, 70 36, 104 22 S 168 8, 196 24 S 262 34, 296 16"/><path class="br" d="M104 22 C 112 32, 122 34, 132 38"/><path class="br" d="M196 24 C 204 12, 214 8, 226 6"/></svg></span></p>
+      <div class="kg-row"><p class="kg-m">Sri Lanka’s flora and fauna are well studied. Its funga remains largely underexplored and underrepresented in conservation. Fungal Roots exists to change that: to explore, document, understand and conserve the island’s fungal biodiversity.</p>
+      <a class="btn btn-line" href="#about">${ic('info')}About Fungal Roots</a></div>
+    </div></section>
 
     <section class="band tight"><div class="wrap">
       <h2 style="margin-bottom:28px">How to record a find</h2>
       <div class="bento">
         <div class="tile t-a"><div class="ph"><img src="img/hands.jpg" alt="Hands holding wild mushrooms" loading="lazy"></div><div class="txt glass-d"><span class="step">One</span><h3>Photograph it</h3><p>Top, underside, habitat.</p></div></div>
-        <div class="tile t-b" style="background:var(--forest)"><div class="fig" id="howMap" style="position:absolute;inset:0"></div><div class="txt glass-d"><span class="step">Two</span><h3>Pin where it grows</h3><p>GPS or a manual pin. Hide exact spots if sensitive.</p></div></div>
-        <div class="tile t-c"><div class="ph"><img src="img/gills-v.jpg" alt="Close-up of mushroom gills" loading="lazy"></div><div class="txt glass-d"><span class="step">Three</span><h3>Get it confirmed</h3><p>AI suggests. Experts verify.</p></div></div>
+        <div class="tile t-b" style="background:var(--forest)"><div class="fig" id="howMap" style="position:absolute;inset:0"></div><div class="txt glass-d"><span class="step">Two</span><h3>Pin where it grows</h3><p>GPS or a manual pin. Public maps show about 5 km.</p></div></div>
+        <div class="tile t-c"><div class="ph"><img src="img/gills-v.jpg" alt="Close-up of mushroom gills" loading="lazy"></div><div class="txt glass-d"><span class="step">Three</span><h3>Get it confirmed</h3><p>The review team checks every record.</p></div></div>
       </div>
     </div></section>
-
-    <div style="height:clamp(24px,4vw,56px)"></div>${FR.seam('var(--ivory)', 'var(--forest)')}
-    <section class="band on-dark grain" style="padding-top:clamp(24px,3vw,48px)"><div class="wrap mapband">
-      <div>
-        <h2>Sightings by district</h2>
-        <div class="stats"><div><b class="num">${all.length}</b><span>sightings</span></div><div><b class="num">${dists.size}<small style="font-size:.45em;opacity:.6">/25</small></b><span>districts</span></div><div><b class="num">${Math.round(ver / all.length * 100)}%</b><span>expert verified</span></div></div>
-        
-        <div class="row"><a class="btn btn-glass" href="#explore">${ic('map')}Open the map</a><a class="btn btn-glass" href="#species">${ic('mush')}Species library</a></div>
-      </div>
-      <div class="fig" id="bandMap"></div>
-    </div></section>
-    ${FR.seam('var(--ivory)', 'var(--forest)', true)}
 
     ${st.length ? `<section class="band"><div class="wrap">
       <div class="between" style="margin-bottom:28px"><h2>Stories</h2><a class="btn btn-line btn-sm" href="#stories">All stories ${ic('ar')}</a></div>
@@ -75,17 +77,25 @@
       </div>
     </div></section>` : ''}
 
-    <section class="band tight"><div class="wrap"><div class="warn" style="padding:22px 24px">${ic('alert', 1.8)}<div><b style="font-size:18px;display:block;margin-bottom:4px">Look, photograph, never taste.</b>Photo identification, AI or expert, cannot tell you a wild mushroom is safe to eat.</div></div></div></section>
+    <section class="band tight"><div class="wrap"><div class="warn" style="padding:22px 24px">${ic('alert', 1.8)}<div><b style="font-size:18px;display:block;margin-bottom:4px">Look, photograph, never taste</b>Photo identification, AI or expert, cannot tell you a wild mushroom is safe to eat.</div></div></div></section>
     ${FR.seam('var(--ivory)', '#0a1d13')}${FR.footer()}`;
     FR.seamWatch(app);
     FR.heroEl = $('#hero');
-    FR.svgMap($('#heroMap'), { obs: all, theme: 'dark', pad: 4 });
-    FR.svgMap($('#bandMap'), { obs: all, theme: 'dark', counts: count(all, 'district') });
+    // living map: numbers count up as the map draws; the caption follows the highlighted find
+    const capOf = (o, k, n) => { const ph = FR.photos(o)[0]; return `<a class="lmc" href="#obs-${esc(o.id)}"><span class="lmc-ph">${ph ? `<img src="${esc(ph.src)}" alt="" loading="lazy">` : ''}</span><span class="lmc-t"><span class="lmc-k">Latest find ${k + 1} of ${n}</span><b class="tx">${esc(FR.idName(o))}</b><span>${esc([o.place, o.district].filter(Boolean).join(', '))}</span><span class="lmc-m">${FR.fmtD(o.date)} · ${esc((FR.STATUS[o.status] || FR.STATUS.review).t)}</span></span></a><div class="lmc-dots" role="tablist" aria-label="Latest finds">${Array.from({ length: n }, (_, i) => `<button role="tab" aria-selected="${i === k}" aria-label="Find ${i + 1}" data-k="${i}"></button>`).join('')}</div>`; };
+    const lm = FR.livingMap($('#lmMap'), all, { onFocus: (o, k, n) => { const c = $('#lmCap'); if (!c) return; c.classList.remove('in'); c.innerHTML = capOf(o, k, n); void c.offsetWidth; c.classList.add('in'); } });
+    $('#lmCap').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) { e.preventDefault(); $('#lmMap').focusAt(+b.dataset.k); setTimeout(() => $('#lmMap').resume(), 8000); } });
+    const tween = (el, to) => { if (!el) return; const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches; if (reduce) { el.textContent = to; return; } const t0 = performance.now(), D = 1400; const f = t => { const k = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - k, 3); el.textContent = Math.round(to * e).toLocaleString('en-GB'); if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); };
+    const stats = () => { tween($('#lmN'), lm.total); tween($('#lmD'), lm.districts); tween($('#lmV'), lm.total ? Math.round(lm.verified / lm.total * 100) : 0); };
+    if ('IntersectionObserver' in window) { const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { stats(); io.disconnect(); } }, { threshold: .35 }); io.observe($('.lmstats')); FR.cleanup.push(() => io.disconnect()); } else stats();
+    // the thread under "Funga." draws once when it comes into view
+    const fg = $('.kingdoms .fg'); if (fg && 'IntersectionObserver' in window) { const io2 = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { fg.classList.add('on'); io2.disconnect(); } }, { threshold: .6 }); io2.observe(fg); FR.cleanup.push(() => io2.disconnect()); } else if (fg) fg.classList.add('on');
     FR.svgMap($('#howMap'), { obs: [], pins: false, theme: 'dark', focus: [7.3, 80.64], focusSpan: 60, point: [7.3, 80.64] });
-    const sc = $('#finds'); const step = () => (sc.firstElementChild ? sc.firstElementChild.offsetWidth + 16 : 300);
-    $('#cPrev').onclick = () => sc.scrollBy({ left: -step(), behavior: 'smooth' });
-    $('#cNext').onclick = () => sc.scrollBy({ left: step(), behavior: 'smooth' });
-    sc.addEventListener('keydown', e => { if (e.key === 'ArrowRight') $('#cNext').click(); if (e.key === 'ArrowLeft') $('#cPrev').click(); });
+    const sc = $('#finds');
+    if (sc) { const step = () => (sc.firstElementChild ? sc.firstElementChild.offsetWidth + 16 : 300);
+      $('#cPrev').onclick = () => sc.scrollBy({ left: -step(), behavior: 'smooth' });
+      $('#cNext').onclick = () => sc.scrollBy({ left: step(), behavior: 'smooth' });
+      sc.addEventListener('keydown', e => { if (e.key === 'ArrowRight') $('#cNext').click(); if (e.key === 'ArrowLeft') $('#cPrev').click(); }); }
   };
   function count(list, k) { const c = {}; list.forEach(o => c[o[k]] = (c[o[k]] || 0) + 1); return c; }
   FR.count = count;
@@ -541,31 +551,60 @@
   };
 
   /* ---------------- ABOUT ---------------- */
+  FR.kingdomsHTML = (P, cls) => `<div class="kingdoms ${cls || ''}"><p class="kg-k">${esc(P.kingdoms)}</p><p class="kg-w" aria-label="${esc(P.words.join(', '))}">${P.words.map((w, i) => i === P.words.length - 1 ? `<span class="fg">${esc(w)}.<svg viewBox="0 0 300 40" preserveAspectRatio="none" aria-hidden="true"><path d="M4 26 C 40 10, 70 36, 104 22 S 168 8, 196 24 S 262 34, 296 16"/><path class="br" d="M104 22 C 112 32, 122 34, 132 38"/><path class="br" d="M196 24 C 204 12, 214 8, 226 6"/></svg></span>` : `<span>${esc(w)}.</span> `).join('')}</p></div>`;
+  FR.aboutData = null;
   V.about = async (app) => {
     FR.title = 'About';
-    let pg = null; try { pg = await FR.getContent('about'); } catch (e) { }
+    if (!FR.aboutData) { try { FR.aboutData = await (await fetch('data/about.json')).json(); } catch (e) { } }
     if (location.hash.slice(1) !== 'about') return;
-    pg = pg || { title: 'About Fungal Roots', dek: 'A shared record of where fungi grow in Sri Lanka.', blocks: [] };
-    app.innerHTML = `<section class="art-hero" id="hero"><img src="${esc(pg.cover || 'img/land-knuckles.jpg')}" alt="Forested peaks of the Knuckles range"><div class="in"><h1>${esc(pg.title)}</h1>${pg.dek ? `<p class="dek">${esc(pg.dek)}</p>` : ''}</div></section>
-    <section class="band grain paper"><div class="wrap"><div class="prose about-body">${FR.renderBlocks(FR.storyBlocks(pg))}${FR.st.role === 'staff' ? `<p style="margin-top:24px"><a class="btn btn-line btn-sm" href="#cmse-about">${ic('edit')}Edit this page</a></p>` : ''}</div></div></section>
-    <section class="band tight"><div class="wrap">
+    const A = FR.aboutData; if (!A) { app.innerHTML = `<section class="page-top"><div class="wrap"><div class="empty">${ic('info')}<b>Could not load this page</b>Check your connection and try again.</div></div></section>`; return; }
+    const join = FR.me ? `<a class="btn btn-ochre" href="#record">${ic('plus', 2)}Record a find</a>` : FR.site.signupMode === 'closed' ? '' : `<a class="btn btn-ochre" href="#signup">${ic('user', 2)}Join Fungal Roots</a>`;
+    app.innerHTML = `<section class="art-hero ab-hero" id="hero"><img src="img/land-knuckles.jpg" alt="Forested peaks of the Knuckles range"><div class="in"><h1>${esc(A.title).replace(' – ', '&nbsp;– ')}</h1><p class="dek ab-tag">${A.tagline.map(esc).join('<br>')}</p></div></section>
+
+    <section class="band grain paper"><div class="wrap ab-split">
+      <div><h2>${esc(A.about.heading)}</h2><p class="ab-lead">${esc(A.about.lead)}</p>${A.about.body.map(t => `<p>${esc(t)}</p>`).join('')}</div>
+      <figure class="ab-fig"><img src="img/hands.jpg" alt="Hands holding wild mushrooms found on a walk" loading="lazy"><figcaption>Every record starts with someone who stopped to look</figcaption></figure>
+    </div></section>
+
+    <section class="band tight"><div class="wrap ab-story">
+      <div class="ab-head"><h2>${esc(A.story.heading)}</h2><p class="ab-kick">${esc(A.story.kicker)}</p></div>
+      <div class="ab-cols">${A.story.body.map(t => `<p>${esc(t)}</p>`).join('')}</div>
+      <blockquote class="ab-quote">${esc(A.story.quote)}</blockquote>
+    </div></section>
+
+    <section class="band grain paper"><div class="wrap">
+      <h2>${esc(A.mission.heading)}</h2>
+      <p class="ab-statement">${esc(A.mission.statement)}</p>
+      <ol class="ab-mission">${A.mission.items.map((t, i) => `<li><span class="num">${String(i + 1).padStart(2, '0')}</span><p>${esc(t)}</p></li>`).join('')}</ol>
+    </div></section>
+
+    <section class="ab-vision on-dark"><img src="img/aerial-forest.jpg" alt="" loading="lazy"><div class="wrap"><h2>${esc(A.vision.heading)}</h2><p class="ab-statement">${esc(A.vision.statement)}</p><p class="ab-vbody">${esc(A.vision.body)}</p></div></section>
+
+    <section class="band"><div class="wrap">
+      <h2 style="margin-bottom:32px">${esc(A.values.heading)}</h2>
+      <div class="ab-values">${A.values.items.map(v => `<div class="ab-v"><span class="num">${esc(v.n)}</span><h3>${esc(v.t)}</h3><p>${esc(v.d)}</p></div>`).join('')}</div>
+    </div></section>
+
+    <section class="band tight grain paper"><div class="wrap">
       <h2 style="margin-bottom:24px">How a record travels</h2>
       <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
         ${[['camera', 'Recorded', 'Photos, location and habitat from the field.'], ['spark', 'AI suggestion', 'A provisional match with reasons and uncertainty.'], ['shield', 'Expert review', 'Confirmed, corrected or sent back for more photos.'], ['chart', 'Shared knowledge', 'Verified records feed the library, map and reports.']].map((x, i) => `<div class="kpi"><span style="display:flex;gap:8px;align-items:center;color:var(--moss)">${ic(x[0])}Step ${i + 1}</span><b style="font-size:28px;margin:8px 0 6px">${x[1]}</b><span>${x[2]}</span></div>`).join('')}
       </div>
     </div></section>
-    <section class="band tight"><div class="wrap"><div class="bento">
-      <div class="tile t-a"><div class="ph"><img src="img/rainforest.jpg" alt="" loading="lazy"></div><div class="txt glass-d"><h3>Record finds</h3><p>Anyone with a phone can contribute.</p></div></div>
-      <div class="tile t-b"><div class="ph"><img src="img/forest-steps.jpg" alt="" loading="lazy"></div><div class="txt glass-d"><h3>Join fieldwork</h3><p>Walks and surveys run by the Fungal Roots team.</p></div></div>
-      <div class="tile t-c"><div class="ph"><img src="img/spore-print.jpg" alt="" loading="lazy"></div><div class="txt glass-d"><h3>Share expertise</h3><p>Help review and teach.</p></div></div>
-    </div></div></section>
     <section class="band on-dark"><div class="wrap" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:28px">
       ${[['eyeoff', 'Sensitive places stay hidden', 'Contributors can hide exact coordinates. The public sees an approximate pin; researchers keep the precise point.'], ['spark', 'AI is never the final word', 'AI suggestions are labelled and kept apart from expert-verified identifications, in every view and report.'], ['alert', 'No food advice', 'Nothing on this platform says a wild mushroom is safe to eat.']].map(x => `<div><span style="color:var(--ochre-2)">${ic(x[0])}</span><h3 style="margin:12px 0 8px">${x[1]}</h3><p class="small">${x[2]}</p></div>`).join('').replace(/<svg /g, '<svg style="width:28px;height:28px" ')}
     </div></section>
-    <section class="band tight"><div class="wrap"><div class="between"><div><h2>Team</h2><p class="small" style="margin-top:8px">Team profiles will be added when Fungal Roots supplies them. No names are invented here.</p></div><a class="btn btn-ochre" href="#record">${ic('plus', 2)}Record a find</a></div></div></section>
+
+    <section class="band ab-purpose"><div class="wrap">
+      <h2>${esc(A.purpose.heading)}</h2>
+      <div class="ab-cols two">${A.purpose.body.map(t => `<p>${esc(t)}</p>`).join('')}</div>
+      ${FR.kingdomsHTML(A.purpose)}
+      <p class="ab-close">${esc(A.purpose.close)}</p>
+      <div class="row" style="justify-content:center;gap:8px;margin-top:24px">${join}<a class="btn btn-line" href="#explore">${ic('map')}Explore the map</a></div>
+    </div></section>
     ${FR.footer()}`;
     FR.heroEl = $('#hero');
-    app.querySelector('.band.grain .wrap').style.cssText += ';' + (matchMedia('(max-width:860px)').matches ? 'grid-template-columns:1fr' : '');
+    const fg = $('.ab-purpose .fg'); if (fg && 'IntersectionObserver' in window) { const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { fg.classList.add('on'); io.disconnect(); } }, { threshold: .6 }); io.observe(fg); FR.cleanup.push(() => io.disconnect()); } else if (fg) fg.classList.add('on');
   };
 
   /* ---------------- BRAND ---------------- */

@@ -319,7 +319,7 @@
         let st; try { st = (await FR.api('/admin/settings')).settings; } catch (x) { body().innerHTML = `<div class="empty"><b>Could not load</b>${esc(x.message)}</div>`; return; }
         body().innerHTML = `<div class="setg">
           <div class="panel"><h3>Sign-up</h3>
-            <button class="switch-row" role="switch" aria-checked="${!!st.signup}" id="sSign"><span style="display:flex;gap:12px;align-items:center">${ic('users')}<span class="t"><b>Let people request an account</b><span>Adds “Request an account” to the sign-in page. Each request waits for your approval under Requests.</span></span></span><span class="light-sw"><span class="sw" style="${st.signup ? 'background:var(--forest)' : ''}"></span></span></button></div>
+            <div class="field" id="sMode" role="radiogroup" aria-label="Who can join"><span class="lab">Who can create an account</span>${[['open', 'Anyone', 'People sign up on the site and can record straight away. Their finds still go through review.'], ['approval', 'Anyone, after approval', 'People request an account; an admin approves each one under Requests.'], ['closed', 'Only people we add', 'Logins come from New login, invite links or CSV import.']].map(m => `<label class="radio-row"><input type="radio" name="smode" value="${m[0]}"${(st.signupMode || (st.signup ? 'open' : 'closed')) === m[0] ? ' checked' : ''}><span><b>${m[1]}</b><small>${m[2]}</small></span></label>`).join('')}</div></div>
           <div class="panel"><h3>Announcement</h3><p class="small" style="margin:0 0 10px">Shown as a small dismissible note on the home page. Leave empty for none.</p>
             <div class="field"><label for="sBan">Text</label><input class="input" id="sBan" maxlength="160" value="${esc(st.banner)}" placeholder="e.g. Survey week: 12 to 19 January"></div></div>
           <div class="panel"><h3>Security</h3><button class="switch-row" role="switch" aria-checked="${!!st.require2faStaff}" id="s2f" style="border-top:0"><span style="display:flex;gap:12px;align-items:center">${ic('lock')}<span class="t"><b>Require two-step sign-in for staff</b><span>Reviewers and admins must set up an authenticator app before they can open staff pages. Turn it on for your own login first.</span></span></span><span class="sw"></span></button></div>
@@ -329,10 +329,10 @@
             <div class="field"><label for="sMon">Whole site, per month</label><input class="input" id="sMon" type="number" min="0" max="100000" value="${st.aiMonthlyTotal}"></div></div>
           <div class="row" style="justify-content:flex-end"><span class="small" id="sMsg" role="status" style="flex:1;color:var(--muted)"></span><button class="btn btn-forest" id="sSave">Save settings</button></div></div>`;
         let req2 = !!st.require2faStaff; $('#s2f').onclick = e => { req2 = !req2; e.currentTarget.setAttribute('aria-checked', req2); };
-        let signup = !!st.signup; $('#sSign').onclick = e => { signup = !signup; e.currentTarget.setAttribute('aria-checked', signup); e.currentTarget.querySelector('.sw').style.background = signup ? 'var(--forest)' : ''; };
+        const modeNow = () => (document.querySelector('input[name=smode]:checked') || {}).value || 'open';
         $('#sSave').onclick = async () => {
           const btn = $('#sSave'); btn.disabled = true;
-          try { const r = await FR.api('/admin/settings', { method: 'PUT', body: { signup, require2faStaff: req2, banner: $('#sBan').value, contactEmail: $('#sMail').value.trim(), aiDailyPerUser: +$('#sDay').value, aiMonthlyTotal: +$('#sMon').value } }); FR.site.signup = r.settings.signup; FR.site.banner = r.settings.banner; $('#sMsg').textContent = 'Saved.'; FR.toast('Settings saved', 'check'); }
+          try { const r = await FR.api('/admin/settings', { method: 'PUT', body: { signupMode: modeNow(), require2faStaff: req2, banner: $('#sBan').value, contactEmail: $('#sMail').value.trim(), aiDailyPerUser: +$('#sDay').value, aiMonthlyTotal: +$('#sMon').value } }); FR.site.signup = r.settings.signup; FR.site.signupMode = r.settings.signupMode || (r.settings.signup ? 'open' : 'closed'); FR.site.banner = r.settings.banner; $('#sMsg').textContent = 'Saved.'; FR.toast('Settings saved', 'check'); }
           catch (x) { $('#sMsg').textContent = x.message; $('#sMsg').style.color = 'var(--rust)'; }
           btn.disabled = false;
         };

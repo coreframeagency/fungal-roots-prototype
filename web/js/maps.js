@@ -73,6 +73,62 @@
     return svg;
   };
 
+  /* ---------- Living map (home page) ----------
+     Districts fill by record count, finds drop in date order, and threads grow from each find to its nearest
+     earlier neighbour, the way mycelium links a forest floor. Runs once when scrolled into view; with reduced
+     motion it shows the finished state. After that, the latest finds take turns in the caption. */
+  FR.livingMap = (el, obs, o) => {
+    o = Object.assign({ onFocus: null }, o || {});
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const list = obs.filter(x => x.status !== 'rejected').slice().sort((a, b) => a.date.localeCompare(b.date));
+    const counts = {}; list.forEach(x => { if (x.district) counts[x.district] = (counts[x.district] || 0) + 1; });
+    const max = Math.max(1, ...Object.values(counts));
+    const ramp = t => { const a = [35, 73, 58], b = [139, 154, 69], c = [231, 173, 75]; const m = (u, v, k) => Math.round(u + (v - u) * k); const [x, y, k] = t < .5 ? [a, b, t * 2] : [b, c, (t - .5) * 2]; return `rgb(${m(x[0], y[0], k)},${m(x[1], y[1], k)},${m(x[2], y[2], k)})`; };
+    const pad = 6, vb = [-pad, -pad, VBW + pad * 2, VBH + pad * 2], r = vb[2] / 120;
+    const pts = list.map(x => { const ll = FR.mapLL(x); const [X, Y] = px(ll[1], ll[0]); return { x: X, y: Y, o: x }; });
+    // nearest earlier find: a growing network rather than a line zig-zagging across the island
+    const threads = [];
+    pts.forEach((p, i) => { let best = null, bd = 1e9; for (let j = 0; j < i; j++) { const q = pts[j], d = (q.x - p.x) ** 2 + (q.y - p.y) ** 2; if (d < bd && d > .5) { bd = d; best = q; } } if (best && bd < 120 * 120) threads.push({ a: best, b: p, i }); });
+    const bend = (a, b) => { const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, dx = b.x - a.x, dy = b.y - a.y, k = .18; return `M${a.x.toFixed(1)},${a.y.toFixed(1)} Q${(mx - dy * k).toFixed(1)},${(my + dx * k).toFixed(1)} ${b.x.toFixed(1)},${b.y.toFixed(1)}`; };
+    const order = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
+    const paths = FR.districtPaths().map(p => { const c = counts[p.name] || 0; return `<path class="ld" data-n="${FR.esc(p.name)}" d="${p.d}" style="--to:${c ? ramp(c / max) : '#23493a'};--d:${c ? order.indexOf(p.name) * 70 : 0}ms"><title>${FR.esc(p.name)}: ${c} record${c === 1 ? '' : 's'}</title></path>`; }).join('');
+    const step = list.length ? Math.min(90, 2400 / list.length) : 0;
+    const th = threads.map(t => `<path class="lt" d="${bend(t.a, t.b)}" style="--d:${Math.round(600 + t.i * step)}ms"/>`).join('');
+    const pins = pts.map((p, i) => `<g class="lp${p.o.status === 'verified' ? ' v' : ''}" data-i="${i}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})" style="--d:${Math.round(500 + i * step)}ms"><circle class="lr" r="${(r * 1.7).toFixed(2)}"/><circle class="lc" r="${(r * 1.05).toFixed(2)}"/></g>`).join('');
+    el.innerHTML = `<svg class="livemap" viewBox="${vb.join(' ')}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Map of Sri Lanka: ${list.length} records in ${Object.keys(counts).length} districts">
+      <g class="lds">${paths}</g><g class="lts" style="--w:${(r * .32).toFixed(2)}">${th}</g><g class="lps">${pins}</g>
+      <g class="lhl" opacity="0"><circle class="lh1" r="${(r * 6).toFixed(2)}"/><circle class="lh2" r="${(r * 1.6).toFixed(2)}"/></g></svg>`;
+    const svg = el.firstElementChild;
+    // thread lengths for the drawing animation
+    svg.querySelectorAll('.lt').forEach(pth => { const L = pth.getTotalLength(); pth.style.strokeDasharray = L; pth.style.strokeDashoffset = reduce ? 0 : L; });
+    const hl = svg.querySelector('.lhl');
+    let cyc = null, at = -1;
+    const recent = pts.slice(-6).reverse();
+    const focus = k => {
+      const p = recent[k]; if (!p) return;
+      hl.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`); hl.setAttribute('opacity', '1');
+      hl.classList.remove('go'); void hl.getBoundingClientRect(); hl.classList.add('go');
+      svg.querySelectorAll('.ld.on').forEach(d => d.classList.remove('on'));
+      const d = svg.querySelector(`.ld[data-n="${CSS.escape(p.o.district || '')}"]`); if (d) d.classList.add('on');
+      if (o.onFocus) o.onFocus(p.o, k, recent.length);
+    };
+    const run = () => { if (cyc || !recent.length || reduce) return; at = (at + 1) % recent.length; focus(at); cyc = setInterval(() => { if (document.hidden) return; at = (at + 1) % recent.length; focus(at); }, 4200); };
+    const stop = () => { clearInterval(cyc); cyc = null; };
+    const start = () => { if (recent.length && o.onFocus) o.onFocus(recent[0].o, 0, recent.length); svg.classList.add('on'); svg.querySelectorAll('.lt').forEach(pth => { pth.style.strokeDashoffset = 0; }); setTimeout(run, reduce ? 0 : 500 + list.length * step + 900); };
+    if (reduce) { svg.classList.add('on', 'still'); if (recent.length) focus(0); }
+    else if ('IntersectionObserver' in window) {
+      let started = false;
+      const io = new IntersectionObserver(es => es.forEach(e => {
+        if (e.isIntersecting && !started) { started = true; start(); }
+        else if (started) { if (e.isIntersecting) run(); else stop(); }
+      }), { threshold: .35 });
+      io.observe(el); FR.cleanup.push(() => { io.disconnect(); stop(); });
+    } else start();
+    el.focusAt = k => { stop(); at = k; focus(k); };
+    el.resume = run;
+    return { counts, total: list.length, districts: Object.keys(counts).length, verified: list.filter(x => x.status === 'verified').length, recent: recent.map(p => p.o) };
+  };
+
   /* ---------- MapLibre ---------- */
   FR.glOK = () => { try { if (!window.maplibregl) return false; const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; } };
   const THEMES = {

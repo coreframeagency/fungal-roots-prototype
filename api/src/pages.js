@@ -1,6 +1,22 @@
 // Plain server-rendered copies of the site pages. App stores and search engines read these without running the app.
 import { q } from './db.js';
 import { getSettings } from './settings.js';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+
+const ABOUT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'web', 'data', 'about.json');
+// The About page text lives in web/data/about.json, shared with the designed About screen.
+function aboutBlocks() {
+  const A = JSON.parse(readFileSync(ABOUT, 'utf8'));
+  const b = [{ t: 'p', text: A.tagline.join(' ') }, { t: 'h', text: A.about.heading }, { t: 'p', text: A.about.lead }, ...A.about.body.map(text => ({ t: 'p', text })),
+    { t: 'h', text: A.story.heading }, ...A.story.body.map(text => ({ t: 'p', text })), { t: 'quote', text: A.story.quote },
+    { t: 'h', text: A.mission.heading }, { t: 'p', text: A.mission.statement }, { t: 'p', text: A.mission.items.map(x => '• ' + x).join('\n') },
+    { t: 'h', text: A.vision.heading }, { t: 'p', text: A.vision.statement }, { t: 'p', text: A.vision.body },
+    { t: 'h', text: A.values.heading }, ...A.values.items.map(v => ({ t: 'p', text: `${v.n}. ${v.t}: ${v.d}` })),
+    { t: 'h', text: A.purpose.heading }, ...A.purpose.body.map(text => ({ t: 'p', text })), { t: 'callout', text: `${A.purpose.kingdoms} ${A.purpose.words.join('. ')}. ${A.purpose.close}` }];
+  return { title: A.title, dek: A.tagline.join(' '), blocks: b };
+}
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const para = t => esc(t).replace(/\n/g, '<br>');
@@ -16,7 +32,7 @@ export function mountPages(app) {
   app.get(Object.keys(paths), async (req, res, next) => {
     try {
       const id = paths[req.path];
-      const r = (await q("select * from content where id = $1 and status = 'published'", [id])).rows[0];
+      let r = id === 'about' ? { ...aboutBlocks(), updated_at: new Date() } : (await q("select * from content where id = $1 and status = 'published'", [id])).rows[0];
       if (!r) return next();
       const st = await getSettings();
       const contact = st.contactEmail || 'the Fungal Roots team';
