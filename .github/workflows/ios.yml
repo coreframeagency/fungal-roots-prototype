@@ -31,6 +31,7 @@ jobs:
       - run: npx cap sync ios
       - name: Build for the iPhone simulator (no signing)
         run: |
+          set -o pipefail
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -40
