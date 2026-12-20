@@ -88,7 +88,7 @@
           ${FR.me && data.handle ? `<p class="small">Shown on <a href="#recorder-${esc(data.handle)}">your public page</a>${FR.prefs && FR.prefs.showName === false ? ' when you show your name on records (Profile)' : ''}.</p>` : ''}</div>` : ''}
       </div></section>
       <section class="band tight fc-binder"><div class="wrap">
-        <div class="fc-filter" role="tablist" aria-label="Show">${[['all', 'All'], ['got', 'Collected'], ['missing', 'Still to find']].map((f, i) => `<button type="button" role="tab" aria-selected="${!i}" data-f="${f[0]}">${f[1]}</button>`).join('')}</div>
+        <div class="fc-filter" role="tablist" aria-label="Show">${[['all', 'All'], ['got', 'Collected'], ['missing', 'Yet to find']].map((f, i) => `<button type="button" role="tab" aria-selected="${!i}" data-f="${f[0]}">${f[1]}</button>`).join('')}</div>
         <div id="fcGroups">${groups.map(gname => `<div class="fc-group" data-g="${esc(gname)}"><h3>${esc(grp({ group: gname })[2])}</h3><div class="fc-grid">${keys.filter(k => (FR.SPECIES[k].group || 'Other') === gname).map(k => `<div class="fc-slot" data-has="${cardOf(k) ? 1 : 0}">${FR.cardHTML(k, cardOf(k))}</div>`).join('')}</div></div>`).join('')}</div>
         ${got ? '' : `<div class="empty" style="margin-top:24px">${ic('camera')}<b>Your first card is one find away</b>Record a fungus. When a reviewer verifies it, its card lands here. <a href="#record">Record a find</a></div>`}
       </div></section>${FR.footer()}`;

@@ -24,7 +24,7 @@
     buttons: { vb: '0 0 100 60', st: '<path class="stm" d="M30 60 L31 44 L37 44 L38 60Z"/><path class="stm" d="M61 60 L62 48 L66 48 L67 60Z"/>', cp: '<path class="cap" d="M20 46 C20 22 48 22 48 46 Q34 42 20 46Z"/><path class="cap lt" d="M55 50 C55 34 73 34 73 50 Q64 47 55 50Z"/>' },
     cup: { vb: '0 0 100 80', st: '<path class="stm" d="M47 80 L48 58 L52 58 L53 80Z"/>', cp: '<path class="cap rust" d="M26 30 Q34 62 50 60 Q66 62 74 30 Q50 40 26 30Z"/><path class="cup-in" d="M26 30 Q50 22 74 30 Q50 40 26 30Z"/>' }
   };
-  const FLOOR = [['cup', 3, 44, 0], ['parasol', 9, 132, 1], ['buttons', 16, 34, 0], ['dome', 26, 70, 1], ['cluster', 37, 92, 0], ['termite', 50, 118, 1], ['dome', 61, 52, 0], ['parasol', 71, 104, 1], ['cluster', 81, 80, 0], ['termite', 90, 126, 1], ['buttons', 96, 30, 0]];
+  const FLOOR = [['cup', 4, 40, 0], ['parasol', 13.2, 112, 1], ['buttons', 22.4, 32, 0], ['dome', 31.6, 64, 1], ['cluster', 40.8, 84, 0], ['termite', 50, 104, 1], ['dome', 59.2, 50, 0], ['parasol', 68.4, 96, 1], ['cluster', 77.6, 74, 0], ['termite', 86.8, 108, 1], ['buttons', 96, 30, 0]];
   FR.shroomFloor = () => {
     const xs = FLOOR.map(f => f[1] * 10);
     const thread = (a, b, k) => `<path pathLength="1" style="--d:${(k * .12).toFixed(2)}s" d="M${a} 4 C${a + 20} ${24 + (k % 3) * 8} ${b - 20} ${20 + ((k + 1) % 3) * 9} ${b} 4"/>`;

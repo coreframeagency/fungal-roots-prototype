@@ -354,7 +354,7 @@ species collected|විශේෂ එකතු කර ඇත|இனங்கள�
 Your showcase|ඔබේ ප්‍රදර්ශනය|உங்கள் காட்சிப்பெட்டி
 Showcase|ප්‍රදර්ශනය|காட்சிப்பெட்டி
 Collected|එකතු කළ|சேகரிக்கப்பட்டவை
-Still to find|තාම හොයාගන්න තියෙන|இன்னும் கண்டுபிடிக்க வேண்டியவை
+Yet to find|තවම සොයාගත යුතු|இன்னும் கண்டுபிடிக்க வேண்டியவை
 Not found yet|තාම හම්බවෙලා නෑ|இன்னும் கண்டுபிடிக்கப்படவில்லை
 New|නව|புதியது
 New card|නව කාඩ් එක|புதிய கார்டு
@@ -566,7 +566,6 @@ Every species a reviewer verifies for you becomes a card. Tap a card to turn it 
 Tap to turn it over|පෙරළන්න ටච් කරන්න|திருப்ப தொடுங்கள்
 Tap the card to turn it over|කාඩ් එක පෙරළන්න ටච් කරන්න|கார்டைத் திருப்ப தொடுங்கள்
 Not found yet|තාම හම්බවෙලා නෑ|இன்னும் கிடைக்கவில்லை
-Still to find|තාම හොයන්න තියෙන|இன்னும் தேட வேண்டியவை
 Collected|හම්බවුණ|கிடைத்தவை
 species collected|වර්ග එකතු කරලා|வகைகள் சேகரிக்கப்பட்டன
 Save draft|පස්සේ යවන්න සේව් කරන්න|பிறகு அனுப்ப சேமி

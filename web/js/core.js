@@ -349,6 +349,7 @@ window.FR = (function () {
     document.body.classList.remove('flow');
     const app = FR.$('#app');
     FR.renderNav(view);
+    app.classList.remove('vin'); void app.offsetWidth; app.classList.add('vin');
     try { FR.views[view](app, param); }
     catch (err) { console.error(err); app.innerHTML = `<div class="wrap page-top"><div class="empty">${FR.ic('alert')}<b>Something went wrong</b>This screen could not load. <a href="#home">Go home</a></div></div>`; }
     if (!FR.keepScroll) window.scrollTo(0, 0); FR.keepScroll = false;

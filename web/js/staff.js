@@ -199,7 +199,7 @@
       const stc = k => L.filter(o => o.status === k).length;
       const pct = L.length ? Math.round(ver.length / L.length * 100) : 0;
       $('#dbody').innerHTML = `
-      <h2 style="font-size:clamp(24px,2.6vw,36px);margin:4px 0 18px;max-width:30ch">${L.length ? `${pct}% of ${L.length} records are expert verified; ${gaps.length} district${gaps.length === 1 ? ' has' : 's have'} none yet.` : 'No records match these filters.'}</h2>
+      <h2 style="font-size:clamp(24px,2.6vw,36px);margin:16px 0 32px;max-width:30ch;line-height:1.15">${L.length ? `${pct}% of ${L.length} records are expert verified; ${gaps.length} district${gaps.length === 1 ? ' has' : 's have'} none yet.` : 'No records match these filters.'}</h2>
       <div class="kpis" style="margin-bottom:16px"><div class="kpi"><span>Records</span><b class="num">${L.length}</b></div><div class="kpi"><span>Expert verified</span><b class="num">${ver.length}</b><small>${pct}%</small></div><div class="kpi"><span>Not yet verified</span><b class="num">${pend.length}</b><small>${stc('ai')} AI-only · ${stc('evidence')} need photos</small></div><div class="kpi"><span>Districts covered</span><b class="num">${cov.size}<span style="font-size:.5em;opacity:.5">/25</span></b></div><div class="kpi"><span>Verified genera</span><b class="num">${new Set(ver.map(o => o.sp)).size}</b></div></div>
       <div class="dash">
         <div class="dcard e"><h3>Records over time</h3><div class="sub">Per month. AI suggestions are not counted as identifications.</div><div class="fig" id="ch1"></div><div class="lg"><span><i style="background:#1f4a35"></i>Expert verified</span><span><i style="background:repeating-linear-gradient(135deg,#e7ad4b 0 3px,#e9c98a 3px 6px)"></i>Not yet verified</span></div></div>
