@@ -492,6 +492,113 @@ test('privacy choices, data export, answering a reviewer, photos after a request
   assert.equal((await call('/api/admin/help', { token: adm9 })).json.requests.length, 0);
 });
 
+test('admin packs: custom roles, two-step sign-in, assignment, trusted, projects, scheduled reports', async () => {
+  const { totp, scheduleDue } = await import('../src/packs.js');
+  const { clearSettingsCache } = await import('../src/settings.js');
+  const pw = await hashPassword('Field-notes-2026');
+  await q("insert into users (email,name,role,password_hash,must_change_password) values ('pk-adm@fr.lk','Pack Admin','admin',$1,false),('pk-rev@fr.lk','Pack Reviewer','reviewer',$1,false),('pk-ed@fr.lk','Pack Editor','reviewer',$1,false),('pk-rec@fr.lk','Pack Recorder','contributor',$1,false)", [pw]);
+  const tok = async e => (await login(e, 'Field-notes-2026')).json.token;
+  const adm = await tok('pk-adm@fr.lk'), rev = await tok('pk-rev@fr.lk'), rec = await tok('pk-rec@fr.lk');
+  const id = async e => (await q('select id from users where email = $1', [e])).rows[0].id;
+
+  // custom role: a story editor who cannot review records or see exact points
+  assert.equal((await call('/api/admin/roles/story-editor', { method: 'PUT', token: rev, body: { name: 'Story editor', perms: { stories: true } } })).status, 403);
+  assert.equal((await call('/api/admin/roles/story-editor', { method: 'PUT', token: adm, body: { name: 'Story editor', perms: {} } })).status, 400);
+  assert.equal((await call('/api/admin/roles/story-editor', { method: 'PUT', token: adm, body: { name: 'Story editor', perms: { stories: true } } })).status, 200);
+  assert.equal((await call(`/api/admin/users/${await id('pk-ed@fr.lk')}/staff`, { method: 'PATCH', token: adm, body: { staffRole: 'story-editor' } })).status, 200);
+  const { clearRoleCache } = await import('../src/auth.js'); clearRoleCache();
+  const ed = await tok('pk-ed@fr.lk');
+  const me = (await call('/api/me', { token: ed })).json.user;
+  assert.deepEqual(me.perms, { review: false, stories: true, reports: false, projects: false }); assert.equal(me.staffRole, 'story-editor');
+  const o = (await call('/api/observations', { method: 'POST', token: rec, body: { lat: 7.2931, lon: 80.6350, date: '2026-12-01', district: 'Kandy' } })).json.observation;
+  assert.equal((await call(`/api/observations/${o.id}/review`, { method: 'PATCH', token: ed, body: { status: 'verified', sp: 'xylaria' } })).status, 403);
+  assert.equal((await call('/api/observations/' + o.id, { token: ed })).json.observation.approx, true); // no exact points without review or reports
+  assert.equal((await call('/api/admin/content/ed-story', { method: 'PUT', token: ed, body: { title: 'Editor story', blocks: [] } })).status, 201);
+  assert.equal((await call('/api/admin/roles/reviewer', { method: 'DELETE', token: adm })).status, 409);
+  // removing the role puts the person back on the built-in reviewer permissions
+  assert.equal((await call('/api/admin/roles/story-editor', { method: 'DELETE', token: adm })).status, 200); clearRoleCache();
+  assert.equal((await call('/api/me', { token: ed })).json.user.perms.review, true);
+
+  // two-step sign-in
+  const setup = await call('/api/me/2fa/setup', { method: 'POST', token: rev });
+  assert.equal(setup.status, 200); assert.match(setup.json.qr, /^data:image\/svg\+xml;base64,/);
+  const secret = setup.json.secret.replace(/ /g, '');
+  assert.equal((await call('/api/me/2fa/enable', { method: 'POST', token: rev, body: { code: '000000' } })).status, 400);
+  const en = await call('/api/me/2fa/enable', { method: 'POST', token: rev, body: { code: totp(secret) } });
+  assert.equal(en.status, 200); assert.equal(en.json.recoveryCodes.length, 8);
+  const l1 = await login('pk-rev@fr.lk', 'Field-notes-2026');
+  assert.equal(l1.json.twofa, true); assert.ok(!l1.json.token); assert.ok(l1.json.ticket);
+  assert.equal((await call('/api/auth/2fa', { method: 'POST', body: { ticket: l1.json.ticket, code: '123456' } })).status, 401);
+  const ok2 = await call('/api/auth/2fa', { method: 'POST', body: { ticket: l1.json.ticket, code: totp(secret) } });
+  assert.equal(ok2.status, 200); assert.equal(ok2.json.user.twofa, true);
+  assert.equal((await call('/api/auth/2fa', { method: 'POST', body: { ticket: l1.json.ticket, code: totp(secret) } })).status, 401); // a ticket works once
+  const l2 = await login('pk-rev@fr.lk', 'Field-notes-2026');
+  const rc = await call('/api/auth/2fa', { method: 'POST', body: { ticket: l2.json.ticket, code: en.json.recoveryCodes[0] } });
+  assert.equal(rc.status, 200); assert.equal(rc.json.recoveryLeft, 7);
+  const l3 = await login('pk-rev@fr.lk', 'Field-notes-2026');
+  assert.equal((await call('/api/auth/2fa', { method: 'POST', body: { ticket: l3.json.ticket, code: en.json.recoveryCodes[0] } })).status, 401); // recovery codes are single use
+  // require two-step for staff: refused until the admin has it, then a reviewer without it is stopped
+  assert.equal((await call('/api/admin/settings', { method: 'PUT', token: adm, body: { require2faStaff: true } })).status, 409);
+  const as = (await call('/api/me/2fa/setup', { method: 'POST', token: adm })).json.secret.replace(/ /g, '');
+  await call('/api/me/2fa/enable', { method: 'POST', token: adm, body: { code: totp(as) } });
+  assert.equal((await call('/api/admin/settings', { method: 'PUT', token: adm, body: { require2faStaff: true } })).status, 200); clearSettingsCache();
+  assert.equal((await call(`/api/observations/${o.id}/review`, { method: 'PATCH', token: ed, body: { status: 'review' } })).json.code, 'twofa_required');
+  assert.equal((await call('/api/admin/users', { token: adm })).status, 200); // the admin has it
+  await call('/api/admin/settings', { method: 'PUT', token: adm, body: { require2faStaff: false } }); clearSettingsCache();
+  const revTok = ok2.json.token;
+  assert.equal((await call(`/api/admin/users/${await id('pk-rev@fr.lk')}/reset-2fa`, { method: 'POST', token: adm })).status, 200);
+  assert.equal((await call('/api/me', { token: revTok })).json.user, null); // reset ends their sessions
+  assert.ok((await login('pk-rev@fr.lk', 'Field-notes-2026')).json.token);
+
+  // reviewer assignment by district and trusted contributors
+  const rev2 = await tok('pk-rev@fr.lk');
+  assert.equal((await call(`/api/admin/users/${await id('pk-rev@fr.lk')}/staff`, { method: 'PATCH', token: adm, body: { districts: ['Galle', 'Nowhere'] } })).status, 400);
+  await call(`/api/admin/users/${await id('pk-rev@fr.lk')}/staff`, { method: 'PATCH', token: adm, body: { districts: ['Galle'], } });
+  await call(`/api/admin/users/${await id('pk-rec@fr.lk')}/staff`, { method: 'PATCH', token: adm, body: { trusted: true } });
+  const g = (await call('/api/observations', { method: 'POST', token: rec, body: { lat: 6.05, lon: 80.22, date: '2026-12-02', district: 'Galle' } })).json.observation;
+  const gs = (await call('/api/observations/' + g.id, { token: rev2 })).json.observation;
+  assert.equal(gs.assignedTo.name, 'Pack Reviewer'); assert.equal(gs.trusted, true);
+  assert.equal((await call('/api/observations/' + g.id)).json.observation.assignedTo, undefined); // the public never sees assignment
+  assert.equal((await call(`/api/observations/${g.id}/assign`, { method: 'POST', token: rec, body: { userId: 'me' } })).status, 403);
+  const un = await call(`/api/observations/${g.id}/assign`, { method: 'POST', token: rev2, body: { userId: null } }); assert.equal(un.status, 200, JSON.stringify(un.json)); assert.equal(un.json.assignedTo, null);
+  assert.equal((await call(`/api/observations/${g.id}/assign`, { method: 'POST', token: rev2, body: { userId: 'me' } })).json.assignedTo.name, 'Pack Reviewer');
+  const staff = (await call('/api/admin/staff', { token: adm })).json.staff.find(s => s.email === 'pk-rev@fr.lk');
+  assert.deepEqual(staff.districts, ['Galle']); assert.equal(staff.open, 1);
+
+  // projects and forays
+  assert.equal((await call('/api/admin/projects/kanneliya-walk', { method: 'PUT', token: rec, body: { title: 'x' } })).status, 403);
+  assert.equal((await call('/api/admin/projects/kanneliya-walk', { method: 'PUT', token: rev2, body: { title: 'Walk', startsOn: '2027-01-10', endsOn: '2027-01-02' } })).status, 400);
+  const pj = await call('/api/admin/projects/kanneliya-walk', { method: 'PUT', token: rev2, body: { kind: 'foray', title: 'Kanneliya monsoon walk', summary: 'A morning walk after rain', district: 'Galle', startsOn: '2027-01-10', status: 'open' } });
+  assert.equal(pj.status, 200); assert.equal(pj.json.project.kind, 'foray');
+  await call('/api/admin/projects/draft-plan', { method: 'PUT', token: rev2, body: { title: 'Draft plan', status: 'draft' } });
+  assert.ok(!(await call('/api/projects')).json.projects.some(p => p.id === 'draft-plan'));
+  assert.equal((await call('/api/projects/draft-plan')).status, 404);
+  const inP = (await call('/api/observations', { method: 'POST', token: rec, body: { lat: 6.25, lon: 80.34, date: '2026-12-03', district: 'Galle', projectId: 'kanneliya-walk' } })).json.observation;
+  assert.equal(inP.project.title, 'Kanneliya monsoon walk');
+  const notOpen = (await call('/api/observations', { method: 'POST', token: rec, body: { lat: 6.25, lon: 80.34, date: '2026-12-03', district: 'Galle', projectId: 'draft-plan' } })).json.observation;
+  assert.equal(notOpen.project, null); // only open projects take new finds
+  assert.equal((await call('/api/projects/kanneliya-walk')).json.project.records, 1);
+  await call(`/api/observations/${g.id}/project`, { method: 'POST', token: rev2, body: { projectId: 'kanneliya-walk' } });
+  assert.equal((await call('/api/projects/kanneliya-walk')).json.project.records, 2);
+  assert.equal((await call('/api/admin/projects/kanneliya-walk', { method: 'DELETE', token: rev2 })).status, 200);
+  assert.equal((await call('/api/observations/' + inP.id)).json.observation.project, null); // records stay, without the project
+
+  // scheduled reports: saved without email, previewed, refused to send until email is set up
+  assert.equal((await call('/api/admin/schedules', { method: 'POST', token: adm, body: { title: 'Weekly', cadence: 'weekly', weekday: 1, recipients: ['bad'] } })).status, 400);
+  const sc = await call('/api/admin/schedules', { method: 'POST', token: adm, body: { title: 'Weekly summary', cadence: 'weekly', weekday: 1, recipients: ['team@fungalroots.com'], scope: { district: 'Galle' } } });
+  assert.equal(sc.status, 201);
+  const list = (await call('/api/admin/schedules', { token: adm })).json; assert.equal(list.email, false);
+  const pv = await call(`/api/admin/schedules/${sc.json.schedule.id}/run`, { method: 'POST', token: adm, body: {} });
+  assert.equal(pv.status, 200); assert.match(pv.json.preview, /Weekly summary/); assert.ok(pv.json.totals.n >= 2);
+  assert.equal((await call(`/api/admin/schedules/${sc.json.schedule.id}/run`, { method: 'POST', token: adm, body: { send: true } })).status, 503);
+  // timing: weekly on the chosen weekday from 07:00 Sri Lanka time, once a week
+  const mon8 = new Date('2027-01-04T02:40:00Z'), mon6 = new Date('2027-01-04T00:00:00Z'), tue8 = new Date('2027-01-05T02:40:00Z');
+  const s0 = { active: true, cadence: 'weekly', weekday: 1, last_sent_at: null };
+  assert.equal(scheduleDue(s0, mon8), true); assert.equal(scheduleDue(s0, mon6), false); assert.equal(scheduleDue(s0, tue8), false);
+  assert.equal(scheduleDue({ ...s0, last_sent_at: new Date('2027-01-04T01:40:00Z') }, mon8), false);
+  assert.equal(scheduleDue({ ...s0, cadence: 'monthly' }, new Date('2027-02-01T03:00:00Z')), true);
+});
+
 test('security headers and API caching', async () => {
   const r = await fetch(base + '/api/health');
   assert.match(r.headers.get('content-security-policy'), /default-src 'self'/);

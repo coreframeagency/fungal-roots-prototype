@@ -17,5 +17,8 @@ export const config = {
   aiModelVision: env.AI_MODEL_VISION || env.AI_MODEL || 'claude-sonnet-5-5',
   aiDailyPerUser: Number(env.AI_DAILY_PER_USER || 30),
   aiMonthlyTotal: Number(env.AI_MONTHLY_TOTAL || 3000),
+  resendKey: env.RESEND_API_KEY || '',
+  emailFrom: env.EMAIL_FROM || '',
+  publicUrl: (env.PUBLIC_URL || '').replace(/\/$/, ''),
   production: env.NODE_ENV === 'production'
 };

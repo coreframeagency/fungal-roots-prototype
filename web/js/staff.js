@@ -11,15 +11,16 @@
 
   /* ---------------- REVIEW QUEUE ---------------- */
   V.review = (app) => {
-    if (!FR.need('staff', app)) return;
+    if (!FR.need('review', app)) return;
     FR.title = 'Review queue';
     const all = FR.allObs();
-    const groups = { need: all.filter(o => o.status === 'ai' || o.status === 'review'), evidence: all.filter(o => o.status === 'evidence'), duplicate: all.filter(o => o.status === 'duplicate' || (QSTATES.includes(o.status) && dupsOf(o, all).length)), verified: all.filter(o => o.status === 'verified') };
+    const meId = FR.me && FR.me.id;
+    const groups = { need: all.filter(o => o.status === 'ai' || o.status === 'review'), mine: all.filter(o => (o.status === 'ai' || o.status === 'review') && o.assignedTo && o.assignedTo.id === meId), evidence: all.filter(o => o.status === 'evidence'), duplicate: all.filter(o => o.status === 'duplicate' || (QSTATES.includes(o.status) && dupsOf(o, all).length)), verified: all.filter(o => o.status === 'verified') };
     let g = FR.qTab || 'need', q = (FR.qDistrict || '').toLowerCase(), sort = 'new'; const qd = FR.qDistrict; FR.qDistrict = null;
     app.innerHTML = `<section class="page-top grain paper" style="min-height:100vh;padding-bottom:60px"><div class="wrap">
       ${staffHead('Review queue', 'Review desk')}
       <div class="kpis" style="margin-bottom:22px"><div class="kpi"><span>Needs review</span><b class="num">${groups.need.length}</b><small>${groups.need.filter(o => o.status === 'ai').length} with AI only</small></div><div class="kpi"><span>Evidence requested</span><b class="num">${groups.evidence.length}</b></div><div class="kpi"><span>Possible duplicates</span><b class="num">${groups.duplicate.length}</b></div><div class="kpi"><span>Verified</span><b class="num">${groups.verified.length}</b></div></div>
-      <div class="fbar"><div class="pills" id="qg">${[['need', 'Needs review'], ['evidence', 'Evidence requested'], ['duplicate', 'Duplicates'], ['verified', 'Verified']].map(t => `<button class="pill${t[0] === g ? ' on' : ''}" data-g="${t[0]}">${t[1]}</button>`).join('')}</div><div class="search" style="flex:1;min-width:200px">${ic('search')}<input id="qq" type="search" placeholder="Search ID, place, contributor" aria-label="Search queue" style="height:42px"></div><select id="qs" aria-label="Sort"><option value="new">Newest first</option><option value="old">Oldest first</option><option value="conf">Weakest AI match first</option></select></div>
+      <div class="fbar"><div class="pills" id="qg">${[['need', 'Needs review'], ['mine', `Assigned to me${groups.mine.length ? ' · ' + groups.mine.length : ''}`], ['evidence', 'Evidence requested'], ['duplicate', 'Duplicates'], ['verified', 'Verified']].map(t => `<button class="pill${t[0] === g ? ' on' : ''}" data-g="${t[0]}">${t[1]}</button>`).join('')}</div><div class="search" style="flex:1;min-width:200px">${ic('search')}<input id="qq" type="search" placeholder="Search ID, place, contributor" aria-label="Search queue" style="height:42px"></div><select id="qs" aria-label="Sort"><option value="new">Newest first</option><option value="old">Oldest first</option><option value="trusted">Trusted contributors first</option><option value="conf">Weakest AI match first</option></select></div>
       <div class="bulk" id="bk" hidden role="region" aria-label="Bulk review"><b id="bkn"></b><select id="bkr" aria-label="Saved reason"><option value="">Saved reasons…</option>${REASONS.map(r => `<option>${esc(r)}</option>`).join('')}</select><input id="bkt" type="text" maxlength="300" placeholder="Note to the recorder" aria-label="Note to the recorder"><button class="btn btn-line btn-sm" data-bk="evidence">Ask for more photos</button><button class="btn btn-line btn-sm" data-bk="rejected">Not a fungus</button><button class="btn btn-line btn-sm" data-bk="review">Return to queue</button></div>
       <div class="qtable qtab"><table><thead><tr><th class="ck"><input type="checkbox" id="qall" aria-label="Select all shown"></th><th></th><th>Record</th><th>Location</th><th class="hm">Observed</th><th class="hm">Contributor</th><th class="hm">Photos</th><th>Status</th></tr></thead><tbody id="qb"></tbody></table></div>
     </div></section>`;
@@ -28,9 +29,9 @@
     const bar = () => { $('#bk').hidden = !picked.size; $('#bkn').textContent = picked.size + ' selected'; const all = $('#qall'); if (all) { all.checked = shown.length > 0 && shown.every(o => picked.has(o.id)); all.disabled = g === 'verified'; } };
     const draw = () => {
       let L = groups[g].filter(o => !q || [o.id, o.place, o.district, o.by, FR.aiName(o)].join(' ').toLowerCase().includes(q));
-      L = L.slice().sort((a, b) => sort === 'old' ? a.date.localeCompare(b.date) : sort === 'conf' ? (cr[a.conf] || 0) - (cr[b.conf] || 0) : b.date.localeCompare(a.date));
+      L = L.slice().sort((a, b) => sort === 'trusted' ? (!!b.trusted - !!a.trusted) || b.date.localeCompare(a.date) : sort === 'old' ? a.date.localeCompare(b.date) : sort === 'conf' ? (cr[a.conf] || 0) - (cr[b.conf] || 0) : b.date.localeCompare(a.date));
       shown = g === 'verified' ? [] : L; for (const c of [...picked]) if (!L.some(o => o.id === c)) picked.delete(c);
-      $('#qb').innerHTML = L.length ? L.map(o => { const d = dupsOf(o, all).length; return `<tr class="click" data-id="${o.id}" tabindex="0"><td class="ck">${g === 'verified' ? '' : `<input type="checkbox" data-ck="${o.id}" ${picked.has(o.id) ? 'checked' : ''} aria-label="Select ${o.id}">`}</td><td><span class="ph" style="display:block"><img src="${esc(FR.thumb(o))}" alt=""></span></td><td>${o.status === 'verified' ? `<i class="tx">${esc(FR.idName(o))}</i>` : o.ai && o.ai[0] ? `<i class="tx">${esc(FR.aiName(o))}</i><div class="meter ${o.conf || 'low'}"><i></i><i></i><i></i></div>` : `<b class="qid">${esc(o.id)}</b><div class="small">No AI suggestion</div>`}<div class="small qmeta">${FR.fmtD(o.date)} · ${esc(o.by)}</div></td><td>${esc(o.place)}<div class="small">${esc(o.district)}${o.sensitive ? ' · ' + ic('lock').replace('<svg ', '<svg style="width:13px;height:13px;vertical-align:-2px" ') + ' hidden publicly' : ''}</div></td><td class="hm num">${FR.fmtD(o.date)}</td><td class="hm">${esc(o.by)}</td><td class="hm num">${FR.photos(o).length}</td><td>${FR.chip(o.status)}${d ? `<div class="small" style="margin-top:4px;color:#55406b">${ic('dup').replace('<svg ', '<svg style="width:13px;height:13px;vertical-align:-2px" ')} ${d} nearby</div>` : ''}</td></tr>`; }).join('') : `<tr><td colspan="7"><div class="empty">${ic('check')}<b>Queue clear</b>Nothing here right now.</div></td></tr>`;
+      $('#qb').innerHTML = L.length ? L.map(o => { const d = dupsOf(o, all).length; return `<tr class="click" data-id="${o.id}" tabindex="0"><td class="ck">${g === 'verified' ? '' : `<input type="checkbox" data-ck="${o.id}" ${picked.has(o.id) ? 'checked' : ''} aria-label="Select ${o.id}">`}</td><td><span class="ph" style="display:block"><img src="${esc(FR.thumb(o))}" alt=""></span></td><td>${o.status === 'verified' ? `<i class="tx">${esc(FR.idName(o))}</i>` : o.ai && o.ai[0] ? `<i class="tx">${esc(FR.aiName(o))}</i><div class="meter ${o.conf || 'low'}"><i></i><i></i><i></i></div>` : `<b class="qid">${esc(o.id)}</b><div class="small">No AI suggestion</div>`}<div class="small qmeta">${FR.fmtD(o.date)} · ${esc(o.by)}</div>${o.trusted || o.assignedTo || o.project ? `<div class="qtags">${o.trusted ? `<span class="chip ub ok">${ic('shield', 2)}Trusted</span>` : ''}${o.assignedTo ? `<span class="chip ub">${ic('user', 2)}${o.assignedTo.id === meId ? 'You' : esc(o.assignedTo.name.split(' ')[0])}</span>` : ''}${o.project ? `<span class="chip ub">${ic('flag', 2)}${esc(o.project.title)}</span>` : ''}</div>` : ''}</td><td>${esc(o.place)}<div class="small">${esc(o.district)}${o.sensitive ? ' · ' + ic('lock').replace('<svg ', '<svg style="width:13px;height:13px;vertical-align:-2px" ') + ' hidden publicly' : ''}</div></td><td class="hm num">${FR.fmtD(o.date)}</td><td class="hm">${esc(o.by)}</td><td class="hm num">${FR.photos(o).length}</td><td>${FR.chip(o.status)}${d ? `<div class="small" style="margin-top:4px;color:#55406b">${ic('dup').replace('<svg ', '<svg style="width:13px;height:13px;vertical-align:-2px" ')} ${d} nearby</div>` : ''}</td></tr>`; }).join('') : `<tr><td colspan="7"><div class="empty">${ic('check')}<b>Queue clear</b>Nothing here right now.</div></td></tr>`;
       bar();
     };
     $('#qb').addEventListener('click', e => {
@@ -56,7 +57,7 @@
 
   /* ---------------- REVIEW DETAIL ---------------- */
   V.rv = async (app, id) => {
-    if (!FR.need('staff', app)) return;
+    if (!FR.need('review', app)) return;
     const o = await FR.fetchObs(id); if (!o) { location.hash = 'review'; return; }
     if (location.hash.slice(1) !== 'rv-' + id) return;
     FR.title = 'Review ' + o.id;
@@ -82,6 +83,9 @@
         <div>
           <div class="panel" style="border-style:dashed;border-color:rgba(185,128,31,.5);background:#fdf6e6"><h3>AI suggestions <span class="chip st-ai">${ic('spark', 2)}Not verified</span></h3>
             <div style="display:grid;gap:8px" id="cl">${cands.map((k, i) => { const s = FR.SPECIES[k]; const ref = [s.ref].concat(s.imgs).filter(Boolean).map(x => 'img/' + x + '.jpg').find(x => !ph.some(p => p.src === x)); return `<div class="cand${i ? '' : ' top'}" style="grid-template-columns:56px minmax(0,1fr) auto"><span class="ph" style="width:56px;height:56px;display:grid;place-items:center;color:var(--moss)">${ref ? `<img src="${ref}" alt="">` : ic('mush')}</span><span><b style="font-size:18px">${esc(s.name)}</b><span class="meter ${i ? 'low' : (o.conf || 'low')}"><i></i><i></i><i></i></span></span><span class="row" style="gap:6px"><button class="btn btn-line btn-sm" data-cmp="${k}">Compare</button><button class="btn btn-forest btn-sm" data-use="${k}">Use</button></span></div>`; }).join('') || '<p class="small">No AI suggestion for this record.</p>'}</div></div>
+          <div class="panel rv-meta"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><h3 style="margin:0">Who reviews it</h3>${o.trusted ? `<span class="chip ub ok">${ic('shield', 2)}Trusted contributor</span>` : ''}</div>
+            <div class="field" style="margin-top:12px"><label for="asg">Assigned to</label><div class="row" style="gap:8px;flex-wrap:nowrap"><select id="asg" style="flex:1;min-width:0"><option value="">Shared queue</option>${o.assignedTo ? `<option value="${esc(o.assignedTo.id)}" selected>${esc(o.assignedTo.name)}</option>` : ''}</select>${!o.assignedTo || o.assignedTo.id !== (FR.me && FR.me.id) ? '<button class="btn btn-line btn-sm" id="asMe">Take it</button>' : ''}</div></div>
+            <div class="field" style="margin-bottom:0"><label for="prj">Project</label><select id="prj"><option value="">None</option>${o.project ? `<option value="${esc(o.project.id)}" selected>${esc(o.project.title)}</option>` : ''}</select></div></div>
           <div class="panel"><h3>Expert decision</h3>
             <div class="field"><label for="tx">${ic('mush')}Taxon</label><select id="tx"><option value="" ${sel ? '' : 'selected'}>Choose a genus…</option>${FR.speciesKeys().map(k => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(FR.SPECIES[k].name)}</option>`).join('')}</select></div>
             <div class="field"><span class="lab">${ic('shield')}Certainty</span><div class="choice" id="cert"><button aria-pressed="true" data-c="Confirmed">Confirmed</button><button aria-pressed="false" data-c="Probable">Probable</button><button aria-pressed="false" data-c="Genus only">Genus only</button></div></div>
@@ -114,6 +118,15 @@
       const r = await act(o.id, { status: 'verified', sp: tx, certainty: cert, note: $('#rn').value }, () => { FR.toast('Verified · recorded as ' + FR.myName(), 'shield'); location.hash = next && next.id !== o.id ? 'rv-' + next.id : 'review'; });
       if (!r) btn.disabled = false;
     };
+    // assignment and project: lists load after the screen is drawn
+    (async () => {
+      try { const rv = (await FR.api('/reviewers')).reviewers; const sel = $('#asg'); if (!sel) return; sel.innerHTML = '<option value="">Shared queue</option>' + rv.map(r => `<option value="${esc(r.id)}"${o.assignedTo && o.assignedTo.id === r.id ? ' selected' : ''}>${esc(r.name)}${FR.me && r.id === FR.me.id ? ' (you)' : ''}</option>`).join(''); } catch (e) { }
+      try { const pj = (await FR.api('/projects')).projects; const sel = $('#prj'); if (!sel) return; sel.innerHTML = '<option value="">None</option>' + pj.map(p => `<option value="${esc(p.id)}"${o.project && o.project.id === p.id ? ' selected' : ''}>${esc(p.title)}${p.status === 'closed' ? ' (closed)' : ''}</option>`).join(''); } catch (e) { }
+    })();
+    const assign = async uid => { try { const r = await FR.api('/observations/' + encodeURIComponent(o.id) + '/assign', { method: 'POST', body: { userId: uid } }); o.assignedTo = r.assignedTo; FR.toast(r.assignedTo ? 'Assigned to ' + r.assignedTo.name : 'Back in the shared queue', 'check'); if ($('#asMe') && r.assignedTo && FR.me && r.assignedTo.id === FR.me.id) $('#asMe').remove(); $('#asg').value = uid === 'me' ? FR.me.id : (uid || ''); } catch (x) { FR.toast(x.message, 'alert'); } };
+    $('#asg').onchange = e => assign(e.target.value || null);
+    if ($('#asMe')) $('#asMe').onclick = () => assign('me');
+    $('#prj').onchange = async e => { try { await FR.api('/observations/' + encodeURIComponent(o.id) + '/project', { method: 'POST', body: { projectId: e.target.value || null } }); FR.toast(e.target.value ? 'Added to the project' : 'Removed from the project', 'check'); } catch (x) { FR.toast(x.message, 'alert'); } };
     $('#ev').onclick = () => FR.dialog(`<h3>Request more evidence</h3><p class="small">The contributor sees this on their find.</p><div style="display:grid;gap:10px;margin:14px 0">${['A clear photo of the underside', 'A photo with a coin or ruler for scale', 'A habitat photo showing what it grows on', 'A spore print'].map((t, i) => `<label class="check"><input type="checkbox" value="${esc(t)}" ${i ? '' : 'checked'}><span>${esc(t)}</span></label>`).join('')}</div><textarea class="input" id="evm" style="min-height:70px" placeholder="Optional message"></textarea><div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn btn-line" data-close>Cancel</button><button class="btn btn-forest" id="evs">${ic('mail')}Send request</button></div>`, box => {
       box.querySelector('#evs').onclick = async () => { const items = $$('input:checked', box).map(i => i.value); const note = ((items.length ? 'Please add: ' + items.join('; ').toLowerCase() + '.' : '') + ($('#evm').value ? ' ' + $('#evm').value : '')).trim() || 'More photos requested.'; const r = await act(o.id, { status: 'evidence', note }); if (r) { FR.closeDlg(); FR.toast('Request sent to ' + o.by, 'mail'); FR.route(); } };
     });
@@ -162,7 +175,7 @@
 
   /* ---------------- DASHBOARD ---------------- */
   V.dashboard = (app) => {
-    if (!FR.need('staff', app)) return;
+    if (!FR.need('reports', app)) return;
     FR.title = 'Research dashboard';
     const all = FR.allObs(); const f = FR.dashF || (FR.dashF = { period: '', district: '', src: '', habitat: '' });
     const dn = FR.districts.features.map(x => x.properties.name).sort();
@@ -247,7 +260,7 @@
     return `<h2>Records by ${GROUP_LBL[g]}</h2><div class="bars">${rows.map(([k, n]) => `<div class="bar"><span>${esc(g === 'month' ? FR.MON[+k.slice(5) - 1] + ' ' + k.slice(0, 4) : k)}</span><i style="--w:${(n / mx * 100).toFixed(1)}%"></i><b class="num">${n}</b></div>`).join('')}</div>${g === 'taxon' ? '<p class="small">Only expert-verified records are counted here. AI suggestions are never counted as identifications.</p>' : ''}`;
   };
   V.reports = (app) => {
-    if (!FR.need('staff', app)) return;
+    if (!FR.need('reports', app)) return;
     FR.title = 'Report builder';
     const all = FR.allObs(); const dn = FR.districts.features.map(x => x.properties.name).sort();
     const R = FR.repF || (FR.repF = { title: 'Fungal records summary', period: '', district: '', status: ['verified', 'review', 'ai', 'evidence'], group: 'none', sec: { map: true, district: true, taxa: true, method: true } });

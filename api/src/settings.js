@@ -2,7 +2,7 @@
 import { q } from './db.js';
 import { config } from './config.js';
 
-export const DEFAULTS = () => ({ signup: false, banner: '', contactEmail: '', aiDailyPerUser: config.aiDailyPerUser, aiMonthlyTotal: config.aiMonthlyTotal });
+export const DEFAULTS = () => ({ signup: false, banner: '', contactEmail: '', require2faStaff: false, aiDailyPerUser: config.aiDailyPerUser, aiMonthlyTotal: config.aiMonthlyTotal });
 let cache = null, at = 0;
 export async function getSettings() {
   if (cache && Date.now() - at < 15000) return cache;
@@ -16,6 +16,7 @@ export function validateSettings(x) {
   x = x && typeof x === 'object' ? x : {};
   const out = {}; const err = [];
   if ('signup' in x) { if (typeof x.signup !== 'boolean') err.push('signup'); else out.signup = x.signup; }
+  if ('require2faStaff' in x) { if (typeof x.require2faStaff !== 'boolean') err.push('require2faStaff'); else out.require2faStaff = x.require2faStaff; }
   if ('banner' in x) { const b = String(x.banner || '').replace(/[\u0000-\u001f]/g, ' ').trim(); if (b.length > 160) err.push('banner'); else out.banner = b; }
   if ('contactEmail' in x) { const e = String(x.contactEmail || '').trim(); if (e && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e) || e.length > 200) err.push('contactEmail'); else out.contactEmail = e; }
   for (const [k, max] of [['aiDailyPerUser', 500], ['aiMonthlyTotal', 100000]]) {

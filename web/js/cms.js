@@ -66,7 +66,7 @@
 
   /* ---------- CMS list ---------- */
   FR.views.cms = async (app) => {
-    if (!FR.need('staff', app)) return;
+    if (!FR.need('stories', app)) return;
     FR.title = 'Blog editor';
     app.innerHTML = `<section class="page-top grain paper" style="min-height:100svh;padding-bottom:64px"><div class="wrap"><div class="shimmer" style="height:320px"></div></div></section>`;
     let pages = [];
@@ -109,7 +109,7 @@
 
   /* ---------- editor ---------- */
   FR.views.cmse = async (app, id) => {
-    if (!FR.need('staff', app)) return;
+    if (!FR.need('stories', app)) return;
     app.innerHTML = `<div class="wrap page-top"><div class="shimmer" style="height:360px"></div></div>`;
     let src; try { src = (await FR.api('/content/' + encodeURIComponent(id) + '?raw=1')).item; } catch (e) { location.hash = 'cms'; return; }
     if (location.hash.slice(1) !== 'cmse-' + id) return;

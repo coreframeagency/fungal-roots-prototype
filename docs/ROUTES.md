@@ -28,9 +28,11 @@ The website and the Android and iOS apps share every screen below. Screens are h
 | `#rv-<code>` | Review one record: verify, ask for photos, ask a question, duplicate, not a fungus | Reviewer, admin |
 | `#dashboard` | Research dashboard | Reviewer, admin |
 | `#reports` | Report builder: CSV, Darwin Core (GBIF), GeoJSON, printable report | Reviewer, admin |
-| `#cms` | Blog editor: stories and site pages | Reviewer, admin |
+| `#cms` | Blog editor: stories and site pages | Staff with the Blog permission |
+| `#projects` | Projects and forays | Everyone (drafts: staff with the Projects permission) |
+| `#project-<id>` | One project: finds, map, record for it | Everyone |
 | `#cmse-<id>` | Edit one story or page | Reviewer, admin |
-| `#users` | Logins, requests and password help, activity, invites and CSV import, species, removed finds, settings, system | Admin |
+| `#users` | Logins (with role, districts, trusted, two-step), requests and password help, activity, invites and CSV import, species, removed finds, roles and permissions, email reports, settings, system | Admin |
 
 Plain pages rendered by the server for app stores and search engines: `/privacy`, `/terms`, `/delete-account`, `/about-fungal-roots`.
 
@@ -76,6 +78,23 @@ Everything is under `/api`. The website signs in with a cookie; the apps send a 
 | `POST /observations/:code/reply` | Answer a reviewer's question |
 | `POST /observations/:code/identify` | Ask for an AI suggestion (recorder, when AI is on) |
 
+### Two-step sign-in, projects, assignment
+
+| Method and path | Purpose | Who |
+|---|---|---|
+| `POST /auth/2fa` | Finish sign-in with an authenticator or recovery code | Public (with the ticket from login) |
+| `POST /me/2fa/setup`, `/me/2fa/enable`, `/me/2fa/disable` | Set up, turn on (returns 8 recovery codes), turn off | Signed in |
+| `GET /projects`, `GET /projects/:id` | Projects and forays | Public |
+| `PUT /admin/projects/:id`, `DELETE /admin/projects/:id` | Save or delete a project | Projects permission |
+| `POST /observations/:code/project` | Put a record in a project | Review permission |
+| `POST /observations/:code/assign` | Assign to a reviewer, to me, or back to the shared queue | Review permission |
+| `GET /reviewers` | People who can review | Review permission |
+| `GET/PUT/DELETE /admin/roles/:key` | Custom staff roles and their permissions | Admin |
+| `PATCH /admin/users/:id/staff` | Staff role, review districts, trusted contributor | Admin |
+| `GET /admin/staff` | Staff with districts and open assignments | Admin |
+| `POST /admin/users/:id/reset-2fa` | Clear someone's two-step sign-in | Admin |
+| `GET/POST /admin/schedules`, `PATCH/DELETE /admin/schedules/:id`, `POST /admin/schedules/:id/run` | Scheduled email reports, preview, send now | Admin |
+
 ### Reviewers and admins
 
 | Method and path | Purpose |
@@ -108,7 +127,9 @@ Everything is under `/api`. The website signs in with a cookie; the apps send a 
 
 ## Rules the server enforces
 
-- Roles: contributor, reviewer, admin. Admin includes every reviewer permission.
+- Roles: contributor, reviewer, admin. Reviewers get the permissions of their staff role (review, reports, blog, projects); admins have all of them.
+- New records go to the least busy reviewer who covers their district; otherwise to the shared queue.
+- With "require two-step sign-in for staff" on, staff pages refuse logins without it. An admin must turn it on for themselves first.
 - A user with a temporary password can do nothing except change it.
 - There is always at least one active admin.
 - Eight wrong passwords lock the login for 15 minutes.

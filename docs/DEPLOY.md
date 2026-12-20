@@ -38,6 +38,16 @@ Render › service › Settings › Custom Domains: add `fungalroots.com` and `w
 5. Create the reviewer logins (Users and logins › New login, or Invites, or CSV import).
 6. Open `https://fungalroots.com/privacy` and `/delete-account`: these are the URLs for the Play Console.
 
+## Staging (live now)
+
+- URL: `https://fungal-roots-staging.onrender.com` (Render, Singapore, Starter plan), branch `feature/phase-1-backend`
+- Database: Neon project `fungal-roots-staging` (Singapore)
+- Render redeploys on commits that touch `api/`. A change only in `web/` needs a manual deploy (Render › Manual Deploy).
+
+## If the only admin loses their two-step phone and recovery codes
+
+Run in the Neon SQL editor: `update users set totp_enabled = false, totp_secret = null where email = 'admin@example.com';` then sign in with the password and set it up again.
+
 ## 5. Android app
 
 See `docs/PLAY-STORE.md`. In short: set the `API_BASE` repository variable to `https://fungalroots.com`, add the four signing secrets, run the "Android app" workflow, upload the `.aab`.

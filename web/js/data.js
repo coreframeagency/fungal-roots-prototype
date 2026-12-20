@@ -100,7 +100,7 @@
   };
   /* Send a finished draft. Safe to repeat: the draft id is the retry key, so a dropped connection never makes a second record. */
   FR.submitObs = async d => {
-    const r = await FR.api('/observations', { method: 'POST', body: { clientId: d.id, lat: d.lat, lon: d.lon, acc: d.acc, date: d.date, place: d.place, district: d.district, habitat: d.habitat, substrate: d.substrate, notes: d.notes, exact: d.hide === false } });
+    const r = await FR.api('/observations', { method: 'POST', body: { clientId: d.id, lat: d.lat, lon: d.lon, acc: d.acc, date: d.date, place: d.place, district: d.district, habitat: d.habitat, substrate: d.substrate, notes: d.notes, exact: d.hide === false, projectId: d.projectId || null } });
     const code = r.observation.id;
     let failed = 0;
     const have = r.observation.photos.length; // on a retry, skip the photos that already arrived

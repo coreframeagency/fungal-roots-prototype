@@ -22,6 +22,7 @@
       const err = new Error(data.error || 'Request failed.'); err.status = r.status; err.code = data.code;
       if (r.status === 401 && FR.me) { FR.applyUser(null); }
       if (data.code === 'must_change_password' && location.hash !== '#password') location.hash = 'password';
+      if (data.code === 'twofa_required' && location.hash !== '#profile') { FR.toast(data.error, 'lock'); location.hash = 'profile'; }
       throw err;
     }
     return data;
@@ -51,12 +52,22 @@
     catch (e) { FR.applyUser(null); }
   };
 
+  // With two-step sign-in on, the password returns a ticket and the code finishes the sign-in.
   FR.signIn = async (email, password) => {
-    const { user, token } = await FR.api('/auth/login', { method: 'POST', body: { email, password } });
-    if (native) setToken(token);
-    FR.applyUser(user);
-    return user;
+    const r = await FR.api('/auth/login', { method: 'POST', body: { email, password } });
+    if (r.twofa) return { twofa: true, ticket: r.ticket };
+    if (native) setToken(r.token);
+    FR.applyUser(r.user);
+    return r.user;
   };
+  FR.signIn2fa = async (ticket, code) => {
+    const r = await FR.api('/auth/2fa', { method: 'POST', body: { ticket, code } });
+    if (native) setToken(r.token);
+    FR.applyUser(r.user);
+    if (r.recoveryLeft !== undefined) FR.toast(`Recovery code used. ${r.recoveryLeft} left. Set up two-step sign-in again from your profile if your phone is lost.`, 'lock');
+    return r.user;
+  };
+  FR.can = p => !!(FR.me && (FR.me.role === 'admin' || (FR.me.perms || {})[p]));
 
   FR.signOut = async () => {
     try { await FR.api('/auth/logout', { method: 'POST' }); } catch (e) { }

@@ -54,15 +54,17 @@
     let users = [], filter = 'all', query = '';
     app.innerHTML = `<section class="page-top grain paper" style="min-height:100vh;padding-bottom:64px"><div class="wrap">
       <div class="staff-top"><div><h1 style="font-size:clamp(36px,4.4vw,60px)">Users and logins</h1><p class="small" style="margin-top:8px;color:var(--muted)">Create logins, set roles, reset passwords and turn off access.</p></div><div class="row"><button class="btn btn-forest" id="addU">${ic('plus', 2)}New login</button></div></div>
-      <div class="atabs" id="at" role="tablist" aria-label="Admin sections">${[['logins', 'Logins'], ['requests', 'Requests'], ['activity', 'Activity'], ['invites', 'Invites'], ['species', 'Species'], ['deleted', 'Removed finds'], ['settings', 'Settings'], ['health', 'System']].map(t => `<button role="tab" class="atab${t[0] === 'logins' ? ' on' : ''}" data-t="${t[0]}" aria-selected="${t[0] === 'logins'}">${t[1]}${t[0] === 'requests' ? '<span class="abadge" id="reqN" hidden></span>' : ''}</button>`).join('')}</div>
+      <div class="atabs" id="at" role="tablist" aria-label="Admin sections">${[['logins', 'Logins'], ['requests', 'Requests'], ['activity', 'Activity'], ['invites', 'Invites'], ['species', 'Species'], ['deleted', 'Removed finds'], ['roles', 'Roles'], ['emails', 'Email reports'], ['settings', 'Settings'], ['health', 'System']].map(t => `<button role="tab" class="atab${t[0] === 'logins' ? ' on' : ''}" data-t="${t[0]}" aria-selected="${t[0] === 'logins'}">${t[1]}${t[0] === 'requests' ? '<span class="abadge" id="reqN" hidden></span>' : ''}</button>`).join('')}</div>
       <div id="tabLogins"><div class="kpis" id="uk" style="margin-bottom:24px"></div>
       <div class="fbar"><div class="pills" id="uf">${[['all', 'All'], ['contributor', 'Contributors'], ['reviewer', 'Reviewers'], ['admin', 'Admins'], ['off', 'Turned off']].map(t => `<button class="pill${t[0] === filter ? ' on' : ''}" data-f="${t[0]}">${t[1]}</button>`).join('')}</div><div class="search" style="flex:1;min-width:200px">${ic('search')}<input id="uq" type="search" placeholder="Search name or email" aria-label="Search users"></div></div>
       <div class="qtable utab"><table><thead><tr><th>Person</th><th>Role</th><th class="hm">Status</th><th class="hm">Last sign-in</th><th class="hm">Created</th><th><span class="sr">Actions</span></th></tr></thead><tbody id="ub"><tr><td colspan="6"><div class="empty" style="padding:32px">Loading users</div></td></tr></tbody></table></div></div>
       <div id="tabOther" hidden></div>
     </div></section>`;
 
-    let help = [];
+    let help = [], roles = [], staff = [];
+    const roleName = k => (roles.find(r => r.key === k) || {}).name || 'Reviewer';
     const load = async () => {
+      try { roles = (await FR.api('/admin/roles')).roles; staff = (await FR.api('/admin/staff')).staff; } catch (e) { }
       try { users = (await FR.api('/admin/users')).users; try { help = (await FR.api('/admin/help')).requests; } catch (e) { help = []; } const pn = users.filter(u => u.approval === 'pending').length + help.length; $('#reqN').hidden = !pn; $('#reqN').textContent = pn; draw(); }
       catch (x) { $('#ub').innerHTML = `<tr><td colspan="6"><div class="empty" style="padding:32px">${ic('alert')}<b>Users could not load</b>${esc(x.message)}</div></td></tr>`; }
     };
@@ -74,10 +76,10 @@
         const self = FR.me && u.id === FR.me.id;
         const status = !u.active ? '<span class="chip" style="background:rgba(19,32,25,.08)">Turned off</span>' : u.must_change_password ? '<span class="chip" style="background:rgba(208,148,47,.16);color:#7a5210">Temporary password</span>' : '<span class="chip" style="background:var(--sage-3);color:var(--moss)">Active</span>';
         return `<tr data-id="${u.id}"${u.active ? '' : ' class="off"'}>
-          <td><div class="person"><i>${u.avatar ? `<img src="${esc(FR.avatarSrc(u))}" alt="">` : esc(FR.initials(u.name))}</i><span><b>${esc(u.name)}${self ? ' <span class="small" style="color:var(--muted)">(you)</span>' : ''}</b><small>${esc(u.email)}</small></span></div></td>
+          <td><div class="person"><i>${u.avatar ? `<img src="${esc(FR.avatarSrc(u))}" alt="">` : esc(FR.initials(u.name))}</i><span><b>${esc(u.name)}${self ? ' <span class="small" style="color:var(--muted)">(you)</span>' : ''}</b><small>${esc(u.email)}</small><span class="ubadges">${u.role === 'reviewer' && u.staff_role ? `<span class="chip ub">${esc(roleName(u.staff_role))}</span>` : ''}${u.trusted ? `<span class="chip ub ok">${ic('shield', 2)}Trusted</span>` : ''}${u.totp_enabled ? `<span class="chip ub">${ic('lock', 2)}2-step</span>` : ''}${(() => { const st = staff.find(x => x.id === u.id); return st && st.districts.length ? `<span class="chip ub">${ic('pin', 2)}${st.districts.length === 1 ? esc(st.districts[0]) : st.districts.length + ' districts'}</span>` : ''; })()}</span></span></div></td>
           <td><select class="rsel" data-act="role" aria-label="Role for ${esc(u.name)}"${self ? ' disabled title="You cannot change your own role"' : ''}>${Object.keys(ROLE).map(k => `<option value="${k}"${k === u.role ? ' selected' : ''}>${ROLE[k]}</option>`).join('')}</select></td>
           <td class="hm">${status}</td><td class="hm">${when(u.last_login_at)}</td><td class="hm">${when(u.created_at)}</td>
-          <td><div class="acts"><button class="btn btn-line btn-sm" data-act="reset">${ic('lock')}Reset password</button><button class="btn btn-line btn-sm" data-act="signout" title="Sign this person out on every device">${ic('logout')}Sign out</button>${self ? '' : `<button class="btn btn-line btn-sm" data-act="toggle">${u.active ? 'Turn off' : 'Turn on'}</button>`}</div></td></tr>`;
+          <td><div class="acts"><button class="btn btn-line btn-sm" data-act="staff" title="Role, districts, trusted, two-step">${ic('users')}More</button><button class="btn btn-line btn-sm" data-act="reset">${ic('lock')}Reset password</button><button class="btn btn-line btn-sm" data-act="signout" title="Sign this person out on every device">${ic('logout')}Sign out</button>${self ? '' : `<button class="btn btn-line btn-sm" data-act="toggle">${u.active ? 'Turn off' : 'Turn on'}</button>`}</div></td></tr>`;
       }).join('') : `<tr><td colspan="6"><div class="empty" style="padding:32px">${ic('users')}<b>${users.length ? 'No one matches' : 'No logins yet'}</b>${users.length ? 'Try another filter or search.' : 'Create the first one with New login.'}</div></td></tr>`;
     };
     const patch = async (u, body, okMsg) => {
@@ -102,6 +104,7 @@
         FR.dialog(`<h3>Turn off ${esc(u.name)}?</h3><p class="small">They are signed out everywhere and cannot sign in. Their records stay. You can turn the login back on later.</p><div class="row" style="justify-content:flex-end;gap:8px;margin-top:16px"><button class="btn btn-line" data-close>Cancel</button><button class="btn btn-forest" id="offY">Turn off</button></div>`,
           box => box.querySelector('#offY').onclick = () => { FR.closeDlg(); patch(u, { active: false }, `${u.name} is turned off`); });
       }
+      if (b.dataset.act === 'staff') return staffDlg(u);
       if (b.dataset.act === 'signout') {
         FR.api(`/admin/users/${u.id}/sign-out`, { method: 'POST' }).then(r => FR.toast(r.ended ? `${u.name} was signed out on ${r.ended} device${r.ended > 1 ? 's' : ''}` : `${u.name} had no active sessions`, 'check')).catch(x => FR.toast(x.message, 'alert'));
         return;
@@ -115,10 +118,33 @@
       }
     });
 
+    // One person's staff settings: custom role, review districts, trusted contributor, two-step reset.
+    const staffDlg = u => {
+      const st = staff.find(x => x.id === u.id) || { districts: [] };
+      const dists = FR.districts.features.map(f => f.properties.name).sort();
+      const canReview = u.role !== 'contributor';
+      FR.dialog(`<h3>${esc(u.name)}</h3><p class="small" style="margin:0 0 16px">${esc(u.email)} · ${ROLE[u.role]}</p>
+        ${u.role === 'reviewer' ? `<div class="field"><label for="sdR">Staff role</label><select id="sdR">${roles.map(r => `<option value="${esc(r.key)}"${(u.staff_role || 'reviewer') === r.key ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select><span class="small" style="display:block;margin-top:6px;color:var(--muted)">Make roles under the Roles tab.</span></div>` : ''}
+        ${canReview ? `<div class="field"><span class="lab">Reviews new finds from</span><p class="small" style="margin:0 0 8px;color:var(--muted)">New records from these districts go to this person first. None: they work from the shared queue.</p><div class="dgrid">${dists.map(d => `<label class="check"><input type="checkbox" value="${esc(d)}"${st.districts.includes(d) ? ' checked' : ''}><span>${esc(d)}</span></label>`).join('')}</div></div>` : ''}
+        ${u.role === 'contributor' ? `<button class="switch-row light-sw" role="switch" id="sdT" aria-checked="${!!u.trusted}" style="border-top:0"><span style="display:flex;gap:12px;align-items:center">${ic('shield')}<span class="t"><b>Trusted contributor</b><span>Their finds are marked for reviewers and can be sorted to the top of the queue.</span></span></span><span class="sw"></span></button>` : ''}
+        <div class="row" style="justify-content:space-between;gap:8px;margin-top:16px;flex-wrap:wrap">${u.totp_enabled ? `<button class="btn btn-line btn-sm" id="sd2">${ic('lock')}Reset two-step sign-in</button>` : '<span class="small" style="color:var(--muted)">Two-step sign-in is off for this login.</span>'}<span class="row" style="gap:8px"><button class="btn btn-line" data-close>Cancel</button><button class="btn btn-forest" id="sdGo">Save</button></span></div>`, box => {
+        let trusted = !!u.trusted;
+        if (box.querySelector('#sdT')) box.querySelector('#sdT').onclick = e => { trusted = !trusted; e.currentTarget.setAttribute('aria-checked', trusted); };
+        if (box.querySelector('#sd2')) box.querySelector('#sd2').onclick = async e => { const b = e.currentTarget; b.disabled = true; try { await FR.api(`/admin/users/${u.id}/reset-2fa`, { method: 'POST' }); u.totp_enabled = false; FR.toast(`${u.name} can sign in with the password only. They were signed out.`, 'lock'); b.outerHTML = '<span class="small">Two-step sign-in reset.</span>'; draw(); } catch (x) { FR.toast(x.message, 'alert'); b.disabled = false; } };
+        box.querySelector('#sdGo').onclick = async () => {
+          const body = {};
+          if (box.querySelector('#sdR')) body.staffRole = box.querySelector('#sdR').value;
+          if (canReview) body.districts = $$('.dgrid input:checked', box).map(i => i.value);
+          if (u.role === 'contributor') body.trusted = trusted;
+          try { await FR.api(`/admin/users/${u.id}/staff`, { method: 'PATCH', body }); FR.closeDlg(); FR.toast('Saved', 'check'); await load(); } catch (x) { FR.toast(x.message, 'alert'); }
+        };
+      });
+    };
+
     /* ---------- other admin sections ---------- */
     const body = () => $('#tabOther');
     const fmtT = d => new Date(d).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-    const ACT = { 'user.create': 'Created a login', 'user.update': 'Changed a login', 'user.reset_password': 'Reset a password', 'user.signup': 'Requested an account', 'user.approve': 'Approved an account', 'user.reject': 'Declined an account', 'user.sign_out_everywhere': 'Signed someone out everywhere', 'settings.update': 'Changed site settings', 'avatar.set': 'Changed profile picture', 'avatar.clear': 'Removed profile picture', 'ai.report_plan': 'Asked AI to set up a report', 'auth.password_change': 'Changed password', 'content.create': 'Created a story or page', 'content.update': 'Edited a story or page', 'content.delete': 'Deleted a story', 'help.done': 'Handled a password request', 'user.prefs': 'Changed privacy choices', 'user.delete_self': 'Deleted their account', 'observation.review': 'Reviewed a record', 'observation.create': 'Recorded a find', 'invite.create': 'Created an invite', 'invite.accept': 'Joined from an invite', 'invite.revoke': 'Revoked an invite', 'user.import': 'Imported logins', 'taxon.save': 'Changed a species', 'taxon.remove': 'Removed a species', 'password.change': 'Changed password', 'observation.restore': 'Restored a removed find', 'observation.delete': 'Removed a find' };
+    const ACT = { 'user.create': 'Created a login', 'user.update': 'Changed a login', 'user.reset_password': 'Reset a password', 'user.signup': 'Requested an account', 'user.approve': 'Approved an account', 'user.reject': 'Declined an account', 'user.sign_out_everywhere': 'Signed someone out everywhere', 'settings.update': 'Changed site settings', 'avatar.set': 'Changed profile picture', 'avatar.clear': 'Removed profile picture', 'ai.report_plan': 'Asked AI to set up a report', 'auth.password_change': 'Changed password', 'content.create': 'Created a story or page', 'content.update': 'Edited a story or page', 'content.delete': 'Deleted a story', 'help.done': 'Handled a password request', 'user.prefs': 'Changed privacy choices', 'user.delete_self': 'Deleted their account', 'observation.review': 'Reviewed a record', 'observation.create': 'Recorded a find', 'invite.create': 'Created an invite', 'invite.accept': 'Joined from an invite', 'invite.revoke': 'Revoked an invite', 'user.import': 'Imported logins', 'taxon.save': 'Changed a species', 'taxon.remove': 'Removed a species', 'password.change': 'Changed password', 'observation.restore': 'Restored a removed find', 'observation.delete': 'Removed a find', 'role.save': 'Changed a staff role', 'role.remove': 'Removed a staff role', 'user.staff': 'Changed staff settings', 'twofa.enable': 'Turned on two-step sign-in', 'twofa.disable': 'Turned off two-step sign-in', 'twofa.reset': 'Reset someone’s two-step sign-in', 'twofa.recovery_used': 'Signed in with a recovery code', 'project.save': 'Saved a project', 'project.delete': 'Deleted a project', 'schedule.create': 'Created an email report', 'schedule.delete': 'Deleted an email report' };
     const parseCsv = text => { const rows = []; let row = [], cell = '', q = false; text = text.replace(/^﻿/, '');
       for (let i = 0; i < text.length; i++) { const c = text[i];
         if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
@@ -156,6 +182,57 @@
         };
         let cur = ''; $$('#af .pill').forEach(b => b.onclick = () => { cur = b.dataset.a; $$('#af .pill').forEach(x => x.classList.toggle('on', x === b)); go(cur); });
         $('#am').onclick = () => go(cur, true); go('');
+      },
+      async roles() {
+        let R; try { R = await FR.api('/admin/roles'); } catch (x) { body().innerHTML = `<div class="empty"><b>Could not load</b>${esc(x.message)}</div>`; return; }
+        const P = [['review', 'Review records', 'Queue, decisions, exact locations'], ['reports', 'Research and reports', 'Dashboard, exports, exact locations'], ['stories', 'Blog and pages', 'Stories, About, legal pages'], ['projects', 'Projects', 'Create and edit projects and forays']];
+        body().innerHTML = `<p class="small" style="margin:0 0 16px;color:var(--muted)">Roles decide what a reviewer login can open. Admins can do everything; contributors record finds. Give a reviewer a role from their row (More).</p>
+          <div class="qtable rtab"><table><thead><tr><th>Role</th>${P.map(p => `<th class="c" title="${esc(p[2])}">${p[1]}</th>`).join('')}<th class="c">People</th><th><span class="sr">Actions</span></th></tr></thead><tbody>
+          <tr class="fixed"><td><b>Admin</b><div class="small">Everything, plus logins and settings</div></td>${P.map(() => `<td class="c">${ic('check', 2.4)}</td>`).join('')}<td class="c num">${users.filter(u => u.active && u.role === 'admin').length}</td><td></td></tr>
+          ${R.roles.map(r => `<tr data-k="${esc(r.key)}"><td><b>${esc(r.name)}</b>${r.builtin ? '<div class="small">Built in</div>' : ''}</td>${P.map(p => `<td class="c"><input type="checkbox" data-p="${p[0]}" aria-label="${esc(r.name)}: ${p[1]}"${r.perms[p[0]] ? ' checked' : ''}></td>`).join('')}<td class="c num">${r.people}</td><td class="acts">${r.builtin ? '' : `<button class="btn btn-line btn-sm" data-rdel="${esc(r.key)}">Remove</button>`}</td></tr>`).join('')}
+          <tr class="fixed"><td><b>Contributor</b><div class="small">Records finds, sees their own exact points</div></td>${P.map(() => '<td class="c">–</td>').join('')}<td class="c num">${users.filter(u => u.active && u.role === 'contributor').length}</td><td></td></tr>
+          </tbody></table></div>
+          <div class="panel" style="margin-top:24px;max-width:560px"><h3>New role</h3><div class="field"><label for="rnN">Name</label><input class="input" id="rnN" maxlength="60" placeholder="e.g. Story editor, Researcher"></div>
+          <div class="field"><span class="lab">Can</span>${P.map(p => `<label class="check"><input type="checkbox" data-np="${p[0]}"><span>${p[1]}<small>${p[2]}</small></span></label>`).join('')}</div>
+          <div class="row" style="justify-content:flex-end"><button class="btn btn-forest" id="rnGo">${ic('plus', 2)}Add role</button></div></div>`;
+        const save = async (key, name, perms) => { await FR.api('/admin/roles/' + key, { method: 'PUT', body: { name, perms } }); };
+        $$('.rtab input[data-p]', body()).forEach(i => i.onchange = async () => {
+          const tr = i.closest('tr'), r = R.roles.find(x => x.key === tr.dataset.k), perms = Object.fromEntries($$('input[data-p]', tr).map(x => [x.dataset.p, x.checked]));
+          try { await save(r.key, r.name, perms); r.perms = perms; FR.toast(r.name + ' updated', 'check'); } catch (x) { i.checked = !i.checked; FR.toast(x.message, 'alert'); }
+        });
+        $$('[data-rdel]', body()).forEach(b => b.onclick = async () => { try { await FR.api('/admin/roles/' + b.dataset.rdel, { method: 'DELETE' }); FR.toast('Role removed. Its people are Reviewers again.', 'check'); await load(); tabs.roles(); } catch (x) { FR.toast(x.message, 'alert'); } });
+        $('#rnGo').onclick = async () => {
+          const name = $('#rnN').value.trim(), key = name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30) || 'role';
+          const perms = Object.fromEntries($$('input[data-np]', body()).map(x => [x.dataset.np, x.checked]));
+          if (!/^[a-z]/.test(key)) return FR.toast('Start the name with a letter.', 'alert');
+          try { await save(key, name, perms); FR.toast(name + ' added', 'check'); await load(); tabs.roles(); } catch (x) { FR.toast(x.message, 'alert'); }
+        };
+      },
+      async emails() {
+        let R; try { R = await FR.api('/admin/schedules'); } catch (x) { body().innerHTML = `<div class="empty"><b>Could not load</b>${esc(x.message)}</div>`; return; }
+        const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+        const dists = FR.districts.features.map(f => f.properties.name).sort();
+        body().innerHTML = `${R.email ? '' : `<div class="notice" style="margin-bottom:20px">${ic('mail')}<span>Email is not connected yet, so reports are saved and can be previewed but not sent. Add <b>RESEND_API_KEY</b> and <b>EMAIL_FROM</b> on the server to start sending.</span></div>`}
+          ${R.schedules.length ? `<div class="ivlist">${R.schedules.map(sc => `<div class="ivrow" data-s="${sc.id}"><span><b>${esc(sc.title)}</b> · ${sc.cadence === 'weekly' ? 'Every ' + DAYS[sc.weekday] : 'On the 1st of each month'}${sc.scope && sc.scope.district ? ' · ' + esc(sc.scope.district) : ''}${sc.active ? '' : ' · <i>paused</i>'}</span><span class="small">To ${esc(sc.recipients.join(', '))}${sc.lastSent ? ' · last sent ' + fmtT(sc.lastSent) : ' · not sent yet'}${sc.lastError ? ` · <span style="color:var(--rust)">${esc(sc.lastError)}</span>` : ''}</span><span class="row" style="gap:8px;grid-row:1 / span 2;grid-column:2;flex-wrap:wrap;justify-content:flex-end"><button class="btn btn-line btn-sm" data-sp>Preview</button>${R.email ? '<button class="btn btn-line btn-sm" data-ss>Send now</button>' : ''}<button class="btn btn-line btn-sm" data-sa>${sc.active ? 'Pause' : 'Resume'}</button><button class="btn btn-line btn-sm" data-sd aria-label="Delete">${ic('trash')}</button></span></div>`).join('')}</div>` : `<div class="empty" style="padding:32px">${ic('mail')}<b>No scheduled reports</b>A short summary of new records, verified genera and the review queue, sent weekly or monthly.</div>`}
+          <div class="panel" style="margin-top:24px;max-width:620px"><h3>New scheduled report</h3>
+            <div class="field"><label for="scT">Title</label><input class="input" id="scT" maxlength="120" value="Fungal Roots weekly summary"></div>
+            <div class="row" style="gap:12px;flex-wrap:wrap"><div class="field" style="flex:1;min-width:160px"><label for="scC">How often</label><select id="scC"><option value="weekly">Weekly</option><option value="monthly">Monthly (on the 1st)</option></select></div><div class="field" style="flex:1;min-width:160px"><label for="scW">Day</label><select id="scW">${DAYS.map((d, i) => `<option value="${i}"${i === 1 ? ' selected' : ''}>${d}</option>`).join('')}</select></div></div>
+            <div class="field"><label for="scD">District</label><select id="scD"><option value="">All districts</option>${dists.map(d => `<option>${esc(d)}</option>`).join('')}</select></div>
+            <div class="field"><label for="scR">Send to (one email per line, up to 20)</label><textarea class="input" id="scR" rows="3" placeholder="team@fungalroots.com"></textarea></div>
+            <p class="small" style="color:var(--muted)">Sent at 7 am Sri Lanka time. AI suggestions are not counted as identifications.</p>
+            <div class="row" style="justify-content:flex-end"><button class="btn btn-forest" id="scGo">${ic('plus', 2)}Save schedule</button></div></div>`;
+        $('#scC').onchange = e => { $('#scW').disabled = e.target.value === 'monthly'; };
+        $('#scGo').onclick = async () => {
+          try { await FR.api('/admin/schedules', { method: 'POST', body: { title: $('#scT').value, cadence: $('#scC').value, weekday: +$('#scW').value, scope: { district: $('#scD').value || null }, recipients: $('#scR').value.split(/[\n,;]+/).map(x => x.trim()).filter(Boolean) } }); FR.toast('Schedule saved', 'check'); tabs.emails(); }
+          catch (x) { FR.toast(x.message, 'alert'); }
+        };
+        body().onclick = async e => {
+          const row = e.target.closest('[data-s]'); if (!row) return; const id = row.dataset.s, sc = R.schedules.find(x => x.id === id);
+          if (e.target.closest('[data-sp]')) { try { const r = await FR.api(`/admin/schedules/${id}/run`, { method: 'POST', body: {} }); FR.dialog(`<div class="row" style="justify-content:space-between;margin-bottom:12px"><h3 style="margin:0">Preview</h3><button class="ibtn" data-close aria-label="Close">${ic('x')}</button></div><iframe class="mailprev" sandbox="" title="Email preview"></iframe>`, box => { box.querySelector('iframe').srcdoc = r.preview; }); } catch (x) { FR.toast(x.message, 'alert'); } }
+          if (e.target.closest('[data-ss]')) { try { await FR.api(`/admin/schedules/${id}/run`, { method: 'POST', body: { send: true } }); FR.toast('Sent', 'mail'); tabs.emails(); } catch (x) { FR.toast(x.message, 'alert'); } }
+          if (e.target.closest('[data-sa]')) { try { await FR.api(`/admin/schedules/${id}`, { method: 'PATCH', body: { active: !sc.active } }); tabs.emails(); } catch (x) { FR.toast(x.message, 'alert'); } }
+          if (e.target.closest('[data-sd]')) { try { await FR.api(`/admin/schedules/${id}`, { method: 'DELETE' }); FR.toast('Schedule deleted', 'trash'); tabs.emails(); } catch (x) { FR.toast(x.message, 'alert'); } }
+        };
       },
       async invites() {
         body().innerHTML = '<div class="empty" style="padding:28px">Loading</div>';
@@ -245,15 +322,17 @@
             <button class="switch-row" role="switch" aria-checked="${!!st.signup}" id="sSign"><span style="display:flex;gap:12px;align-items:center">${ic('users')}<span class="t"><b>Let people request an account</b><span>Adds “Request an account” to the sign-in page. Each request waits for your approval under Requests.</span></span></span><span class="light-sw"><span class="sw" style="${st.signup ? 'background:var(--forest)' : ''}"></span></span></button></div>
           <div class="panel"><h3>Announcement</h3><p class="small" style="margin:0 0 10px">Shown as a small dismissible note on the home page. Leave empty for none.</p>
             <div class="field"><label for="sBan">Text</label><input class="input" id="sBan" maxlength="160" value="${esc(st.banner)}" placeholder="e.g. Survey week: 12 to 19 January"></div></div>
+          <div class="panel"><h3>Security</h3><button class="switch-row" role="switch" aria-checked="${!!st.require2faStaff}" id="s2f" style="border-top:0"><span style="display:flex;gap:12px;align-items:center">${ic('lock')}<span class="t"><b>Require two-step sign-in for staff</b><span>Reviewers and admins must set up an authenticator app before they can open staff pages. Turn it on for your own login first.</span></span></span><span class="sw"></span></button></div>
           <div class="panel"><h3>Contact email</h3><p class="small" style="margin:0 0 10px">Shown in the footer and in the privacy, terms and account deletion pages. The app stores need a working address.</p><div class="field"><label for="sMail">Email</label><input class="input" id="sMail" type="email" maxlength="200" value="${esc(st.contactEmail || '')}" placeholder="hello@fungalroots.com"></div></div>
           <div class="panel"><h3>AI limits</h3><p class="small" style="margin:0 0 10px">Requests for photo suggestions and report set-up. These caps stop a runaway cost.</p>
             <div class="field"><label for="sDay">Per person, per day</label><input class="input" id="sDay" type="number" min="0" max="500" value="${st.aiDailyPerUser}"></div>
             <div class="field"><label for="sMon">Whole site, per month</label><input class="input" id="sMon" type="number" min="0" max="100000" value="${st.aiMonthlyTotal}"></div></div>
           <div class="row" style="justify-content:flex-end"><span class="small" id="sMsg" role="status" style="flex:1;color:var(--muted)"></span><button class="btn btn-forest" id="sSave">Save settings</button></div></div>`;
+        let req2 = !!st.require2faStaff; $('#s2f').onclick = e => { req2 = !req2; e.currentTarget.setAttribute('aria-checked', req2); };
         let signup = !!st.signup; $('#sSign').onclick = e => { signup = !signup; e.currentTarget.setAttribute('aria-checked', signup); e.currentTarget.querySelector('.sw').style.background = signup ? 'var(--forest)' : ''; };
         $('#sSave').onclick = async () => {
           const btn = $('#sSave'); btn.disabled = true;
-          try { const r = await FR.api('/admin/settings', { method: 'PUT', body: { signup, banner: $('#sBan').value, contactEmail: $('#sMail').value.trim(), aiDailyPerUser: +$('#sDay').value, aiMonthlyTotal: +$('#sMon').value } }); FR.site.signup = r.settings.signup; FR.site.banner = r.settings.banner; $('#sMsg').textContent = 'Saved.'; FR.toast('Settings saved', 'check'); }
+          try { const r = await FR.api('/admin/settings', { method: 'PUT', body: { signup, require2faStaff: req2, banner: $('#sBan').value, contactEmail: $('#sMail').value.trim(), aiDailyPerUser: +$('#sDay').value, aiMonthlyTotal: +$('#sMon').value } }); FR.site.signup = r.settings.signup; FR.site.banner = r.settings.banner; $('#sMsg').textContent = 'Saved.'; FR.toast('Settings saved', 'check'); }
           catch (x) { $('#sMsg').textContent = x.message; $('#sMsg').style.color = 'var(--rust)'; }
           btn.disabled = false;
         };

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { q, pool } from './db.js';
-import { audit, clearCookie, createSession, readToken, requireAuth, requireRole } from './auth.js';
+import { audit, clearCookie, createSession, readToken, requireAuth, requireRole, requirePerm, permsFor, setRequire2fa } from './auth.js';
 import { config } from './config.js';
 import { clearSettingsCache, getSettings, saveSettings, validateSettings } from './settings.js';
 import { AiError, aiConfigured, callTool, checkCaps, logUsage } from './ai.js';
@@ -9,10 +9,12 @@ import { obsApi } from './observations.js';
 import { taxaApi } from './taxa.js';
 import { accessApi } from './access.js';
 import { contentApi } from './content.js';
+import { packsApi, userOut, issueTicket } from './packs.js';
 import { checkPasswordStrength, hashPassword, hashToken, isEmail, tempPassword, verifyPassword } from './security.js';
 
 const ROLES = ['contributor', 'reviewer', 'admin'];
-const publicUser = u => ({ id: u.id, email: u.email, name: u.name, role: u.role, mustChangePassword: u.must_change_password, avatar: u.avatar_at ? new Date(u.avatar_at).getTime() : null });
+const publicUser = userOut;
+setRequire2fa(async () => !!(await getSettings()).require2faStaff);
 const wrap = fn => (req, res, next) => fn(req, res, next).catch(next);
 
 export const api = Router();
@@ -45,8 +47,11 @@ api.post('/auth/login', wrap(async (req, res) => {
       [u.id, fails >= 8 ? 0 : fails, fails >= 8 ? new Date(Date.now() + 15 * 60e3) : null]);
     return bad();
   }
+  // Two-step sign-in: the password was right, now the code from the authenticator app.
+  if (u.totp_enabled) return res.json({ twofa: true, ticket: issueTicket(u.id) });
   await q('update users set failed_logins = 0, locked_until = null, last_login_at = now() where id = $1', [u.id]);
   const { token } = await createSession(res, u.id, req.headers['user-agent']);
+  u.perms = await permsFor(u);
   res.json({ user: publicUser(u), token });
 }));
 
@@ -128,7 +133,7 @@ export const aiWrap = fn => wrap(async (req, res) => {
 api.get('/ai/status', requireAuth, (_req, res) => res.json({ configured: aiConfigured() }));
 
 /* Plain-English request → a report setup the page can apply. The model fills a fixed form; it never writes queries. */
-api.post('/reports/plan', requireRole('reviewer', 'admin'), aiWrap(async (req, res) => {
+api.post('/reports/plan', requirePerm('reports'), aiWrap(async (req, res) => {
   const prompt = String(req.body?.prompt || '').trim();
   if (prompt.length < 4 || prompt.length > 400) return res.status(400).json({ error: 'Describe the report in a sentence (4 to 400 characters).' });
   await checkCaps(req.user.id);
@@ -160,10 +165,11 @@ api.post('/identify', requireAuth, aiWrap(async (req, res) => {
 /* ---------- admin: logins ---------- */
 const admin = Router();
 admin.use(requireRole('admin'));
+admin.use(async (req, res, next) => { if (!req.user.totp_enabled && (await getSettings()).require2faStaff) return res.status(403).json({ error: 'Set up two-step sign-in in your profile first.', code: 'twofa_required' }); next(); });
 
 admin.get('/users', wrap(async (_req, res) => {
   const { rows } = await q(
-    `select id, email, name, role, active, approval, must_change_password, created_at, last_login_at,
+    `select id, email, name, role, active, approval, must_change_password, created_at, last_login_at, staff_role, trusted, totp_enabled,
             case when avatar_at is null then null else (extract(epoch from avatar_at) * 1000)::bigint end as avatar
        from users order by created_at desc`);
   res.json({ users: rows });
@@ -201,6 +207,8 @@ admin.get('/audit', wrap(async (req, res) => {
 admin.get('/settings', wrap(async (_req, res) => { clearSettingsCache(); res.json({ settings: await getSettings() }); }));
 admin.put('/settings', wrap(async (req, res) => {
   const { out, err } = validateSettings(req.body);
+  // Turning on required two-step sign-in without it yourself would lock you out of these pages.
+  if (out.require2faStaff && !req.user.totp_enabled) return res.status(409).json({ error: 'Turn on two-step sign-in for your own login first (Profile), then require it for staff.' });
   if (err.length) return res.status(400).json({ error: 'These settings are not valid: ' + err.join(', ') + '.' });
   await saveSettings(out, req.user.id);
   await audit(req.user.id, 'settings.update', null, out);
@@ -282,6 +290,7 @@ admin.post('/users/:id/reset-password', wrap(async (req, res) => {
 }));
 
 api.use(contentApi); // before the admin router: reviewers edit stories too
+api.use(packsApi);
 api.use('/admin', admin);
 api.use(obsApi);
 api.use(taxaApi);

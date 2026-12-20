@@ -1,11 +1,12 @@
 import { Router } from 'express';
 import express from 'express';
 import { q } from './db.js';
-import { audit, requireAuth, requireRole } from './auth.js';
+import { audit, requireAuth, requireRole, requirePerm } from './auth.js';
 import { DISTRICTS, IDENTIFY_SYSTEM, identifyTool, validateIdentify } from './spec.js';
 import { AiError, aiConfigured, callTool, checkCaps, logUsage } from './ai.js';
 import { config } from './config.js';
 import { MAX_PHOTO_BYTES, cleanJpeg } from './photos.js';
+import { autoAssign, openProject } from './packs.js';
 
 const wrap = fn => (req, res, next) => fn(req, res, next).catch(next);
 const aiWrap = fn => wrap(async (req, res) => {
@@ -19,7 +20,8 @@ const BOX = { latMin: 5.7, latMax: 10.0, lonMin: 79.4, lonMax: 82.1 };
 const round = v => Math.round(v / 0.05) * 0.05;
 const clean = (v, n) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n) : '');
 const short = name => { const p = String(name || '').trim().split(/\s+/); return p.length > 1 ? `${p[0]} ${p[p.length - 1][0]}.` : p[0] || ''; };
-const isStaff = u => !!u && (u.role === 'reviewer' || u.role === 'admin');
+// Exact points and full names: people who review records or build research reports.
+const isStaff = u => !!(u && u.perms && (u.perms.review || u.perms.reports));
 
 // Exact points go to staff and to the person who recorded it. Everyone else gets a point
 // rounded to about 5 km, unless the recorder allowed exact and the species is not sensitive.
@@ -32,13 +34,15 @@ const shape = (r, me) => {
     lat: showExact ? r.lat : +round(r.lat).toFixed(2), lon: showExact ? r.lng : +round(r.lng).toFixed(2),
     approx: !showExact, acc: showExact ? r.accuracy_m : null, habitat: r.habitat || '', substrate: r.substrate || '', notes: r.notes || '',
     by: staff || mine ? r.name : (r.prefs && r.prefs.showName === false ? 'Contributor' : short(r.name)), sensitive: r.sensitive, exact: r.exact,
-    photos: r.photos || [], mine,
+    photos: r.photos || [], mine, project: r.project_id ? { id: r.project_id, title: r.project_title } : null,
     ...(staff || mine ? { note: r.review_note || '', dupOf: r.dup_of || null, aiResult: r.ai_result || null } : {}),
-    ...(staff ? { rev: r.reviewer_name || null } : {})
+    ...(staff ? { rev: r.reviewer_name || null, trusted: !!r.trusted, assignedTo: r.assigned_to ? { id: r.assigned_to, name: r.assignee_name } : null } : {})
   };
 };
 
-const BASE = `select o.*, u.name, u.prefs,
+const BASE = `select o.*, u.name, u.prefs, u.trusted,
+  (select name from users where id = o.assigned_to) as assignee_name,
+  (select title from projects where id = o.project_id) as project_title,
   (select name from users where id = o.reviewed_by) as reviewer_name,
   (select coalesce(json_agg(json_build_object('n', p.position, 'kind', p.kind) order by p.position), '[]'::json) from photos p where p.observation_id = o.id) as photos
   from observations o join users u on u.id = o.user_id where o.deleted_at is null`;
@@ -81,13 +85,15 @@ obsApi.post('/observations', requireAuth, wrap(async (req, res) => {
     if (dup.rows[0]) return res.status(200).json({ observation: (await load(dup.rows[0].code, req.user)).obs, existing: true });
   }
   const district = DISTRICTS.find(d => d.toLowerCase() === clean(b.district, 40).toLowerCase()) || '';
+  const projectId = b.projectId && await openProject(String(b.projectId)) ? String(b.projectId) : null;
   const day = await q(`select count(*)::int n from observations where user_id = $1 and created_at > now() - interval '1 day'`, [req.user.id]);
   if (day.rows[0].n >= 100) return res.status(429).json({ error: 'Daily limit reached. Try again tomorrow.' });
   const { rows } = await q(
-    `insert into observations (id, user_id, observed_at, lat, lng, accuracy_m, habitat, substrate, notes, place, district, exact, status, client_id)
-     values (gen_random_uuid(), $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'review',$12) returning id, code`,
-    [req.user.id, when, lat, lon, Number.isFinite(+b.acc) ? Math.min(+b.acc, 5000) : null, clean(b.habitat, 60), clean(b.substrate, 60), clean(b.notes, 600), clean(b.place, 120), district, b.exact === true, clientId]);
+    `insert into observations (id, user_id, observed_at, lat, lng, accuracy_m, habitat, substrate, notes, place, district, exact, status, client_id, project_id)
+     values (gen_random_uuid(), $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'review',$12,$13) returning id, code`,
+    [req.user.id, when, lat, lon, Number.isFinite(+b.acc) ? Math.min(+b.acc, 5000) : null, clean(b.habitat, 60), clean(b.substrate, 60), clean(b.notes, 600), clean(b.place, 120), district, b.exact === true, clientId, projectId]);
   await event(rows[0].id, req.user, 'Submitted');
+  await autoAssign(rows[0].id, district);
   await audit(req.user.id, 'observation.create', null, { code: rows[0].code });
   res.status(201).json({ observation: (await load(rows[0].code, req.user)).obs });
 }));
@@ -196,12 +202,12 @@ const applyReview = async (code, user, b) => {
 };
 const refuse = (res, e) => { if (e instanceof Refusal) return res.status(e.status).json({ error: e.message }); throw e; };
 
-obsApi.patch('/observations/:code/review', requireRole('reviewer', 'admin'), wrap(async (req, res) => {
+obsApi.patch('/observations/:code/review', requirePerm('review'), wrap(async (req, res) => {
   try { const code = await applyReview(req.params.code, req.user, req.body || {}); res.json({ observation: (await load(code, req.user)).obs }); } catch (e) { refuse(res, e); }
 }));
 
 // Bulk review: up to 50 records get the same decision. Each record is checked on its own and the reply lists what failed.
-obsApi.post('/observations/bulk-review', requireRole('reviewer', 'admin'), wrap(async (req, res) => {
+obsApi.post('/observations/bulk-review', requirePerm('review'), wrap(async (req, res) => {
   const b = req.body || {}, codes = Array.isArray(b.codes) ? [...new Set(b.codes.map(String))].slice(0, 50) : [];
   if (!codes.length) return res.status(400).json({ error: 'Select at least one record.' });
   const done = [], failed = [];

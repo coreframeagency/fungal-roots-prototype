@@ -209,16 +209,16 @@ window.FR = (function () {
   };
   FR.ROLES = ROLES;
   const TABS = {
-    visitor: [['explore', 'Explore', 'map'], ['species', 'Species', 'mush'], ['stories', 'Stories', 'book'], ['about', 'About', 'info']],
-    contributor: [['explore', 'Explore', 'map'], ['species', 'Species', 'mush'], ['stories', 'Stories', 'book'], ['about', 'About', 'info'], '|', ['mine', 'My finds', 'list'], ['profile', 'Profile', 'user']],
-    staff: [['explore', 'Explore', 'map'], ['species', 'Species', 'mush'], ['stories', 'Stories', 'book'], '|', ['review', 'Review', 'shield'], ['dashboard', 'Research', 'chart'], ['reports', 'Reports', 'file'], ['cms', 'Blog', 'edit'], ['users', 'Users', 'users']]
+    visitor: [['explore', 'Explore', 'map'], ['species', 'Species', 'mush'], ['projects', 'Projects', 'flag'], ['stories', 'Stories', 'book'], ['about', 'About', 'info']],
+    contributor: [['explore', 'Explore', 'map'], ['species', 'Species', 'mush'], ['projects', 'Projects', 'flag'], ['stories', 'Stories', 'book'], ['about', 'About', 'info'], '|', ['mine', 'My finds', 'list'], ['profile', 'Profile', 'user']],
+    staff: [['explore', 'Explore', 'map'], ['species', 'Species', 'mush'], ['projects', 'Projects', 'flag'], ['stories', 'Stories', 'book'], '|', ['review', 'Review', 'shield'], ['dashboard', 'Research', 'chart'], ['reports', 'Reports', 'file'], ['cms', 'Blog', 'edit'], ['users', 'Users', 'users']]
   };
   const MTABS = {
     visitor: [['home', 'Home', 'home'], ['explore', 'Explore', 'map'], 'rec', ['stories', 'Stories', 'book'], ['signin', 'Sign in', 'user']],
     contributor: [['home', 'Home', 'home'], ['explore', 'Explore', 'map'], 'rec', ['mine', 'My finds', 'list'], ['profile', 'Profile', 'user']],
     staff: [['explore', 'Explore', 'map'], ['review', 'Review', 'shield'], 'rec', ['dashboard', 'Research', 'chart'], ['reports', 'Reports', 'file']]
   };
-  const ALIAS = { cmse: 'cms', compare: 'explore', obs: 'explore', sp: 'species', story: 'stories', rv: 'review', ai: 'mine', sent: 'mine', record: 'record' };
+  const ALIAS = { project: 'projects', cmse: 'cms', compare: 'explore', obs: 'explore', sp: 'species', story: 'stories', rv: 'review', ai: 'mine', sent: 'mine', record: 'record' };
   /* Numbers in stat tiles count up once when they appear. Skipped when the person prefers reduced motion. */
   FR.countUps = (root) => {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -237,11 +237,15 @@ window.FR = (function () {
     else dot.textContent = FR.initials(me.name);
     dot.classList.toggle('has-img', !!src);
   };
+  FR.okTab = k => k === 'users' ? FR.isAdmin : (!FR.permOf(k) || FR.st.role !== 'staff' || FR.can(FR.permOf(k)));
+  // Staff phones: the four most useful screens this person can open, with Record in the middle.
+  const staffMobile = () => { const L = [['explore', 'Explore', 'map'], ['review', 'Review', 'shield'], ['dashboard', 'Research', 'chart'], ['reports', 'Reports', 'file'], ['cms', 'Blog', 'edit'], ['projects', 'Projects', 'flag'], ['stories', 'Stories', 'book']].filter(t => FR.okTab(t[0])).slice(0, 4); L.splice(2, 0, 'rec'); return L; };
   FR.renderNav = (route) => {
     const r = FR.st.role, cur = ALIAS[route] || route;
-    const tabsFor = TABS[r].filter(t => t !== '|' ? (t[0] !== 'users' || FR.isAdmin) : true);
+    const okTab = FR.okTab;
+    const tabsFor = TABS[r].filter(t => t !== '|' ? okTab(t[0]) : true);
     FR.$('#tabs').innerHTML = '<span class="ind" id="ind"></span>' + tabsFor.map(t => t === '|' ? '<span class="sep"></span>' : `<a href="#${t[0]}"${cur === t[0] ? ' aria-current="page"' : ''}>${FR.ic(t[2])}<span>${t[1]}</span></a>`).join('');
-    FR.$('#tabbar').innerHTML = MTABS[r].map(t => t === 'rec' ? `<a class="fab" href="#record" aria-label="Record a find"><i>${FR.ic('add', 2.2)}</i><b>Record</b></a>` : `<a href="#${t[0]}"${cur === t[0] ? ' aria-current="page"' : ''}>${FR.ic(t[2])}<span>${t[1]}</span></a>`).join('');
+    FR.$('#tabbar').innerHTML = (r === 'staff' ? staffMobile() : MTABS[r]).map(t => t === 'rec' ? `<a class="fab" href="#record" aria-label="Record a find"><i>${FR.ic('add', 2.2)}</i><b>Record</b></a>` : `<a href="#${t[0]}"${cur === t[0] ? ' aria-current="page"' : ''}>${FR.ic(t[2])}<span>${t[1]}</span></a>`).join('');
     FR.$('#navRec').innerHTML = FR.ic('plus', 2) + 'Record a find';
     const me = FR.me;
     FR.$('#roleLbl').textContent = me ? me.name.split(' ')[0] : 'Sign in';
@@ -257,13 +261,13 @@ window.FR = (function () {
     FR.netPill();
   };
   const DESC = { home: 'Start here', explore: 'Map of sightings', species: 'Fungi profiles', stories: 'Field notes and how-tos', about: 'Who we are', brand: 'Logo, colour and type', mine: 'Your record of finds', profile: 'Account and privacy', review: 'Verify sightings', dashboard: 'Charts and coverage', reports: 'Build and export reports', signin: 'Record and follow your finds' };
-  DESC.compare = 'Two districts side by side'; DESC.cms = 'Write and edit stories'; DESC.users = 'Create and manage logins';
-  const MMENU = { visitor: ['home', 'explore', 'compare', 'species', 'stories', 'about', 'signin'], contributor: ['home', 'explore', 'mine', 'profile', 'compare', 'species', 'stories'], staff: ['review', 'dashboard', 'reports', 'cms', 'users', 'explore', 'compare', 'species'] };
+  DESC.compare = 'Two districts side by side'; DESC.projects = 'Surveys, walks and forays'; DESC.cms = 'Write and edit stories'; DESC.users = 'Create and manage logins';
+  const MMENU = { visitor: ['home', 'explore', 'compare', 'species', 'projects', 'stories', 'about', 'signin'], contributor: ['home', 'explore', 'mine', 'profile', 'projects', 'compare', 'species', 'stories'], staff: ['review', 'dashboard', 'reports', 'cms', 'users', 'profile', 'explore', 'projects', 'compare', 'species'] };
   const LBL = { home: ['Home', 'home'], signin: ['Sign in', 'user'], compare: ['Compare districts', 'vs'] };
   Object.values(TABS).flat().forEach(t => { if (Array.isArray(t)) LBL[t[0]] = [t[1], t[2]]; });
   FR.renderMenu = (cur) => {
     const r = FR.st.role;
-    FR.$('#mmenu').innerHTML = `<ul class="mm-list">${MMENU[r].filter(k => k !== 'users' || FR.isAdmin).map((k, i) => `<li><a href="#${k}" style="--i:${i}"${cur === k ? ' aria-current="page"' : ''}><i>${FR.ic(LBL[k][1])}</i><span><b>${LBL[k][0]}</b><small>${DESC[k]}</small></span>${FR.ic('cr')}</a></li>`).join('')}</ul>
+    FR.$('#mmenu').innerHTML = `<ul class="mm-list">${MMENU[r].filter(FR.okTab).map((k, i) => `<li><a href="#${k}" style="--i:${i}"${cur === k ? ' aria-current="page"' : ''}><i>${FR.ic(LBL[k][1])}</i><span><b>${LBL[k][0]}</b><small>${DESC[k]}</small></span>${FR.ic('cr')}</a></li>`).join('')}</ul>
       <div class="mm-sec">${FR.me ? `<h4>${FR.esc(FR.me.name)}</h4><div class="row" style="gap:8px"><a class="btn btn-line btn-sm" href="#password">${FR.ic('lock')}Password</a><button class="btn btn-line btn-sm" data-signout="1">${FR.ic('logout')}Sign out</button></div>` : `<a class="btn btn-line btn-block" href="#signin">${FR.ic('user')}Sign in</a>`}</div>
       <div class="mm-sec"><a class="btn btn-ochre btn-block" href="#record">${FR.ic('plus', 2)}Record a find</a><div class="mm-foot"><a href="#about">About</a><a href="#page-privacy">Privacy</a><a href="#page-terms">Terms</a></div></div>`;
   };
@@ -343,8 +347,18 @@ window.FR = (function () {
     document.title = (FR.title ? FR.title + ' · ' : '') + 'Fungal Roots Sri Lanka'; FR.title = '';
   };
   window.addEventListener('hashchange', FR.route);
+  // Staff screens by permission: a custom role may hold only some of them.
+  const PERM_OF = { review: 'review', rv: 'review', dashboard: 'reports', reports: 'reports', cms: 'stories', cmse: 'stories' };
+  FR.permOf = k => PERM_OF[k];
+  FR.staffHome = () => FR.can('review') ? 'review' : FR.can('stories') ? 'cms' : FR.can('reports') ? 'dashboard' : FR.can('projects') ? 'projects' : 'explore';
   FR.need = (role, app) => {
     const r = FR.st.role;
+    if (['review', 'stories', 'reports', 'projects'].includes(role)) {
+      if (r === 'visitor') { FR.afterSignIn = location.hash.slice(1); location.hash = 'signin'; return false; }
+      if (FR.me && FR.me.mustChangePassword) { location.hash = 'password'; return false; }
+      if (!FR.can(role)) { app.innerHTML = `<section class="page-top grain paper" style="min-height:70svh"><div class="wrap"><div class="empty" style="padding:64px 24px">${FR.ic('lock')}<b>Not part of your role</b>Ask an admin if you need this page.<div class="row" style="justify-content:center;margin-top:16px"><a class="btn btn-forest" href="#${FR.staffHome()}">Go to your start page</a></div></div></div></section>`; return false; }
+      return true;
+    }
     if (r === 'visitor') { FR.afterSignIn = location.hash.slice(1); location.hash = 'signin'; return false; }
     if (FR.me && FR.me.mustChangePassword) { location.hash = 'password'; return false; }
     if ((role === 'staff' && r !== 'staff') || (role === 'admin' && !FR.isAdmin)) {

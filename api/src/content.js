@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { q } from './db.js';
-import { audit, requireRole } from './auth.js';
+import { audit, requirePerm } from './auth.js';
 import { getSettings } from './settings.js';
 import { cleanJpeg } from './photos.js';
 
@@ -15,7 +15,7 @@ const TYPES = ['h', 'p', 'img', 'gallery', 'imgtext', 'quote', 'callout', 'hr'];
 const PAGES = ['about', 'privacy', 'terms', 'delete-account'];
 const MEDIA_MAX = 900 * 1024;
 const clean = (v, n) => (typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, n) : '');
-const isStaff = u => !!u && (u.role === 'reviewer' || u.role === 'admin');
+const isStaff = u => !!(u && u.perms && u.perms.stories);
 // Images may come from the site library or from our own uploads, nothing else.
 const okSrc = s => typeof s === 'string' && (/^img\/[a-z0-9-]+\.(jpg|png|webp)$/.test(s) || /^\/api\/media\/[0-9a-f-]{36}$/.test(s));
 
@@ -72,12 +72,12 @@ contentApi.get('/content/:id', wrap(async (req, res) => {
   res.json({ item: raw ? shape(r, true) : await fill(shape(r, true)) });
 }));
 
-contentApi.get('/admin/pages', requireRole('reviewer', 'admin'), wrap(async (_req, res) => {
+contentApi.get('/admin/pages', requirePerm('stories'), wrap(async (_req, res) => {
   const { rows } = await q(`${SEL} where c.kind = 'page' order by c.id`);
   res.json({ pages: rows.map(r => shape(r, false)) });
 }));
 
-contentApi.put('/admin/content/:id', requireRole('reviewer', 'admin'), wrap(async (req, res) => {
+contentApi.put('/admin/content/:id', requirePerm('stories'), wrap(async (req, res) => {
   const id = String(req.params.id);
   if (!/^[a-z0-9][a-z0-9-]{1,60}$/.test(id)) return res.status(400).json({ error: 'Use lowercase letters, numbers and dashes for the address.' });
   const b = req.body || {};
@@ -102,7 +102,7 @@ contentApi.put('/admin/content/:id', requireRole('reviewer', 'admin'), wrap(asyn
   res.status(rows[0].created ? 201 : 200).json({ item: shape(r, true) });
 }));
 
-contentApi.delete('/admin/content/:id', requireRole('reviewer', 'admin'), wrap(async (req, res) => {
+contentApi.delete('/admin/content/:id', requirePerm('stories'), wrap(async (req, res) => {
   if (PAGES.includes(req.params.id)) return res.status(409).json({ error: 'Site pages can be edited but not deleted.' });
   const { rowCount } = await q("delete from content where id = $1 and kind = 'story'", [req.params.id]);
   if (!rowCount) return res.status(404).json({ error: 'Not found.' });
@@ -110,7 +110,7 @@ contentApi.delete('/admin/content/:id', requireRole('reviewer', 'admin'), wrap(a
   res.json({ ok: true });
 }));
 
-contentApi.post('/admin/media', requireRole('reviewer', 'admin'), wrap(async (req, res) => {
+contentApi.post('/admin/media', requirePerm('stories'), wrap(async (req, res) => {
   const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(req.body?.image || ''));
   if (!m) return res.status(400).json({ error: 'Send the image as a JPEG.' });
   let img; try { img = cleanJpeg(Buffer.from(m[1], 'base64')); } catch (e) { return res.status(400).json({ error: e.message }); }

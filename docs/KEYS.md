@@ -23,7 +23,8 @@ Set these in Render (service `fungal-roots`, Environment). Never commit them.
 | `MAPTILER_KEY` | Satellite imagery only | maptiler.com → API keys. Restrict it to the site domain and the app. The key is public by design, so the domain restriction is the protection |
 | `PMTILES_URL` | Street map of Sri Lanka (self-hosted) | See `docs/MAP-TILES.md`. A public URL to one `.pmtiles` file on Cloudflare R2 |
 | `TERRAIN_TILES_URL` | Height data for 3D | Optional. Defaults to the free public AWS terrain tiles. Replace to self-host |
-| `SMTP_URL` or `RESEND_API_KEY` | Password-reset and notification email | Optional. Without it, admins reset passwords from the Users page |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Scheduled email reports | Optional. resend.com › API keys; `EMAIL_FROM` like `Fungal Roots <reports@fungalroots.com>` on a domain verified in Resend (SPF and DKIM records). Without them, reports are saved and previewed but not sent |
+| `PUBLIC_URL` | Links inside emails | Optional. `https://fungalroots.com` |
 
 ## Google Maps
 

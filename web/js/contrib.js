@@ -18,7 +18,7 @@
   const wireEyes = root => root.querySelectorAll('[data-eye]').forEach(b => b.onclick = () => { const i = root.querySelector('#' + b.dataset.eye); const show = i.type === 'password'; i.type = show ? 'text' : 'password'; b.setAttribute('aria-label', show ? 'Hide password' : 'Show password'); });
   const shake = el => { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); };
   const busy = (btn, on, label) => { btn.disabled = on; btn.innerHTML = on ? '<span class="spin" aria-hidden="true"></span>' + label : label; };
-  const landing = () => { const next = FR.afterSignIn; FR.afterSignIn = null; return next && next !== 'signin' && next !== 'password' ? next : FR.st.role === 'staff' ? 'review' : 'mine'; };
+  const landing = () => { const next = FR.afterSignIn; FR.afterSignIn = null; return next && next !== 'signin' && next !== 'password' ? next : FR.st.role === 'staff' ? FR.staffHome() : 'mine'; };
 
   /* ---------------- INVITE LINK ---------------- */
   V.join = async (app, token) => {
@@ -48,7 +48,7 @@
       try {
         await FR.api('/invites/' + encodeURIComponent(token) + '/accept', { method: 'POST', body: { name: $('#jn').value, email: $('#je').value, password: $('#jp').value } });
         const u = await FR.signIn($('#je').value.trim(), $('#jp').value);
-        FR.toast('Welcome, ' + u.name.split(' ')[0], 'check'); location.hash = u.role === 'contributor' ? 'record' : 'review';
+        FR.toast('Welcome, ' + u.name.split(' ')[0], 'check'); location.hash = u.role === 'contributor' ? 'record' : FR.staffHome();
       } catch (x) { err.textContent = x.message; btn.disabled = false; shake($('#jf')); }
     };
   };
@@ -101,6 +101,19 @@
       };
     });
     $('#em').focus({ preventScroll: true });
+    // Second step: the 6-digit code from the authenticator app, or a recovery code.
+    const askCode = ticket => new Promise(done => FR.dialog(`<h3>Enter your sign-in code</h3><p class="small">Open your authenticator app and type the 6-digit code for Fungal Roots. Lost your phone? Use one of your recovery codes.</p>
+      <div class="field" style="margin-top:12px"><label for="tfC">Code</label><input class="input otp" id="tfC" inputmode="numeric" autocomplete="one-time-code" maxlength="11" spellcheck="false"></div>
+      <p class="small" id="tfE" role="alert" style="color:var(--rust);min-height:20px;margin:0 0 8px"></p>
+      <div class="row" style="justify-content:flex-end;gap:8px"><button class="btn btn-line" data-close id="tfX">Cancel</button><button class="btn btn-forest" id="tfGo">Sign in</button></div>`, box => {
+      const c = box.querySelector('#tfC'); c.focus(); let finished = false;
+      const go = async () => { const b = box.querySelector('#tfGo'); b.disabled = true;
+        try { const u = await FR.signIn2fa(ticket, c.value.trim()); finished = true; FR.closeDlg(); done(u); }
+        catch (x) { box.querySelector('#tfE').textContent = x.message; b.disabled = false; c.select(); if (x.code === 'ticket_expired') { finished = true; setTimeout(() => { FR.closeDlg(); done(null); }, 1600); } } };
+      box.querySelector('#tfGo').onclick = go; c.onkeydown = e => { if (e.key === 'Enter') go(); };
+      c.oninput = () => { if (/^\d{6}$/.test(c.value.trim())) go(); };
+      box.querySelector('#tfX').addEventListener('click', () => { if (!finished) done(null); });
+    }));
     $('#sf').onsubmit = async e => {
       e.preventDefault();
       const email = $('#em').value.trim(), pw = $('#pw').value, err = $('#sErr'), btn = $('#sBtn');
@@ -108,7 +121,8 @@
       if (!pw) { err.textContent = 'Enter your password.'; shake($('#pw').parentNode); $('#pw').focus(); return; }
       err.textContent = ''; busy(btn, true, 'Signing in');
       try {
-        const u = await FR.signIn(email, pw);
+        let u = await FR.signIn(email, pw);
+        if (u.twofa) { busy(btn, false, 'Sign in ' + ic('ar', 2)); u = await askCode(u.ticket); if (!u) return; }
         if (u.mustChangePassword) { location.hash = 'password'; return; }
         FR.toast('Signed in as ' + u.name, 'user');
         location.hash = landing();
@@ -177,6 +191,8 @@
     let d = param ? FR.st.mine.find(x => x.id === param && x.status === 'draft') : null;
     d = d ? JSON.parse(JSON.stringify(d)) : (FR.cur && !param ? FR.cur : newDraft());
     if (d.placed === undefined) d.placed = d.lat != null;
+    if (FR.recProject) { d.projectId = FR.recProject; FR.recProject = null; }
+    if (!FR.openProjectsAt || Date.now() - FR.openProjectsAt > 60e3) { FR.openProjectsAt = Date.now(); FR.loadOpenProjects && FR.loadOpenProjects(); }
     FR.cur = d;
     document.body.classList.add('flow');
     let pickerMap = null, marker = null;
@@ -232,6 +248,7 @@
     const step3 = () => `<div class="card" style="display:grid;grid-template-columns:110px minmax(0,1fr);gap:14px;align-items:center;padding:10px;margin-bottom:22px"><div class="ph" style="height:90px;border-radius:12px">${d.photos[0] ? `<img src="${esc(d.photos[0].src)}" alt="">` : ''}</div><div><b>${d.photos.filter(Boolean).length} photo${d.photos.filter(Boolean).length > 1 ? 's' : ''} · ${esc(d.district || '')} District</b><div class="small">${d.hide ? 'Exact location hidden publicly' : 'Exact location public'} · ${d.acc ? '±' + d.acc + ' m' : 'manual pin'}</div></div></div>
       <div class="field"><label for="dt">${ic('cal')}When did you see it?</label><input class="input" type="date" id="dt" value="${esc(d.date)}" max="${FR.today()}"></div>
       <div class="field"><span class="lab">${ic('log')}What was it growing on?</span><div class="choice" id="subs">${FR.SUBSTRATES.map(s => `<button type="button" aria-pressed="${d.substrate === s}" data-s="${esc(s)}">${d.substrate === s ? ic('check', 2) : ic(FR.SUB_IC[s])}${esc(s)}</button>`).join('')}</div></div>
+      ${(FR.openProjects || []).length ? `<div class="field"><label for="pjSel">${ic('flag')}Project (optional)</label><select id="pjSel"><option value="">Not part of a project</option>${FR.openProjects.map(p => `<option value="${esc(p.id)}"${d.projectId === p.id ? ' selected' : ''}>${esc(p.title)}</option>`).join('')}</select></div>` : ''}
       <div class="field"><label for="hb">${ic('tree')}Habitat</label><select id="hb"><option value="" ${d.habitat ? '' : 'selected'}>Choose a habitat</option>${FR.HABITATS.map(h => `<option ${d.habitat === h ? 'selected' : ''}>${esc(h)}</option>`).join('')}</select></div>
       <div class="field"><label for="nt">${ic('edit')}Notes <span class="small" style="font-weight:400">optional</span></label><textarea class="input" id="nt" maxlength="600" placeholder="Smell, colour change when touched, size next to a coin…">${esc(d.notes)}</textarea></div>
       <label class="check" style="padding:14px 0;border-top:1px solid var(--line)"><input type="checkbox" id="cs" ${d.consent ? 'checked' : ''}><span>I agree to share this observation for research<small>Photos and data may appear in Fungal Roots reports. You can change privacy settings anytime.</small></span></label>
@@ -372,7 +389,7 @@
           };
           $('#cfGal').onclick = () => { const at = nextAt(); closeFs(); setTimeout(() => pick(at < 0 ? 0 : at), 260); };
           $('#cfFlip').onclick = () => { FR.camFacing = FR.camFacing === 'user' ? 'environment' : 'user'; FR.stopCam(); FR.startCam().then(ok => { if (!ok) return closeFs(); FR.camVideo = null; const v = document.createElement('video'); v.id = 'cam'; v.setAttribute('playsinline', ''); v.muted = true; v.autoplay = true; v.srcObject = FR.camStream; FR.camVideo = v; $('#cfView').innerHTML = ''; $('#cfView').appendChild(v); v.play().catch(() => { }); }); };
-          if ($('#cfTorch')) $('#cfTorch').onclick = async e => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; try { await track.applyConstraints({ advanced: [{ torch: on }] }); e.currentTarget.setAttribute('aria-pressed', on); } catch (x) { FR.toast('Torch is not available on this camera.', 'info'); } };
+          if ($('#cfTorch')) $('#cfTorch').onclick = async e => { const b = e.currentTarget, on = b.getAttribute('aria-pressed') !== 'true'; try { await track.applyConstraints({ advanced: [{ torch: on }] }); b.setAttribute('aria-pressed', on); } catch (x) { FR.toast('Torch is not available on this camera.', 'info'); } };
           $('#cfView').addEventListener('click', async e => {
             const r = $('#cfRing'), b = e.currentTarget.getBoundingClientRect(); r.hidden = false; r.style.left = e.clientX + 'px'; r.style.top = e.clientY + 'px'; r.classList.remove('go'); void r.offsetWidth; r.classList.add('go');
             try { if (caps.focusMode && track.applyConstraints) await track.applyConstraints({ advanced: [{ focusMode: 'single-shot', pointsOfInterest: [{ x: (e.clientX - b.left) / b.width, y: (e.clientY - b.top) / b.height }] }] }); } catch (x) { }
@@ -399,6 +416,7 @@
         $('#dt').onchange = e => d.date = e.target.value || FR.today();
         $$('#subs button').forEach(b => b.onclick = () => { d.substrate = b.dataset.s; d.notes = $('#nt').value; render(); });
         $('#hb').onchange = e => d.habitat = e.target.value;
+        if ($('#pjSel')) $('#pjSel').onchange = e => { d.projectId = e.target.value || null; };
         $('#nt').oninput = e => d.notes = e.target.value;
         $('#cs').onchange = e => { d.consent = e.target.checked; $('#sub').disabled = !(d.substrate && d.consent); };
         $('#sub').onclick = async () => {
@@ -544,6 +562,7 @@
         </div>
         <div class="panel"><h3>Field mode</h3><button class="switch-row light-sw" role="switch" aria-checked="${!!FR.st.fieldMode}" id="pfField" style="border-top:0;padding-top:0"><span style="display:flex;gap:14px;align-items:center">${ic('wifioff')}<span class="t"><b>Work offline</b><span>Record with no signal. Finds are kept on this phone and sent when you are back online.</span></span></span><span class="sw"></span></button></div>
         <div class="panel"><h3>Your data</h3><p class="small">A copy of everything you have submitted.</p><button class="btn btn-line btn-sm" id="dl">${ic('down')}Download my data</button></div>
+        <div class="panel" id="tfP"><h3>Two-step sign-in</h3><div id="tfB"></div></div>
         <div class="panel" id="sessP"><h3>Where you are signed in</h3><div id="sessL" class="small">Loading</div></div>
         <div class="panel" style="border-color:rgba(162,79,44,.3)"><h3 style="color:var(--rust)">Delete account</h3><p class="small">Removes your profile. This can’t be undone.</p><button class="btn btn-line btn-sm" id="del" style="color:var(--rust);border-color:rgba(162,79,44,.45)">${ic('trash')}Delete my account</button></div>
       </aside>
@@ -563,6 +582,39 @@
       <div class="row" style="justify-content:flex-end;gap:8px"><button class="btn btn-line" data-close>Keep my account</button><button class="btn btn-rust" id="dGo">Delete account</button></div>`, box => {
       box.querySelector('#dGo').onclick = async () => { const b = box.querySelector('#dGo'); b.disabled = true; try { await FR.api('/me/delete', { method: 'POST', body: { password: box.querySelector('#dPw').value, records: box.querySelector('#dRec').value } }); FR.closeDlg(); FR.st.mine = []; FR.save(); FR.applyUser(null); FR.toast('Your account was deleted', 'check'); location.hash = 'home'; FR.route(); } catch (x) { box.querySelector('#dErr').textContent = x.message; b.disabled = false; } };
     });
+    // Two-step sign-in: authenticator app codes on top of the password.
+    const tf = () => {
+      const on = FR.me && FR.me.twofa;
+      $('#tfB').innerHTML = on ? `<p class="small" style="margin:0 0 12px">${ic('shield')} On. Signing in asks for a code from your authenticator app.</p><button class="btn btn-line btn-sm" id="tfOff">Turn off</button>`
+        : `<p class="small" style="margin:0 0 12px">Adds a 6-digit code from an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password) when you sign in.${FR.st.role === 'staff' ? ' Recommended for reviewers and admins.' : ''}</p><button class="btn btn-forest btn-sm" id="tfOn">${ic('lock')}Set up</button>`;
+      if ($('#tfOn')) $('#tfOn').onclick = async e => {
+        const btn = e.currentTarget; btn.disabled = true; let st;
+        try { st = await FR.api('/me/2fa/setup', { method: 'POST' }); } catch (x) { FR.toast(x.message, 'alert'); btn.disabled = false; return; }
+        btn.disabled = false;
+        FR.dialog(`<h3>Set up two-step sign-in</h3><ol class="small tf-steps"><li>Open your authenticator app and add an account.</li><li>Scan this code, or type the key by hand.</li><li>Enter the 6-digit code the app shows.</li></ol>
+          <div class="tf-qr"><img src="${st.qr}" alt="QR code for your authenticator app" width="200" height="200"></div>
+          <p class="small" style="text-align:center;margin:8px 0 16px">Key: <code class="tf-key">${esc(st.secret)}</code></p>
+          ${FR_NATIVE_HINT()}
+          <div class="field"><label for="tfN">Code from the app</label><input class="input otp" id="tfN" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></div>
+          <p class="small" id="tfNE" role="alert" style="color:var(--rust);min-height:20px;margin:0 0 8px"></p>
+          <div class="row" style="justify-content:flex-end;gap:8px"><button class="btn btn-line" data-close>Cancel</button><button class="btn btn-forest" id="tfNGo">Turn on</button></div>`, box => {
+          const c = box.querySelector('#tfN'); c.focus();
+          const go = async () => { const b = box.querySelector('#tfNGo'); b.disabled = true;
+            try { const r = await FR.api('/me/2fa/enable', { method: 'POST', body: { code: c.value.trim() } }); FR.me.twofa = true; tf();
+              const txt = 'Fungal Roots recovery codes for ' + FR.me.email + '\nEach works once, if you lose your phone.\n\n' + r.recoveryCodes.join('\n') + '\n';
+              box.innerHTML = `<h3>Two-step sign-in is on</h3><p class="small">Save these recovery codes somewhere safe, like a password manager. Each one signs you in once if you lose your phone. They are shown only now.</p><pre class="tf-codes">${r.recoveryCodes.map(esc).join('\n')}</pre><div class="row" style="justify-content:flex-end;gap:8px;margin-top:16px"><button class="btn btn-line" id="tfDl">${ic('down')}Download</button><button class="btn btn-forest" data-close>I saved them</button></div>`;
+              box.querySelector('#tfDl').onclick = () => FR.download('fungal-roots-recovery-codes.txt', txt, 'text/plain');
+            } catch (x) { box.querySelector('#tfNE').textContent = x.message; b.disabled = false; c.select(); } };
+          box.querySelector('#tfNGo').onclick = go; c.onkeydown = e => { if (e.key === 'Enter') go(); };
+        });
+      };
+      if ($('#tfOff')) $('#tfOff').onclick = () => FR.dialog(`<h3>Turn off two-step sign-in?</h3><p class="small">Signing in will ask for your password only.</p><div class="field" style="margin-top:12px"><label for="tfPw">Your password</label><input class="input" id="tfPw" type="password" autocomplete="current-password"></div><p class="small" id="tfPE" role="alert" style="color:var(--rust);min-height:20px;margin:0 0 8px"></p><div class="row" style="justify-content:flex-end;gap:8px"><button class="btn btn-line" data-close>Keep it on</button><button class="btn btn-rust" id="tfPGo">Turn off</button></div>`, box => {
+        box.querySelector('#tfPw').focus();
+        box.querySelector('#tfPGo').onclick = async () => { try { await FR.api('/me/2fa/disable', { method: 'POST', body: { password: box.querySelector('#tfPw').value } }); FR.me.twofa = false; FR.closeDlg(); tf(); FR.toast('Two-step sign-in is off', 'lock'); } catch (x) { box.querySelector('#tfPE').textContent = x.message; } };
+      });
+    };
+    const FR_NATIVE_HINT = () => window.FR_NATIVE ? `<p class="small" style="margin:0 0 12px">On this phone, copy the key into your authenticator app instead of scanning.</p>` : '';
+    tf();
     const sessions = async () => {
       let L; try { L = (await FR.api('/me/sessions')).sessions; } catch (x) { $('#sessL').textContent = 'Could not load.'; return; }
       const dev = ua => /iPhone|iPad/.test(ua) ? 'iPhone or iPad' : /Android/.test(ua) ? 'Android phone' : /Windows/.test(ua) ? 'Windows computer' : /Macintosh/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux computer' : 'Unknown device';
