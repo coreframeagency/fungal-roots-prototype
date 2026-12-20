@@ -209,6 +209,7 @@
         <div class="mapc" id="mapc"></div>
         <div class="loading" id="mload"><div style="display:grid;gap:12px;justify-items:center;color:rgba(255,255,255,.7);font-size:14px"><div class="spin"></div>Loading map</div></div>
         <div class="ex-mobile-top"><div class="search">${ic('search')}<input id="q2" type="search" placeholder="Search sightings" aria-label="Search sightings" autocomplete="off"></div><button class="ibtn" id="fBtn" aria-label="Filters" aria-expanded="false">${ic('filter')}<span class="fcount" id="fc"></span></button><button class="ibtn" id="lBtn" aria-label="Map layers" aria-expanded="false" aria-controls="layers">${ic('layers')}</button><button class="ibtn" id="gBtn" aria-label="Photo gallery" aria-pressed="false">${ic('grid')}</button></div>
+        <button class="ex-col glass-f" id="exCol" aria-controls="exPanel" aria-expanded="true" aria-label="Hide the filters panel" title="Hide panel">${ic('side', 2)}</button>
         <div class="mchips" id="chips" role="group" aria-label="Quick filters"><button class="mchip" data-chip="s:verified" aria-pressed="false">Verified</button><button class="mchip" data-chip="s:review" aria-pressed="false">Needs review</button><button class="mchip" data-chip="t:90" aria-pressed="false">Last 90 days</button><button class="mchip" id="chipMe" aria-pressed="false">${ic('gps')}Near me</button></div>
         <div class="mctl tr" id="ltr">
           <button class="lpill glass-f" id="lPill" aria-expanded="false" aria-controls="layers">${ic('layers')}<span>Layers</span></button>
@@ -225,7 +226,7 @@
           </div>
         </div>
         <div class="mctl br"><div class="zoom glass-f"><button id="zi" aria-label="Zoom in">${ic('add', 2)}</button><button id="zo" aria-label="Zoom out">${ic('minus', 2)}</button><button id="z3" class="z3" aria-label="Tilt the map to 3D" aria-pressed="false">3D</button><button id="zr" aria-label="Reset view">${ic('target')}</button><button id="zme" aria-label="Near me">${ic('gps')}</button></div></div>
-        <div class="mctl bl"><div class="legend glass-f">${['verified', 'ai', 'review', 'evidence'].map(k => `<span><i style="background:${FR.STATUS[k].col}"></i>${FR.STATUS[k].t}</span>`).join('')}<span style="opacity:.6;font-size:13px;margin-top:4px">Boundaries: geoBoundaries, CC BY 4.0</span></div></div>
+        <div class="mctl bl"><div class="legend glass-f">${['verified', 'ai', 'review', 'evidence'].map(k => `<span><i style="background:${FR.STATUS[k].col}"></i>${FR.STATUS[k].t}</span>`).join('')}<span style="opacity:.6;font-size:13px;margin-top:4px">Boundaries: geoBoundaries, CC BY 4.0</span><span id="satCredit" hidden style="opacity:.6;font-size:13px">Imagery: <a href="https://s2maps.eu" target="_blank" rel="noopener" style="color:inherit">Sentinel-2 cloudless</a> by EOX, Copernicus data 2016–17</span></div></div>
         <div class="map-note glass-d" id="mnote"></div>
         <section class="gview" id="gview" aria-label="Photo gallery"></section>
         <div class="tline glass-f" id="tline" hidden><button class="tplay" id="tPlay" aria-label="Play timeline">${ic('play', 2)}</button><div class="tmid"><div class="trow"><b id="tLbl">All dates</b><span id="tCnt" class="num"></span></div><div class="ttrack"><div class="bands" id="tBands"></div><input type="range" id="tRange" aria-label="Show sightings up to month"></div><div class="tlegend"><span><i class="sw1"></i>SW monsoon</span><span><i class="sw2"></i>NE monsoon</span></div></div><button class="ibtn tx" id="tX" aria-label="Close timeline">${ic('x', 2)}</button></div>
@@ -297,6 +298,19 @@
     el('ltr').classList.toggle('lclosed', lget()); el('lPill').setAttribute('aria-expanded', !lget());
     el('lcX').onclick = () => { if (mob()) layersOpen(false); else { lcollapse(true); el('lPill').focus(); } };
     el('lPill').onclick = () => { lcollapse(false); el('lcX').focus(); };
+    /* Desktop and tablet: the filters panel slides away so the map can use the full width. */
+    const EKEY = 'fr-ex-panel';
+    const ecollapse = (closed, still) => {
+      const ex = el('ex'), b = el('exCol'); ex.classList.toggle('still', !!still); ex.classList.toggle('exc', closed);
+      b.setAttribute('aria-expanded', !closed); b.setAttribute('aria-label', closed ? 'Show the filters panel' : 'Hide the filters panel'); b.title = closed ? 'Show panel' : 'Hide panel';
+      el('exPanel').inert = closed && !mob();
+      try { localStorage.setItem(EKEY, closed ? 'closed' : 'open'); } catch (e) { }
+      if (map) { const t0 = performance.now(); const step = () => { map.resize(); if (performance.now() - t0 < 520) requestAnimationFrame(step); }; requestAnimationFrame(step); }
+    };
+    try { if (localStorage.getItem(EKEY) === 'closed' && !mob()) ecollapse(true, true); } catch (e) { }
+    el('exCol').onclick = () => ecollapse(!el('ex').classList.contains('exc'));
+    const onMq2 = () => { if (mob()) { el('ex').classList.remove('exc'); el('exPanel').inert = false; } else try { if (localStorage.getItem(EKEY) === 'closed') ecollapse(true, true); } catch (e) { } };
+    mq.addEventListener('change', onMq2); FR.cleanup.push(() => mq.removeEventListener('change', onMq2));
     /* Quick filter chips drive the same filters as the panel. */
     $$('#chips [data-chip]').forEach(b => b.onclick = () => {
       const [k, v] = b.dataset.chip.split(':'), on = b.getAttribute('aria-pressed') !== 'true';
@@ -393,7 +407,7 @@
         const on = b.getAttribute('aria-pressed') !== 'true', l = b.dataset.l;
         if (l === 'sat') {
           if (!has.sat) { b.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'translateX(0)' }], { duration: 300 }); note('Satellite imagery switches on once a MapTiler key is added to the server.', 4200); return; }
-          FR.setBase(map, on ? 'sat' : 'streets'); b.setAttribute('aria-pressed', on); return;
+          FR.setBase(map, on ? 'sat' : 'streets'); b.setAttribute('aria-pressed', on); const sc = el('satCredit'); if (sc) sc.hidden = !on || !!(FR.mapCfg.satellite || {}).key; return;
         }
         b.setAttribute('aria-pressed', on);
         if (l === 'rings') { ringsOn = on; rings.set(filtered, on); if (on) note('Rings show where unreviewed finds pile up. Tap one to open the queue.', 3600); }

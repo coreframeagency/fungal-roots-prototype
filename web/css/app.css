@@ -249,7 +249,8 @@ p,li{text-wrap:pretty}
 .s-1{grid-column:span 7;min-height:560px}.s-2{grid-column:span 5}.s-3{grid-column:span 5}.s-4{grid-column:span 4}.s-5{grid-column:span 4}.s-6{grid-column:span 4}
 .s-stack{grid-column:span 5;display:grid;gap:16px}
 @media (max-width:860px){.ed-grid>*{grid-column:span 12!important}.s-1{min-height:440px}}
-.masthead{font-family:var(--serif);font-weight:300;font-variation-settings:"SOFT" 100,"opsz" 144;font-size:clamp(56px,11vw,178px);line-height:.9;letter-spacing:-.04em;margin:0}
+.masthead{font-family:var(--serif);font-weight:300;font-variation-settings:"SOFT" 100,"opsz" 144;font-size:clamp(56px,10vw,150px);line-height:1.06;padding-bottom:.04em;letter-spacing:-.04em;margin:0;overflow-wrap:anywhere}
+html[lang=si] .masthead,html[lang=ta] .masthead{line-height:1.3;letter-spacing:0}
 .species-index .masthead{font-size:clamp(58px,9vw,142px);line-height:1.08;letter-spacing:-.045em;margin-bottom:20px!important}
 @media(max-width:860px){.species-index .masthead{font-size:clamp(52px,11vw,82px);line-height:1.08;margin-bottom:14px!important}}
 .masthead em{font-weight:500;color:var(--moss)}
@@ -2070,3 +2071,40 @@ html[data-theme=dark] img.mark,html[data-theme=dark] .sform-top img{filter:inver
 @media (max-width:860px){.cv-f{bottom:calc(var(--tabh) + 12px)}}
 .tabl{display:inline-flex;align-items:center;padding:8px 16px;border-radius:999px;text-decoration:none;color:var(--ink-2);min-height:40px}
 .tabl[aria-selected=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+
+/* explore: collapsible filters panel (desktop and tablet) */
+.ex-col{display:none}
+@media (min-width:861px){
+  .explore{transition:grid-template-columns .5s var(--ease-out)}
+  .explore.still,.explore.still .ex-panel{transition:none}
+  .ex-panel{transition:transform .5s var(--ease-out),visibility 0s}
+  .explore.exc{grid-template-columns:0 minmax(0,1fr)}
+  .explore.exc .ex-panel{width:400px;transform:translateX(-100%);visibility:hidden;transition:transform .5s var(--ease-out),visibility 0s .5s}
+  .ex-col{display:grid;place-items:center;position:absolute;z-index:4;top:calc(var(--navh) + 22px);left:16px;width:44px;height:44px;border-radius:50%;color:#eef2e6;transition:transform var(--t-fast) var(--ease-out),background var(--t-fast)}
+  .ex-col:hover{transform:translateY(-1px)}
+  .ex-col svg{width:20px;height:20px}
+  .explore .mchips{left:72px}
+  .explore.exc .ex-col{background:#e7ad4b;color:#132019}
+}
+@media (min-width:861px) and (max-width:1100px){.explore{grid-template-columns:340px minmax(0,1fr)}.explore.exc .ex-panel{width:340px}}
+.dlabel{transition:opacity .3s var(--ease-out)}
+.zclose .dlabel{opacity:0;pointer-events:none}
+
+/* text always stays inside its button, chip, tile or table */
+.btn{max-width:100%}
+html[lang=si] .btn,html[lang=ta] .btn{white-space:normal;text-align:center;line-height:1.3;padding-top:6px;padding-bottom:6px}
+html[lang=si] .chip,html[lang=ta] .chip{white-space:normal;max-width:100%}
+.hero-card .row{flex-wrap:wrap}
+.hero-card .row .btn{flex:1 1 200px}
+.obsh-actions{flex-wrap:wrap}
+.side-card .btn{width:100%}
+.ltile .lt b,.ltile .lt small{overflow-wrap:anywhere}
+html[lang=ta] .ltile .lt b{font-size:13px}
+html[lang=ta] .lcard .stylesw button{padding:0 10px}
+.tourb{text-wrap:balance;text-align:center;line-height:1.2;padding:6px 12px}
+.sform-disclaimer .linkbtn{min-height:0;height:auto;line-height:1.5;padding:4px 0;display:inline}
+.qtable{overflow-x:auto}
+@media (min-width:721px){.utab .acts{flex-wrap:wrap;justify-content:flex-end;max-width:320px;margin-left:auto}}
+html[lang=si] .chip,html[lang=ta] .chip{overflow-wrap:anywhere}
+@media (min-width:761px) and (max-width:1000px){.qtab .hm{display:none}}
+.rtab th:first-child,.rtab td:first-child{position:sticky;left:0;z-index:1;background:var(--card)}

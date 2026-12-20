@@ -28,7 +28,7 @@ api.get('/health', wrap(async (_req, res) => { await q('select 1'); res.json({ o
 api.get('/config', wrap(async (_req, res) => {
   res.set('cache-control', 'public, max-age=60');
   const st = await getSettings();
-  res.json({ site: { signup: !!st.signup, signupMode: modeOf(st), banner: st.banner || '', contact: st.contactEmail || '', playUrl: st.playUrl || '', appStoreUrl: st.appStoreUrl || '' }, map: { pmtiles: config.pmtilesUrl || null, satellite: config.maptilerKey ? { key: config.maptilerKey } : null, terrain: config.terrainUrl || null } });
+  res.json({ site: { signup: !!st.signup, signupMode: modeOf(st), banner: st.banner || '', contact: st.contactEmail || '', playUrl: st.playUrl || '', appStoreUrl: st.appStoreUrl || '' }, map: { pmtiles: config.pmtilesUrl || null, satellite: config.maptilerKey ? { key: config.maptilerKey } : { free: true }, terrain: config.terrainUrl || null } });
 }));
 
 /* ---------- sign in / out ---------- */
@@ -239,7 +239,7 @@ admin.get('/health', wrap(async (_req, res) => {
     ok: true, node: process.version, uptimeMinutes: Math.round(process.uptime() / 60),
     users: u,
     ai: { configured: aiConfigured(), provider: config.aiProvider, caps: { daily: st.aiDailyPerUser, monthly: st.aiMonthlyTotal }, month: ai.map(r => ({ kind: r.kind, requests: r.n, tokensIn: Number(r.tin), tokensOut: Number(r.tout) })) },
-    services: { streetMap: !!config.pmtilesUrl, satellite: !!config.maptilerKey, terrain: !!config.terrainUrl, ai: aiConfigured(), photoStorage: false }
+    services: { streetMap: !!config.pmtilesUrl, satellite: true, terrain: !!config.terrainUrl, ai: aiConfigured(), photoStorage: false }
   });
 }));
 

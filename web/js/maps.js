@@ -142,6 +142,21 @@
   /* ---------- base map: streets, terrain, satellite (each only when its source is configured) ---------- */
   let proto = false;
   const flavorOf = theme => theme === 'night' ? 'dark' : 'light';
+  const TINT = {
+    night: { background: '#0b1f17', earth: '#1d4030', water: '#0b1f17', park_a: '#21483a', park_b: '#21483a', wood_a: '#1f4535', wood_b: '#1f4535', scrub_a: '#1e4233', scrub_b: '#1e4233', sand: '#24452f', beach: '#2a4a33', glacier: '#24473a', hospital: '#1f4232', school: '#1f4232', industrial: '#1d3d2e', pedestrian: '#1f4232', aerodrome: '#1f4232', zoo: '#21483a', military: '#1d3d2e', pier: '#2c5240', runway: '#2c5240', buildings: '#183526',
+      other: '#2b4f3d', minor_service: '#2b4f3d', minor_a: '#33584a', minor_b: '#2b4f3d', link: '#33584a', major: '#3d6352', highway: '#4f7363', bridges_other: '#2b4f3d', bridges_minor: '#2b4f3d', bridges_link: '#33584a', bridges_major: '#3d6352', bridges_highway: '#4f7363', railway: '#163126',
+      minor_service_casing: '#1d4030', minor_casing: '#1d4030', link_casing: '#1d4030', major_casing_late: '#1d4030', highway_casing_late: '#1d4030', major_casing_early: '#1d4030', highway_casing_early: '#1d4030', boundaries: 'rgba(246,241,230,.22)',
+      roads_label_minor: '#8fa597', roads_label_minor_halo: '#1d4030', roads_label_major: '#a9bcae', roads_label_major_halo: '#1d4030', ocean_label: '#5f8573', subplace_label: '#9db1a3', subplace_label_halo: '#16382a', city_label: '#e9e2d2', city_label_halo: '#16382a', state_label: '#7f978a', state_label_halo: '#16382a', country_label: '#a9bcae', address_label: '#8fa597', address_label_halo: '#16382a',
+      landcover: { grassland: '#204636', barren: '#25472f', urban_area: '#1f3f30', farmland: '#21473a', glacier: '#24473a', scrub: '#1f4434', forest: '#1b3e2f' } },
+    paper: { background: '#cfdcd3', earth: '#f4eee0', water: '#cfdcd3', park_a: '#e4e8cf', park_b: '#e4e8cf', wood_a: '#e2e6cc', wood_b: '#e2e6cc', scrub_a: '#ebebd3', scrub_b: '#ebebd3', sand: '#efe6cc', beach: '#efe6cc', buildings: '#e6dfcd',
+      boundaries: 'rgba(19,32,25,.28)', city_label: '#22362b', city_label_halo: '#f4eee0', subplace_label: '#5d6e63', subplace_label_halo: '#f4eee0', ocean_label: '#6f8b7d',
+      landcover: { grassland: '#e9ecd5', barren: '#f1e9d4', urban_area: '#ebe5d6', farmland: '#ecebd3', glacier: '#f7f4ec', scrub: '#e8e9d1', forest: '#dfe5cb' } }
+  };
+  /* Our own sea layer and district names replace the tile background, country name and town names at island scale. */
+  const baseLayers = theme => FRTiles.layers('basemap', flavor(theme), { lang: FR.lang || 'en' })
+    .filter(l => l.id !== 'background' && l.id !== 'places_country')
+    .map(l => l.id === 'places_locality' ? Object.assign({}, l, { minzoom: 8.6 }) : l);
+  const flavor = theme => { const f = FRTiles.namedFlavor(flavorOf(theme)), t = TINT[theme] || {}; return Object.assign({}, f, t, { landcover: Object.assign({}, f.landcover, t.landcover || {}) }); };
   FR.addBase = (map, theme) => {
     const cfg = FR.mapCfg || {};
     const has = { streets: false, terrain: false, sat: false };
@@ -151,13 +166,18 @@
     }
     if (cfg.satellite && cfg.satellite.key) {
       map.addSource('sat', { type: 'raster', tiles: ['https://api.maptiler.com/tiles/satellite-v2/{z}/{x}/{y}.jpg?key=' + encodeURIComponent(cfg.satellite.key)], tileSize: 512, maxzoom: 20, attribution: '© MapTiler © OpenStreetMap contributors' });
-      map.addLayer({ id: 'sat', type: 'raster', source: 'sat', layout: { visibility: 'none' } });
+    } else if (cfg.satellite) {
+      // Sentinel-2 cloudless 2016: CC BY 4.0, no key. 10 m pixels, so it softens past zoom 13.
+      map.addSource('sat', { type: 'raster', tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg'], tileSize: 256, maxzoom: 15, attribution: '<a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless</a> by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016 & 2017)' });
+    }
+    if (map.getSource('sat')) {
+      map.addLayer({ id: 'sat', type: 'raster', source: 'sat', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 250, 'raster-saturation': -.08, 'raster-contrast': .06 } });
       has.sat = true;
     }
     if (cfg.pmtiles && window.FRTiles) {
       if (!proto) { maplibregl.addProtocol('pmtiles', new FRTiles.Protocol().tile); proto = true; }
       map.addSource('basemap', { type: 'vector', url: 'pmtiles://' + cfg.pmtiles, attribution: '© OpenStreetMap contributors, Protomaps' });
-      FRTiles.layers('basemap', FRTiles.namedFlavor(flavorOf(theme)), { lang: FR.lang || 'en' }).forEach(l => map.addLayer(l));
+      baseLayers(theme).forEach(l => map.addLayer(l));
       has.streets = true;
     }
     map.__has = has;
@@ -169,7 +189,7 @@
     const hidden = map.__base === 'sat';
     map.getStyle().layers.filter(l => l.source === 'basemap').forEach(l => map.removeLayer(l.id));
     const before = map.getLayer('ext') ? 'ext' : undefined;
-    FRTiles.layers('basemap', FRTiles.namedFlavor(flavorOf(theme)), { lang: FR.lang || 'en' }).forEach(l => { if (hidden) l.layout = Object.assign({}, l.layout, { visibility: 'none' }); map.addLayer(l, before); });
+    baseLayers(theme).forEach(l => { if (hidden) l.layout = Object.assign({}, l.layout, { visibility: 'none' }); map.addLayer(l, before); });
     try { map.setSprite(new URL('map-assets/sprites/v4/' + flavorOf(theme), document.baseURI).href); } catch (e) { }
   };
   /* base: 'streets' | 'sat'. Satellite hides the vector layers and the district fill; boundaries stay. */
@@ -315,5 +335,6 @@
   FR.distLabels = (map, show) => {
     if (!map.__labels) { const c = FR.centroids(); map.__labels = Object.keys(c).map(n => { const el = document.createElement('div'); el.className = 'dlabel'; el.textContent = n; return new maplibregl.Marker({ element: el }).setLngLat(c[n]); }); }
     map.__labels.forEach(m => show ? m.addTo(map) : m.remove());
+    if (!map.__lz) { map.__lz = true; const z = () => map.getContainer().classList.toggle('zclose', map.getZoom() > 9); map.on('zoom', z); z(); }
   };
 })(window.FR);
