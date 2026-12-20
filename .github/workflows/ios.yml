@@ -1,0 +1,41 @@
+# Builds the iPhone app on a Mac in GitHub's cloud.
+#  - Every run: a simulator build, which proves the app compiles (no Apple account needed).
+#  - Signing and App Store upload need an Apple Developer account; the steps are in docs/APP-STORE.md.
+name: iPhone app
+on:
+  workflow_dispatch:
+    inputs:
+      api_base:
+        description: Server the app talks to (https origin). Empty uses the API_BASE variable.
+        required: false
+  push:
+    branches: [feature/phase-1-backend, production]
+    paths: ['mobile/**', 'web/js/**', 'web/index.html', '.github/workflows/ios.yml']
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    defaults: { run: { working-directory: mobile } }
+    env:
+      API_BASE: ${{ inputs.api_base || vars.API_BASE || 'https://fungal-roots-staging.onrender.com' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: mobile/package-lock.json }
+      - run: npm ci
+      - name: Copy the web platform into the app and point it at the server
+        run: npm run www
+      - run: npx cap sync ios
+      - name: Build for the iPhone simulator (no signing)
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -40
+          ls build/Build/Products/Debug-iphonesimulator
+      - name: Keep the simulator app
+        run: cd build/Build/Products/Debug-iphonesimulator && zip -qr ../../../../fungal-roots-simulator.zip App.app
+      - uses: actions/upload-artifact@v4
+        with: { name: fungal-roots-ios-simulator, path: mobile/fungal-roots-simulator.zip, retention-days: 14 }
