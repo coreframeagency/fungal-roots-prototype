@@ -129,13 +129,16 @@ contentApi.get('/media/:id', wrap(async (req, res) => {
 
 // First start: starter stories and default site pages, so the site is never empty. Staff edit or delete them afterwards.
 export async function seedContent() {
-  const { rows } = await q('select count(*)::int n from content');
-  if (rows[0].n > 0) return;
   const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'seed');
-  const items = [...JSON.parse(readFileSync(join(dir, 'pages.json'), 'utf8')), ...JSON.parse(readFileSync(join(dir, 'stories.json'), 'utf8'))];
+  const { rows } = await q('select count(*)::int n from content');
+  // Site pages are added whenever one is missing, so new pages reach an existing database; edits are never overwritten.
+  // Starter stories only go into an empty database.
+  const items = [...JSON.parse(readFileSync(join(dir, 'pages.json'), 'utf8')), ...(rows[0].n ? [] : JSON.parse(readFileSync(join(dir, 'stories.json'), 'utf8')))];
+  let added = 0;
   for (const it of items) {
-    await q(`insert into content (id, kind, title, dek, cat, cover, mins, blocks, status, published_at) values ($1,$2,$3,$4,$5,$6,$7,$8,'published', now()) on conflict do nothing`,
+    const r = await q(`insert into content (id, kind, title, dek, cat, cover, mins, blocks, status, published_at) values ($1,$2,$3,$4,$5,$6,$7,$8,'published', now()) on conflict do nothing`,
       [it.id, it.kind, it.title, it.dek || '', it.cat || '', it.cover || '', it.mins || null, JSON.stringify(cleanBlocks(it.blocks))]);
+    added += r.rowCount;
   }
-  console.log('seeded', items.length, 'pages and stories');
+  if (added) console.log('seeded', added, 'pages and stories');
 }

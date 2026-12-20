@@ -221,8 +221,8 @@ packsApi.post('/observations/:code/project', requirePerm('review'), wrap(async (
 export async function openProject(id) { return id ? !!(await q("select 1 from projects where id = $1 and status = 'open'", [id])).rows.length : false; }
 
 /* =============== scheduled email reports =============== */
-const emailReady = () => !!config.resendKey && !!config.emailFrom;
-async function sendEmail(to, subject, html, text) {
+export const emailReady = () => !!config.resendKey && !!config.emailFrom;
+export async function sendEmail(to, subject, html, text) {
   if (!emailReady()) throw new Error('Email is not set up. Add RESEND_API_KEY and EMAIL_FROM.');
   const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + config.resendKey, 'content-type': 'application/json' },
     body: JSON.stringify({ from: config.emailFrom, to, subject, html, text }) });

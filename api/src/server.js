@@ -10,6 +10,7 @@ import { hashPassword } from './security.js';
 import { seedContent } from './content.js';
 import { mountPages } from './pages.js';
 import { runSchedules } from './packs.js';
+import { sendNoticeEmails } from './notify.js';
 
 async function bootstrapAdmin() {
   const { rows } = await q('select count(*)::int n from users');
@@ -38,5 +39,6 @@ if (existsSync(web)) {
 
 // Scheduled email reports: checked every 30 minutes; each schedule sends at most once per period.
 setInterval(() => runSchedules().catch(e => console.error('schedules', e.message)), 30 * 60e3).unref();
+setInterval(() => sendNoticeEmails().catch(e => console.error('notice emails', e.message)), 5 * 60e3).unref();
 
 app.listen(config.port, () => console.log(`api on :${config.port}`));

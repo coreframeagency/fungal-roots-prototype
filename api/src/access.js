@@ -124,7 +124,7 @@ accessApi.post('/me/delete', requireAuth, wrap(async (req, res) => {
 }));
 
 /* ---- privacy choices ---- */
-export const PREF_DEFAULTS = { hideExact: true, showName: true, contactOk: false };
+export const PREF_DEFAULTS = { hideExact: true, showName: true, contactOk: false, emailNotify: true };
 export const prefsOf = u => ({ ...PREF_DEFAULTS, ...((u && u.prefs) || {}) });
 accessApi.get('/me/prefs', requireAuth, wrap(async (req, res) => {
   const { rows } = await q('select prefs from users where id = $1', [req.user.id]);

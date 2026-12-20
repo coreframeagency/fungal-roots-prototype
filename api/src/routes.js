@@ -9,6 +9,7 @@ import { obsApi } from './observations.js';
 import { taxaApi } from './taxa.js';
 import { accessApi } from './access.js';
 import { contentApi } from './content.js';
+import { notifyApi } from './notify.js';
 import { packsApi, userOut, issueTicket } from './packs.js';
 import { checkPasswordStrength, hashPassword, hashToken, isEmail, tempPassword, verifyPassword } from './security.js';
 
@@ -304,6 +305,7 @@ admin.post('/users/:id/reset-password', wrap(async (req, res) => {
 
 api.use(contentApi); // before the admin router: reviewers edit stories too
 api.use(packsApi);
+api.use(notifyApi);
 api.use('/admin', admin);
 api.use(obsApi);
 api.use(taxaApi);

@@ -61,11 +61,11 @@
       <div id="tabOther" hidden></div>
     </div></section>`;
 
-    let help = [], roles = [], staff = [];
+    let help = [], msgs = [], roles = [], staff = [];
     const roleName = k => (roles.find(r => r.key === k) || {}).name || 'Reviewer';
     const load = async () => {
       try { roles = (await FR.api('/admin/roles')).roles; staff = (await FR.api('/admin/staff')).staff; } catch (e) { }
-      try { users = (await FR.api('/admin/users')).users; try { help = (await FR.api('/admin/help')).requests; } catch (e) { help = []; } const pn = users.filter(u => u.approval === 'pending').length + help.length; $('#reqN').hidden = !pn; $('#reqN').textContent = pn; draw(); }
+      try { users = (await FR.api('/admin/users')).users; try { help = (await FR.api('/admin/help')).requests; } catch (e) { help = []; } try { msgs = (await FR.api('/admin/contact')).messages; } catch (e) { msgs = []; } const pn = users.filter(u => u.approval === 'pending').length + help.length + msgs.length; $('#reqN').hidden = !pn; $('#reqN').textContent = pn; draw(); }
       catch (x) { $('#ub').innerHTML = `<tr><td colspan="6"><div class="empty" style="padding:32px">${ic('alert')}<b>Users could not load</b>${esc(x.message)}</div></td></tr>`; }
     };
     const draw = () => {
@@ -154,10 +154,14 @@
       requests() {
         const P = users.filter(u => u.approval === 'pending');
         const H = help.length ? `<h3 style="margin:0 0 12px">Password help</h3><p class="small" style="margin:0 0 12px;color:var(--muted)">People who used “Forgot your password?” on the sign-in page. Reset the password, then send the temporary one to them privately (WhatsApp or a call).</p><div class="ivlist" style="margin-bottom:32px">${help.map(h => `<div class="ivrow" data-h="${h.id}"><span><b>${esc(h.name)}</b> · ${esc(h.email)}</span><span class="small">Asked ${when(h.at)}${h.note ? ' · “' + esc(h.note) + '”' : ''}</span><span class="row" style="gap:8px;grid-row:1 / span 2;grid-column:2"><button class="btn btn-forest btn-sm" data-hr="${h.id}">${ic('lock')}Reset password</button><button class="btn btn-line btn-sm" data-hd="${h.id}">Done</button></span></div>`).join('')}</div><h3 style="margin:0 0 12px">Account requests</h3>` : '';
-        body().innerHTML = H + `<p class="small" style="margin:0 0 14px;color:var(--muted)">${FR.site.signup ? 'Account requests from the sign-in page. Nothing is active until you approve it.' : 'Sign-up is closed, so new requests cannot arrive. Turn it on under Settings.'}</p>`
+        const TOP = { general: 'General', records: 'A record', account: 'Account', partnership: 'Partnership', press: 'Press' };
+        const M = msgs.length ? `<h3 style="margin:0 0 12px">Messages</h3><p class="small" style="margin:0 0 12px;color:var(--muted)">From the contact form. Reply by email, then mark it done.</p><div class="msglist" style="margin-bottom:32px">${msgs.map(m => `<article class="msg" data-m="${m.id}"><header><b>${esc(m.name)}</b><span class="tag">${TOP[m.topic] || 'General'}</span><small>${new Date(m.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</small></header><p>${esc(m.message).replace(/\n/g, '<br>')}</p><div class="row" style="gap:8px"><a class="btn btn-line btn-sm" href="mailto:${encodeURIComponent(m.email)}?subject=${encodeURIComponent('Re: your message to Fungal Roots')}">${ic('mail')}Reply to ${esc(m.email)}</a><button class="btn btn-ghost btn-sm" type="button" data-md="${m.id}">${ic('check')}Done</button></div></article>`).join('')}</div>` : '';
+        body().innerHTML = M + H + `<p class="small" style="margin:0 0 14px;color:var(--muted)">${FR.site.signup ? 'Account requests from the sign-in page. Nothing is active until you approve it.' : 'Sign-up is closed, so new requests cannot arrive. Turn it on under Settings.'}</p>`
           + (P.length ? `<div class="qtable"><table><thead><tr><th>Person</th><th class="hm">Requested</th><th><span class="sr">Actions</span></th></tr></thead><tbody>${P.map(u => `<tr data-id="${u.id}"><td><div class="person"><i>${esc(FR.initials(u.name))}</i><span><b>${esc(u.name)}</b><small>${esc(u.email)}</small></span></div></td><td class="hm">${when(u.created_at)}</td><td><div class="row" style="justify-content:flex-end;gap:6px"><button class="btn btn-forest btn-sm" data-rq="approve">${ic('check', 2)}Approve</button><button class="btn btn-line btn-sm" data-rq="reject">Decline</button></div></td></tr>`).join('')}</tbody></table></div>`
             : `<div class="empty" style="padding:40px">${ic('check')}<b>No requests waiting</b>New requests show here.</div>`);
         body().onclick = async e => {
+          const md = e.target.closest('[data-md]');
+          if (md) { md.disabled = true; try { await FR.api(`/admin/contact/${md.dataset.md}/done`, { method: 'POST' }); msgs = msgs.filter(x => x.id !== md.dataset.md); await load(); tabs.requests(); } catch (x) { FR.toast(x.message, 'alert'); md.disabled = false; } return; }
           const hb = e.target.closest('[data-hr],[data-hd]');
           if (hb) {
             const h = help.find(x => x.id === (hb.dataset.hr || hb.dataset.hd)); const u = users.find(x => x.email.toLowerCase() === h.email.toLowerCase()); hb.disabled = true;

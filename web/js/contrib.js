@@ -583,7 +583,7 @@
     if (!FR.need('contributor', app)) return;
     FR.title = 'Profile';
     const mine = FR.myObs().filter(o => o.status !== 'draft'); const ver = mine.filter(o => o.status === 'verified');
-    const p = Object.assign({ hideExact: true, showName: true, contactOk: false }, FR.prefs || {});
+    const p = Object.assign({ hideExact: true, showName: true, contactOk: false, emailNotify: true }, FR.prefs || {});
     const sw = (k, t, s, i) => `<button class="switch-row light-sw" role="switch" aria-checked="${!!p[k]}" data-k="${k}"><span style="display:flex;gap:14px;align-items:center">${ic(i)}<span class="t"><b>${t}</b><span>${s}</span></span></span><span class="sw"></span></button>`;
     app.innerHTML = `<section class="page-top grain paper" style="padding-bottom:36px"><div class="wrap">
       <div class="prof-head"><div class="avatar">${FR.avatarSrc(FR.me) ? `<img src="${FR.avatarSrc(FR.me)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">` : FR.initials(FR.myName())}</div><div><h1 style="font-size:clamp(36px,4.4vw,60px)">${FR.esc(FR.myName())}</h1><p class="small" style="margin:6px 0 0">${esc(FR.me ? FR.me.email : '')}</p></div>
@@ -600,6 +600,10 @@
           ${sw('hideExact', 'Hide exact locations by default', 'New finds start with an approximate public pin (about 5 km). You can change it per find.', 'eyeoff')}
           ${sw('showName', 'Show my name on public records', 'Shown as first name and initial. Off: records show “Contributor”.', 'user')}
           ${sw('contactOk', 'Let the research team contact me', 'By email, about my records only.', 'mail')}
+        </div>
+        <div class="panel"><h3>Notifications</h3>
+          ${sw('emailNotify', 'Email me about my finds', 'When a find is verified or a reviewer asks something. One short email, not one per update.', 'bell')}
+          <a class="btn btn-line btn-sm" href="#inbox" style="margin-top:8px">${ic('bell')}See all notifications</a>
         </div>
         <div class="panel"><h3>Field mode</h3><button class="switch-row light-sw" role="switch" aria-checked="${!!FR.st.fieldMode}" id="pfField" style="border-top:0;padding-top:0"><span style="display:flex;gap:14px;align-items:center">${ic('wifioff')}<span class="t"><b>Work offline</b><span>Record with no signal. Finds are kept on this phone and sent when you are back online.</span></span></span><span class="sw"></span></button></div>
         <div class="panel"><h3>Your data</h3><p class="small">A copy of everything you have submitted.</p><button class="btn btn-line btn-sm" id="dl">${ic('down')}Download my data</button></div>

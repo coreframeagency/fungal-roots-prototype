@@ -7,6 +7,7 @@ import { AiError, aiConfigured, callTool, checkCaps, logUsage } from './ai.js';
 import { config } from './config.js';
 import { MAX_PHOTO_BYTES, cleanJpeg } from './photos.js';
 import { autoAssign, openProject } from './packs.js';
+import { notifyReply, notifyReview } from './notify.js';
 
 const wrap = fn => (req, res, next) => fn(req, res, next).catch(next);
 const aiWrap = fn => wrap(async (req, res) => {
@@ -169,6 +170,7 @@ obsApi.post('/observations/:code/reply', requireAuth, wrap(async (req, res) => {
   await q(`update observations set status = 'review', notes = left(trim(both from coalesce(notes, '') || E'\n' || $2), 1200),
     substrate = coalesce(nullif($3, ''), substrate), habitat = coalesce(nullif($4, ''), habitat) where id = $1`, [o.id, 'Answer: ' + text, sub, hab]);
   await event(o.id, req.user, `Answered: ${text}`);
+  await notifyReply(req.params.code, req.user.id);
   res.json({ observation: (await load(req.params.code, req.user)).obs });
 }));
 
@@ -198,6 +200,7 @@ const applyReview = async (code, user, b) => {
   const label = { verified: `Verified as ${sp}${b.certainty ? ' (' + clean(b.certainty, 20).toLowerCase() + ')' : ''}`, evidence: 'Asked for more photos', needs_info: 'Asked for more information', rejected: 'Marked not a fungus', duplicate: `Flagged as a duplicate of ${dupOf}`, review: 'Returned to the review queue', ai: 'Returned to the review queue' }[b.status];
   await event(rows[0].id, user, label + (note ? `: ${note}` : '') + (sens && b.status === 'verified' ? '. Location hidden (sensitive genus).' : ''));
   await audit(user.id, 'observation.review', null, { code: rows[0].code, status: b.status });
+  await notifyReview(rows[0].code, user.id, b.status, sp, note);
   return rows[0].code;
 };
 const refuse = (res, e) => { if (e instanceof Refusal) return res.status(e.status).json({ error: e.message }); throw e; };

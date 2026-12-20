@@ -10,7 +10,8 @@
     <div><img src="img/logo-ivory.png" alt="Fungal Roots Sri Lanka" width="160" height="120" style="height:120px;width:auto;margin-bottom:16px"><p style="max-width:34ch;font-size:15px">A shared field record of the fungi of Sri Lanka, built by the people who find them.</p>${FR.storeBadges('ft-badges')}${FR.site.contact ? `<p style="margin-top:16px"><a class="ft-mail" href="mailto:${esc(FR.site.contact)}">${ic('mail')}${esc(FR.site.contact)}</a></p>` : ''}</div>
     <div><h4>Explore</h4><a href="#explore">Sightings map</a><a href="#species">Species library</a><a href="#stories">Stories</a><a href="#compare">Compare districts</a></div>
     <div><h4>Take part</h4><a href="#record">Record a find</a>${FR.me ? `<a href="#mine">My finds</a><a href="#profile">Profile</a>` : `<a href="#signin">Sign in</a>${FR.site.signupMode === 'open' ? '<a href="#signup">Create an account</a>' : ''}`}</div>
-    <div><h4>Fungal Roots</h4><a href="#about">About</a><a href="#page-privacy">Privacy policy</a><a href="#page-terms">Terms of use</a><a href="#page-delete-account">Delete your account</a></div>
+    <div><h4>Help</h4><a href="#page-mushroom-safety">Mushroom safety</a><a href="#page-guidelines">Recording guidelines</a><a href="#page-faq">Questions and answers</a><a href="#contact">Contact us</a></div>
+    <div><h4>Fungal Roots</h4><a href="#about">About</a><a href="#page-privacy">Privacy policy</a><a href="#page-terms">Terms of use</a><a href="#page-cookies">Cookies</a><a href="#page-delete-account">Delete your account</a></div>
   </div><div class="disc"><span>Sightings are recorded by contributors and checked by the review team. Never eat a wild mushroom based on a photo or an AI suggestion.</span><span>District boundaries: geoBoundaries (CC BY 4.0). © ${new Date().getFullYear()} Fungal Roots Sri Lanka.</span></div></div></footer>`;
 
   /* ---------------- FOOTER FOREST FLOOR ---------------- */

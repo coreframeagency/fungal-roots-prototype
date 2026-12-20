@@ -465,7 +465,7 @@ test('privacy choices, data export, answering a reviewer, photos after a request
   const pw = await hashPassword('Field-notes-2026');
   await q("insert into users (email,name,role,password_hash,must_change_password) values ('pv@fr.lk','Priya Vass','contributor',$1,false),('pvr@fr.lk','Pri Reviewer','reviewer',$1,false)", [pw]);
   const me = (await login('pv@fr.lk', 'Field-notes-2026')).json.token, rv = (await login('pvr@fr.lk', 'Field-notes-2026')).json.token;
-  assert.deepEqual((await call('/api/me/prefs', { token: me })).json.prefs, { hideExact: true, showName: true, contactOk: false });
+  assert.deepEqual((await call('/api/me/prefs', { token: me })).json.prefs, { hideExact: true, showName: true, contactOk: false, emailNotify: true });
   assert.equal((await call('/api/me/prefs', { method: 'PUT', token: me, body: { showName: 'yes' } })).status, 400);
   const o = (await call('/api/observations', { method: 'POST', token: me, body: { lat: 7.3, lon: 80.6, date: '2026-12-01', district: 'Kandy', notes: 'Small caps' } })).json.observation;
   assert.equal((await call('/api/observations/' + o.id)).json.observation.by, 'Priya V.');
@@ -606,6 +606,43 @@ test('admin packs: custom roles, two-step sign-in, assignment, trusted, projects
   assert.equal(scheduleDue(s0, mon8), true); assert.equal(scheduleDue(s0, mon6), false); assert.equal(scheduleDue(s0, tue8), false);
   assert.equal(scheduleDue({ ...s0, last_sent_at: new Date('2027-01-04T01:40:00Z') }, mon8), false);
   assert.equal(scheduleDue({ ...s0, cadence: 'monthly' }, new Date('2027-02-01T03:00:00Z')), true);
+});
+
+test('notifications about my records, and the contact form', async () => {
+  const pw = await hashPassword('Field-notes-2026');
+  await q("insert into users (email,name,role,password_hash,must_change_password) values ('nt@fr.lk','Nimal T','contributor',$1,false),('ntr@fr.lk','Nita Reviewer','reviewer',$1,false),('nta@fr.lk','Nat Admin','admin',$1,false)", [pw]);
+  const me = (await login('nt@fr.lk', 'Field-notes-2026')).json.token, rv = (await login('ntr@fr.lk', 'Field-notes-2026')).json.token, ad = (await login('nta@fr.lk', 'Field-notes-2026')).json.token;
+  const o = (await call('/api/observations', { method: 'POST', token: me, body: { lat: 7.3, lon: 80.6, date: '2026-12-01', district: 'Kandy' } })).json.observation;
+  assert.equal((await call('/api/me/notifications', { token: me })).json.unread, 0);
+  await call(`/api/observations/${o.id}/review`, { method: 'PATCH', token: rv, body: { status: 'needs_info', note: 'What was it growing on?' } });
+  let n = (await call('/api/me/notifications', { token: me })).json;
+  assert.equal(n.unread, 1); assert.equal(n.items[0].kind, 'needs_info'); assert.equal(n.items[0].code, o.id); assert.match(n.items[0].body, /growing on/);
+  // the reviewer hears back when the recorder answers
+  await call(`/api/observations/${o.id}/reply`, { method: 'POST', token: me, body: { text: 'A fallen log' } });
+  assert.equal((await call('/api/me/notifications', { token: rv })).json.items[0].kind, 'reply');
+  await call(`/api/observations/${o.id}/review`, { method: 'PATCH', token: rv, body: { status: 'verified', sp: 'pleurotus' } });
+  n = (await call('/api/me/notifications', { token: me })).json;
+  assert.equal(n.unread, 2); assert.match(n.items[0].title, /verified as Pleurotus/);
+  // nobody else can read or clear them
+  assert.equal((await call('/api/me/notifications', { token: ad })).json.items.length, 0);
+  assert.equal((await call('/api/me/notifications')).status, 401);
+  await call('/api/me/notifications/read', { method: 'POST', token: me, body: { ids: [n.items[0].id] } });
+  assert.equal((await call('/api/me/notifications', { token: me })).json.unread, 1);
+  await call('/api/me/notifications/read', { method: 'POST', token: me, body: {} });
+  assert.equal((await call('/api/me/notifications', { token: me })).json.unread, 0);
+  // email notices can be switched off
+  assert.equal((await call('/api/me/prefs', { method: 'PUT', token: me, body: { emailNotify: false } })).json.prefs.emailNotify, false);
+  // contact form: checked, bots dropped quietly, only admins read it
+  assert.equal((await call('/api/contact', { method: 'POST', body: { name: 'A', email: 'x', message: 'hi' } })).status, 400);
+  assert.equal((await call('/api/contact', { method: 'POST', body: { name: 'Bot', email: 'b@x.lk', message: 'Buy cheap things now', website: 'spam.example' } })).status, 200);
+  assert.equal((await call('/api/contact', { method: 'POST', body: { name: 'Kamala Silva', email: 'Kamala@Example.lk', topic: 'partnership', message: 'We run a nature club in Kandy and would like to join.' } })).status, 201);
+  assert.equal((await call('/api/admin/contact', { token: rv })).status, 403);
+  const m = (await call('/api/admin/contact', { token: ad })).json.messages;
+  assert.equal(m.length, 1); assert.equal(m[0].email, 'kamala@example.lk'); assert.equal(m[0].topic, 'partnership');
+  assert.equal((await call(`/api/admin/contact/${m[0].id}/done`, { method: 'POST', token: ad })).json.ok, true);
+  assert.equal((await call('/api/admin/contact', { token: ad })).json.messages.length, 0);
+  // the new site pages exist
+  for (const id of ['mushroom-safety', 'guidelines', 'faq', 'cookies']) assert.equal((await call('/api/content/' + id)).status, 200, id);
 });
 
 test('security headers and API caching', async () => {
