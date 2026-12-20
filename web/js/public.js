@@ -128,6 +128,7 @@
       ${latest.length ? `<div class="scroll-x" id="finds" style="padding:0 max(4vw,18px)">${latest.map(FR.findCard).join('')}</div>` : `<div class="wrap"><div class="empty" style="padding:40px">${ic('mush')}<b>No sightings yet</b>The first records will appear here.</div></div>`}
     </section>
 
+    <section class="iow" id="iow" hidden aria-labelledby="iowH"></section>
     <section class="band tight kingdoms" aria-labelledby="kgH"><div class="wrap">
       <p class="kg-k" id="kgH">Three kingdoms. One interconnected world.</p>
       <p class="kg-w" aria-label="Flora, fauna, funga"><span>Flora.</span> <span>Fauna.</span> <span class="fg">Funga.<svg viewBox="0 0 300 40" preserveAspectRatio="none" aria-hidden="true"><path d="M4 26 C 40 10, 70 36, 104 22 S 168 8, 196 24 S 262 34, 296 16"/><path class="br" d="M104 22 C 112 32, 122 34, 132 38"/><path class="br" d="M196 24 C 204 12, 214 8, 226 6"/></svg></span></p>
@@ -173,6 +174,7 @@
     // the thread under "Funga." draws once when it comes into view
     const fg = $('.kingdoms .fg'); if (fg && 'IntersectionObserver' in window) { const io2 = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { fg.classList.add('on'); io2.disconnect(); } }, { threshold: .6 }); io2.observe(fg); FR.cleanup.push(() => io2.disconnect()); } else if (fg) fg.classList.add('on');
     FR.howItWorks(app);
+    FR.loadFeatured().then(f => { const el = $('#iow'); if (!f || !el) return; el.innerHTML = FR.iowHTML(f); el.hidden = false; });
     const sc = $('#finds');
     if (sc) { const step = () => (sc.firstElementChild ? sc.firstElementChild.offsetWidth + 16 : 300);
       $('#cPrev').onclick = () => sc.scrollBy({ left: -step(), behavior: 'smooth' });
@@ -182,6 +184,21 @@
   function count(list, k) { const c = {}; list.forEach(o => c[o[k]] = (c[o[k]] || 0) + 1); return c; }
   FR.count = count;
   function storyCard(s, cls) { return `<a class="story ${cls.replace('big', '').trim()} ${cls.includes('big') ? 'big' : ''}" href="#story-${esc(s.id)}"><img src="${esc(FR.coverOf(s))}" alt="" loading="lazy"><div class="in">${s.cat ? `<span class="cat">${esc(s.cat)}</span>` : ''}<h3>${esc(s.title)}</h3>${cls.includes('big') ? `<p>${esc(s.dek)}</p>` : ''}</div></a>`; }
+
+  /* ---------------- IMAGE OF THE WEEK ---------------- */
+  FR.loadFeatured = async () => {
+    if (FR._featured !== undefined && Date.now() - (FR._featuredAt || 0) < 60000) return FR._featured;
+    try { FR._featured = (await FR.api('/featured')).featured; } catch (e) { FR._featured = null; }
+    FR._featuredAt = Date.now(); return FR._featured;
+  };
+  FR.iowHTML = f => {
+    const s = FR.SPECIES[f.sp] || {}, src = FR.mediaURL(f.src);
+    const by = f.handle ? `<a href="#recorder-${esc(f.handle)}">${esc(f.by)}</a>` : esc(f.by);
+    return `<div class="iow-in"><a class="iow-ph" href="#obs-${esc(f.code)}"><img src="${esc(src)}" alt="${esc(s.name || 'Fungus')}, ${esc(f.district)}" loading="lazy"></a>
+      <div class="iow-copy"><p class="iow-k" id="iowH">${ic('star')}Image of the week</p><h2><i>${esc(s.name || 'Unnamed find')}</i></h2>${s.common ? `<p class="iow-c">${esc(s.common)}</p>` : ''}
+      <p class="iow-m">${f.district ? `${ic('pin')}${esc(f.district)} · ` : ''}Photographed by ${by}</p>
+      <a class="btn btn-line-light" href="#obs-${esc(f.code)}">${ic('cr', 2)}Open the record</a></div></div>`;
+  };
 
   /* ---------------- EXPLORE ---------------- */
   V.explore = (app) => {
@@ -499,6 +516,14 @@
     gs.addEventListener('scroll', () => { const i = Math.round(gs.scrollLeft / gs.clientWidth); gi = i; $$('.obsh-thumbs button').forEach((b, j) => b.setAttribute('aria-current', j === i)); }, { passive: true });
     if ($('#gp')) { $('#gp').onclick = () => go(gi - 1); $('#gn').onclick = () => go(gi + 1); }
     $$('.obsh-thumbs button').forEach(b => b.onclick = () => go(+b.dataset.i));
+    if (FR.isAdmin && o.status === 'verified' && (o.photos || []).filter(Boolean).length) {
+      $('.obsh-caption').insertAdjacentHTML('afterend', `<button class="btn btn-glass btn-sm iow-set" id="iowB">${ic('star')}Make this photo the image of the week</button>`);
+      $('#iowB').onclick = async () => {
+        const p = (o.photos || []).filter(Boolean)[gi] || {}; const b = $('#iowB'); b.disabled = true;
+        try { await FR.api('/admin/featured', { method: 'PUT', body: { code: o.id, n: p.n || 0 } }); FR._featured = undefined; b.innerHTML = `${ic('check', 2)}Image of the week`; FR.toast('Now the image of the week on the home page'); }
+        catch (x) { b.disabled = false; FR.toast(x.message); }
+      };
+    }
     $('#sv').onclick = e => { const i = FR.st.saved.indexOf(o.id); if (i >= 0) FR.st.saved.splice(i, 1); else FR.st.saved.push(o.id); FR.save(); const on = i < 0; e.currentTarget.innerHTML = ic('save') + (on ? 'Saved' : 'Save'); FR.toast(on ? 'Saved to My finds' : 'Removed from saved', 'save'); };
     $('#sh').onclick = () => FR.copy(location.href, 'Link copied');
     $('#scard').onclick = () => FR.openShare(o);

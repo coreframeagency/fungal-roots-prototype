@@ -12,6 +12,8 @@ import { contentApi } from './content.js';
 import { notifyApi } from './notify.js';
 import { cardsApi } from './cards.js';
 import { messagesApi } from './messages.js';
+import { sampleApi } from './sample.js';
+import { featuredApi } from './featured.js';
 import { packsApi, userOut, issueTicket } from './packs.js';
 import { checkPasswordStrength, hashPassword, hashToken, isEmail, tempPassword, verifyPassword } from './security.js';
 
@@ -310,6 +312,8 @@ api.use(packsApi);
 api.use(notifyApi);
 api.use(cardsApi);
 api.use(messagesApi);
+api.use(sampleApi);
+api.use(featuredApi);
 api.use('/admin', admin);
 api.use(obsApi);
 api.use(taxaApi);

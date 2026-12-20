@@ -646,6 +646,12 @@ def main():
     rows = [r for r in rows if len(r) != 3 or r[0] != r[1] or r[0] != r[2]]
     bad = [r for r in rows if len(r) != 3]
     assert not bad, bad
+    # Sinhala wording the client picked line by line (si_picks.json) wins over the drafts above.
+    picks = json.load(open(os.path.join(HERE, 'si_picks.json'), encoding='utf-8'))
+    have = {r[0] for r in rows}
+    for r in rows:
+        if r[0] in picks: r[1] = picks[r[0]]
+    rows += [[k, v, k] for k, v in picks.items() if k not in have]
     for i, code in ((1, 'si'), (2, 'ta')):
         out = {'lang': code, 'note': 'Draft by COREFRAME, to be checked by a native speaker.', 'strings': {r[0]: r[i] for r in rows},
                'patterns': [[p[0], p[i]] for p in PATTERNS]}

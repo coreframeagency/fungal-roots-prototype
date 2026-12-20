@@ -5,7 +5,7 @@
     const dist = await fetch('data/districts.json').then(r => { if (!r.ok) throw new Error('districts'); return r.json(); });
     FR.districts = dist;
     await Promise.all([FR.loadSession(), FR.loadConfig(), FR.loadTaxa(), FR.loadLang ? FR.loadLang() : null]);
-    await Promise.all([FR.obsReady || FR.loadObs(), FR.loadStories()]);
+    await Promise.all([FR.obsReady || FR.loadObs(), FR.loadStories(), FR.loadFeatured ? FR.loadFeatured() : null]);
     FR.booted = true;
     FR.route();
     window.dispatchEvent(new Event('fr:booted'));
