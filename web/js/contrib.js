@@ -601,6 +601,7 @@
           ${sw('showName', 'Show my name on public records', 'Shown as first name and initial. Off: records show “Contributor”.', 'user')}
           ${sw('contactOk', 'Let the research team contact me', 'By email, about my records only.', 'mail')}
         </div>
+        <div class="panel"><h3>Language</h3><p class="small" style="margin:0 0 12px">The website and app in English, Sinhala or Tamil. Staff screens stay in English.</p>${FR.langPicker ? FR.langPicker() : ''}</div>
         <div class="panel"><h3>Notifications</h3>
           ${sw('emailNotify', 'Email me about my finds', 'When a find is verified or a reviewer asks something. One short email, not one per update.', 'bell')}
           <div class="row" style="gap:8px;margin-top:8px"><a class="btn btn-line btn-sm" href="#inbox">${ic('bell')}See all notifications</a><button class="btn btn-ghost btn-sm" type="button" id="tipReset">${ic('info')}Show page tips again</button></div>

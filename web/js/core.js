@@ -278,7 +278,7 @@ window.FR = (function () {
     const r = FR.st.role;
     FR.$('#mmenu').innerHTML = `<ul class="mm-list">${MMENU[r].filter(FR.okTab).map((k, i) => `<li><a href="#${k}" style="--i:${i}"${cur === k ? ' aria-current="page"' : ''}><i>${FR.ic(LBL[k][1])}</i><span><b>${LBL[k][0]}</b><small>${DESC[k]}</small></span>${FR.ic('cr')}</a></li>`).join('')}</ul>
       <div class="mm-sec">${FR.me ? `<h4>${FR.esc(FR.me.name)}</h4><div class="row" style="gap:8px"><a class="btn btn-line btn-sm" href="#password">${FR.ic('lock')}Password</a><button class="btn btn-line btn-sm" data-signout="1">${FR.ic('logout')}Sign out</button></div>` : `<div class="row" style="gap:8px;flex-wrap:nowrap"><a class="btn btn-line" style="flex:1" href="#signin">${FR.ic('user')}Sign in</a>${FR.site && FR.site.signupMode && FR.site.signupMode !== 'closed' ? `<a class="btn btn-forest" style="flex:1" href="#signup">${FR.ic('plus')}Join</a>` : ''}</div>`}</div>
-      <div class="mm-sec"><a class="btn btn-ochre btn-block" href="#record">${FR.ic('plus', 2)}Record a find</a><div class="mm-foot"><a href="#about">About</a><a href="#page-privacy">Privacy</a><a href="#page-terms">Terms</a></div></div>`;
+      <div class="mm-sec">${FR.langPicker ? FR.langPicker('mm-langs') : ''}<a class="btn btn-ochre btn-block" href="#record">${FR.ic('plus', 2)}Record a find</a><div class="mm-foot"><a href="#about">About</a><a href="#page-privacy">Privacy</a><a href="#page-terms">Terms</a></div></div>`;
   };
   FR.menu = open => {
     document.body.classList.toggle('menu-open', open);
@@ -353,7 +353,7 @@ window.FR = (function () {
     catch (err) { console.error(err); app.innerHTML = `<div class="wrap page-top"><div class="empty">${FR.ic('alert')}<b>Something went wrong</b>This screen could not load. <a href="#home">Go home</a></div></div>`; }
     if (!FR.keepScroll) window.scrollTo(0, 0); FR.keepScroll = false;
     FR.tone();
-    document.title = (FR.title ? FR.title + ' · ' : '') + 'Fungal Roots Sri Lanka'; FR.title = '';
+    document.title = (FR.title ? FR.title + ' · ' : '') + (FR.siteName || 'Fungal Roots Sri Lanka'); FR.title = '';
   };
   window.addEventListener('hashchange', FR.route);
   // Staff screens by permission: a custom role may hold only some of them.

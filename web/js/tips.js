@@ -32,7 +32,7 @@
     const h = location.hash.slice(1) || 'home', i = h.indexOf('-'), raw = i > 0 ? h.slice(0, i) : h, key = ALIAS[raw] || raw;
     const st = state(); if (st.off || !TIPS[key] || (st.seen || []).includes(key)) return;
     timer = setTimeout(() => {
-      if (document.querySelector('.fc-stage, #dlg.open, #burger[aria-expanded="true"]') || (location.hash.slice(1) || 'home').split('-')[0] !== raw) return;
+      if (document.querySelector('.fc-stage, .welcome, #dlg.open, #burger[aria-expanded="true"]') || (location.hash.slice(1) || 'home').split('-')[0] !== raw) return;
       const t = TIPS[key], el = document.createElement('aside');
       el.className = 'tip'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
       el.innerHTML = `<span class="tip-ic">${ic('info', 2)}</span><div><b>${esc(t[0])}</b><p>${esc(t[1])}</p>

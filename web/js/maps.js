@@ -157,7 +157,7 @@
     if (cfg.pmtiles && window.FRTiles) {
       if (!proto) { maplibregl.addProtocol('pmtiles', new FRTiles.Protocol().tile); proto = true; }
       map.addSource('basemap', { type: 'vector', url: 'pmtiles://' + cfg.pmtiles, attribution: '© OpenStreetMap contributors, Protomaps' });
-      FRTiles.layers('basemap', FRTiles.namedFlavor(flavorOf(theme)), { lang: 'en' }).forEach(l => map.addLayer(l));
+      FRTiles.layers('basemap', FRTiles.namedFlavor(flavorOf(theme)), { lang: FR.lang || 'en' }).forEach(l => map.addLayer(l));
       has.streets = true;
     }
     map.__has = has;
@@ -169,7 +169,7 @@
     const hidden = map.__base === 'sat';
     map.getStyle().layers.filter(l => l.source === 'basemap').forEach(l => map.removeLayer(l.id));
     const before = map.getLayer('ext') ? 'ext' : undefined;
-    FRTiles.layers('basemap', FRTiles.namedFlavor(flavorOf(theme)), { lang: 'en' }).forEach(l => { if (hidden) l.layout = Object.assign({}, l.layout, { visibility: 'none' }); map.addLayer(l, before); });
+    FRTiles.layers('basemap', FRTiles.namedFlavor(flavorOf(theme)), { lang: FR.lang || 'en' }).forEach(l => { if (hidden) l.layout = Object.assign({}, l.layout, { visibility: 'none' }); map.addLayer(l, before); });
     try { map.setSprite(new URL('map-assets/sprites/v4/' + flavorOf(theme), document.baseURI).href); } catch (e) { }
   };
   /* base: 'streets' | 'sat'. Satellite hides the vector layers and the district fill; boundaries stay. */

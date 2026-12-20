@@ -7,3 +7,8 @@
 @font-face{font-family:"Nourd";font-weight:800;font-style:normal;font-display:swap;src:url(../fonts/nourd-heavy.woff2) format("woff2")}
 @font-face{font-family:"Glacial Indifference";font-weight:400;font-style:normal;font-display:swap;src:url(../fonts/glacial-indifference-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:"Glacial Indifference";font-weight:700;font-style:normal;font-display:swap;src:url(../fonts/glacial-indifference-latin-700-normal.woff2) format("woff2")}
+/* Sinhala and Tamil (Noto Sans, SIL Open Font License). Only downloaded when a page shows those letters. */
+@font-face{font-family:"Noto Sans Sinhala";font-weight:400;font-style:normal;font-display:swap;src:url(../fonts/noto-sans-sinhala-sinhala-400-normal.woff2) format("woff2");unicode-range:U+0D81-0DF4,U+200C-200D,U+25CC}
+@font-face{font-family:"Noto Sans Sinhala";font-weight:500 700;font-style:normal;font-display:swap;src:url(../fonts/noto-sans-sinhala-sinhala-600-normal.woff2) format("woff2");unicode-range:U+0D81-0DF4,U+200C-200D,U+25CC}
+@font-face{font-family:"Noto Sans Tamil";font-weight:400;font-style:normal;font-display:swap;src:url(../fonts/noto-sans-tamil-tamil-400-normal.woff2) format("woff2");unicode-range:U+0B82-0BFA,U+200C-200D,U+25CC}
+@font-face{font-family:"Noto Sans Tamil";font-weight:500 700;font-style:normal;font-display:swap;src:url(../fonts/noto-sans-tamil-tamil-600-normal.woff2) format("woff2");unicode-range:U+0B82-0BFA,U+200C-200D,U+25CC}

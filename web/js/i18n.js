@@ -1,0 +1,102 @@
+/* Fungal Roots — Sinhala and Tamil.
+   The site is written in English. When another language is chosen, visible text is swapped for the
+   translation from data/i18n/<lang>.json as it appears on screen. Staff and admin screens stay in English. */
+(function (FR) {
+  const KEY = 'fr-lang', LANGS = { en: 'English', si: 'සිංහල', ta: 'தமிழ்' };
+  let lang = 'en'; try { lang = localStorage.getItem(KEY) || 'en'; } catch (e) { }
+  // A link such as fungalroots.com/?lang=si opens the site in that language (also how search engines find each version).
+  const asked = new URLSearchParams(location.search).get('lang');
+  if (asked && LANGS[asked]) { lang = asked; try { localStorage.setItem(KEY, asked); localStorage.setItem('fr-welcome', String(Date.now())); } catch (e) { } }
+  if (!LANGS[lang]) lang = 'en';
+  FR.lang = lang; FR.LANGS = LANGS;
+  document.documentElement.lang = lang;
+  let dict = null, pats = [];
+  // Pages for the public and recorders. Anything else (review, reports, admin) is left in English.
+  const PUBLIC = new Set(['home', 'explore', 'obs', 'compare', 'species', 'sp', 'stories', 'story', 'projects', 'project', 'about', 'page', 'signin', 'signup', 'contact', 'record', 'mine', 'sent', 'ai', 'cards', 'profile', 'inbox', 'recorder', 'invite']);
+  const routeKey = () => { const h = location.hash.slice(1) || 'home', i = h.indexOf('-'); return i > 0 ? h.slice(0, i) : h; };
+  const ATTRS = ['placeholder', 'aria-label', 'title', 'alt'];
+  const tr = s => {
+    const k = s.replace(/\s+/g, ' ').trim(); if (!k) return null;
+    if (dict[k]) return dict[k];
+    for (const [re, out] of pats) { const m = k.match(re); if (m) return out.replace(/\{(\d)\}/g, (_, n) => m[+n]); }
+    return null;
+  };
+  const swapText = n => { const t = tr(n.nodeValue); if (t) { const lead = n.nodeValue.match(/^\s*/)[0], tail = n.nodeValue.match(/\s*$/)[0]; n.nodeValue = lead + t + tail; } };
+  const skip = el => el.closest('[data-noi18n],script,style,textarea,code,.fc-name b,.fc-back h3');
+  function run(root) {
+    if (!dict || !root) return;
+    const inApp = root === document.getElementById('app') || (root.closest && root.closest('#app'));
+    if (inApp && !PUBLIC.has(routeKey())) return;
+    if (root.nodeType === 3) { if (root.parentElement && !skip(root.parentElement)) swapText(root); return; }
+    if (root.nodeType !== 1 || skip(root)) return;
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    let n = root;
+    do {
+      if (n.nodeType === 3) { if (!skip(n.parentElement)) swapText(n); continue; }
+      if (n.nodeName === 'OPTION' && !n.hasAttribute('value')) n.setAttribute('value', n.textContent); // keep the English value the code reads
+      for (const a of ATTRS) { const v = n.getAttribute(a); if (v) { const t = tr(v); if (t) n.setAttribute(a, t); } }
+    } while ((n = w.nextNode()));
+  }
+  FR.translate = run;
+  FR.t = s => (dict && tr(s)) || s; // for text built in code, such as toasts and titles
+
+  FR.loadLang = async () => {
+    if (lang === 'en') return;
+    try {
+      const r = await fetch(`data/i18n/${lang}.json`, { cache: 'no-cache' }); const j = await r.json();
+      dict = j.strings || {}; pats = (j.patterns || []).map(p => [new RegExp('^' + p[0] + '$'), p[1]]);
+    } catch (e) { dict = null; return; }
+    run(document.body);
+    new MutationObserver(ms => { for (const m of ms) { if (m.type === 'characterData') run(m.target); else m.addedNodes.forEach(run); } })
+      .observe(document.body, { childList: true, subtree: true, characterData: true });
+    const _title = Object.getOwnPropertyDescriptor(FR, 'title');
+    if (!_title) { let t = ''; Object.defineProperty(FR, 'title', { get: () => t, set: v => { t = FR.t(v); }, configurable: true }); }
+  };
+  // Page title and description in the chosen language, with the words people search for.
+  const META = {
+    si: ['Fungal Roots – ශ්‍රී ලංකාවේ හතු සහ දිලීර සිතියම', 'ශ්‍රී ලංකාවේ හතු සහ දිලීර ඡායාරූපගත කර, ඒවා වැඩෙන ස්ථානය සලකුණු කර, Fungal Roots කණ්ඩායම මගින් තහවුරු කරගන්න. ප්‍රජාව විසින් ගොඩනඟන දිලීර සිතියම.'],
+    ta: ['Fungal Roots – இலங்கையின் காளான்கள் மற்றும் பூஞ்சைகள் வரைபடம்', 'இலங்கையின் காளான்களையும் பூஞ்சைகளையும் புகைப்படம் எடுத்து, அவை வளரும் இடத்தைக் குறித்து, Fungal Roots குழுவால் சரிபார்த்துக்கொள்ளுங்கள். சமூகம் உருவாக்கும் பூஞ்சை வரைபடம்.']
+  };
+  if (META[lang]) {
+    const d = document.querySelector('meta[name=description]'); if (d) d.setAttribute('content', META[lang][1]);
+    document.title = META[lang][0];
+  }
+  FR.siteName = META[lang] ? META[lang][0].split(' – ')[1] : 'Fungal Roots Sri Lanka';
+
+  /* First visit: choose a language, and a short note about the one cookie we use. Shown once. */
+  const WKEY = 'fr-welcome';
+  function welcome() {
+    let seen = null; try { seen = localStorage.getItem(WKEY); } catch (e) { }
+    if (seen || (navigator.webdriver && !localStorage.getItem('fr-welcome-test'))) return;
+    const el = document.createElement('div'); el.className = 'welcome'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'false'); el.setAttribute('aria-labelledby', 'wlH'); el.dataset.noi18n = '';
+    el.innerHTML = `<div class="welcome-in">
+      <img src="img/mark-green.png" alt="" width="32" height="40">
+      <h2 id="wlH"><span lang="en">Choose your language</span><span lang="si">භාෂාව තෝරන්න</span><span lang="ta">மொழியைத் தேர்ந்தெடுக்கவும்</span></h2>
+      <div class="welcome-langs">${Object.entries(LANGS).map(([k, v]) => `<button type="button" lang="${k}" data-wl="${k}"${k === lang ? ' aria-pressed="true"' : ''}>${v}</button>`).join('')}</div>
+      <p class="welcome-ck">We use one cookie to keep you signed in, and save your settings on this device. No ads, no tracking. <a href="#page-cookies">Cookies</a></p>
+      <p class="welcome-ck" lang="si">ඔබව ඇතුළු කර තබා ගැනීමට එක් කුකියක් සහ මෙම උපාංගයේ ඔබේ සැකසුම් පමණක් අපි භාවිත කරමු. දැන්වීම් හෝ ලුහුබැඳීම් නැත.</p>
+      <p class="welcome-ck" lang="ta">உங்களை உள்நுழைந்த நிலையில் வைக்க ஒரு குக்கீயையும், இந்தச் சாதனத்தில் உங்கள் அமைப்புகளையும் மட்டுமே பயன்படுத்துகிறோம். விளம்பரமோ கண்காணிப்போ இல்லை.</p>
+    </div>`;
+    el.addEventListener('click', e => {
+      const b = e.target.closest('[data-wl]'); if (!b) return;
+      try { localStorage.setItem(WKEY, String(Date.now())); } catch (x) { }
+      if (b.dataset.wl !== lang) FR.setLang(b.dataset.wl); else { el.classList.add('out'); setTimeout(() => el.remove(), 300); }
+    });
+    document.body.appendChild(el);
+    setTimeout(() => { const f = el.querySelector('[aria-pressed=true]') || el.querySelector('button'); f && f.focus({ preventScroll: true }); }, 400);
+  }
+  addEventListener('fr:booted', welcome);
+
+  FR.setLang = l => { if (!LANGS[l] || l === lang) return; try { localStorage.setItem(KEY, l); } catch (e) { } location.reload(); };
+  FR.langPicker = (cls = '') => `<div class="langs ${cls}" role="group" aria-label="Language" data-noi18n>${Object.entries(LANGS).map(([k, v]) => `<button type="button" lang="${k}" data-lang="${k}" aria-pressed="${k === lang}">${v}</button>`).join('')}</div>`;
+  const SHORT = { en: 'EN', si: 'සිං', ta: 'தமி' };
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-lang]'); if (b) { FR.setLang(b.dataset.lang); return; }
+    const nav = document.getElementById('langNav'), open = e.target.closest('#langBtn');
+    if (nav) nav.classList.toggle('open', !!open && !nav.classList.contains('open'));
+  });
+  addEventListener('fr:booted', () => {
+    const nav = document.getElementById('langNav'); if (!nav) return;
+    nav.innerHTML = `<button type="button" id="langBtn" aria-haspopup="true" aria-label="Language: ${LANGS[lang]}" data-noi18n>${FR.ic('globe', 1.8)}<span lang="${lang}">${SHORT[lang]}</span></button><div class="langmenu">${FR.langPicker()}</div>`;
+  });
+})(window.FR);

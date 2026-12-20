@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://fungalroots.com/</loc></url>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url><loc>https://fungalroots.com/</loc><xhtml:link rel="alternate" hreflang="en" href="https://fungalroots.com/"/><xhtml:link rel="alternate" hreflang="si" href="https://fungalroots.com/?lang=si"/><xhtml:link rel="alternate" hreflang="ta" href="https://fungalroots.com/?lang=ta"/></url>
+  <url><loc>https://fungalroots.com/?lang=si</loc><xhtml:link rel="alternate" hreflang="en" href="https://fungalroots.com/"/><xhtml:link rel="alternate" hreflang="si" href="https://fungalroots.com/?lang=si"/><xhtml:link rel="alternate" hreflang="ta" href="https://fungalroots.com/?lang=ta"/></url>
+  <url><loc>https://fungalroots.com/?lang=ta</loc><xhtml:link rel="alternate" hreflang="en" href="https://fungalroots.com/"/><xhtml:link rel="alternate" hreflang="si" href="https://fungalroots.com/?lang=si"/><xhtml:link rel="alternate" hreflang="ta" href="https://fungalroots.com/?lang=ta"/></url>
   <url><loc>https://fungalroots.com/about-fungal-roots</loc></url>
   <url><loc>https://fungalroots.com/privacy</loc></url>
   <url><loc>https://fungalroots.com/terms</loc></url>

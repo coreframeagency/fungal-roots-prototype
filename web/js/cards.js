@@ -2,8 +2,8 @@
 (function (FR) {
   const { ic, esc, $, $$ } = FR, V = FR.views;
   const TIER = { common: ['Common in Sri Lanka', 1], uncommon: ['Uncommon in Sri Lanka', 2], rare: ['Rare in Sri Lanka', 3], 'very-rare': ['Very rare in Sri Lanka', 4] };
-  const GROUP = { Bracket: ['bracket', 'Bracket fungus'], Gilled: ['gilled', 'Gilled mushroom'], Jelly: ['jelly', 'Jelly fungus'], Cup: ['cup', 'Cup fungus'], Flask: ['flask', 'Flask fungus'], Coral: ['coral', 'Coral fungus'], Puffball: ['puff', 'Puffball'], Stinkhorn: ['stink', 'Stinkhorn'] };
-  const grp = s => GROUP[s && s.group] || ['other', (s && s.group) || 'Fungus'];
+  const GROUP = { Bracket: ['bracket', 'Bracket fungus', 'Bracket fungi'], Gilled: ['gilled', 'Gilled mushroom', 'Gilled mushrooms'], Jelly: ['jelly', 'Jelly fungus', 'Jelly fungi'], Cup: ['cup', 'Cup fungus', 'Cup fungi'], Flask: ['flask', 'Flask fungus', 'Flask fungi'], Coral: ['coral', 'Coral fungus', 'Coral fungi'], Puffball: ['puff', 'Puffball', 'Puffballs'], Stinkhorn: ['stink', 'Stinkhorn', 'Stinkhorns'] };
+  const grp = s => GROUP[s && s.group] || ['other', (s && s.group) || 'Fungus', (s && s.group) || 'Other fungi'];
   const genus = s => (s.name || '').replace(/\s+sp\.?$/, '');
   const fmt = d => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   const order = () => FR.speciesKeys().sort((a, b) => (FR.SPECIES[a].group || '').localeCompare(FR.SPECIES[b].group || '') || a.localeCompare(b));
@@ -89,7 +89,7 @@
       </div></section>
       <section class="band tight fc-binder"><div class="wrap">
         <div class="fc-filter" role="tablist" aria-label="Show">${[['all', 'All'], ['got', 'Collected'], ['missing', 'Still to find']].map((f, i) => `<button type="button" role="tab" aria-selected="${!i}" data-f="${f[0]}">${f[1]}</button>`).join('')}</div>
-        <div id="fcGroups">${groups.map(gname => `<div class="fc-group" data-g="${esc(gname)}"><h3>${esc(grp({ group: gname })[1])}s</h3><div class="fc-grid">${keys.filter(k => (FR.SPECIES[k].group || 'Other') === gname).map(k => `<div class="fc-slot" data-has="${cardOf(k) ? 1 : 0}">${FR.cardHTML(k, cardOf(k))}</div>`).join('')}</div></div>`).join('')}</div>
+        <div id="fcGroups">${groups.map(gname => `<div class="fc-group" data-g="${esc(gname)}"><h3>${esc(grp({ group: gname })[2])}</h3><div class="fc-grid">${keys.filter(k => (FR.SPECIES[k].group || 'Other') === gname).map(k => `<div class="fc-slot" data-has="${cardOf(k) ? 1 : 0}">${FR.cardHTML(k, cardOf(k))}</div>`).join('')}</div></div>`).join('')}</div>
         ${got ? '' : `<div class="empty" style="margin-top:24px">${ic('camera')}<b>Your first card is one find away</b>Record a fungus. When a reviewer verifies it, its card lands here. <a href="#record">Record a find</a></div>`}
       </div></section>${FR.footer()}`;
     $$('.fc-filter button').forEach(b => b.onclick = () => {
@@ -124,9 +124,9 @@
       };
       card.onclick = turn; go.onclick = turn; shell.querySelector('#fsSkip').onclick = close; go.focus();
     };
-    const close = () => { shell.classList.add('out'); setTimeout(() => shell.remove(), 260); document.removeEventListener('keydown', key); };
+    const close = () => { shell.classList.add('out'); setTimeout(() => shell.remove(), 260); document.removeEventListener('keydown', key); removeEventListener('hashchange', close); };
     const key = e => { if (e.key === 'Escape') close(); };
-    document.addEventListener('keydown', key);
+    document.addEventListener('keydown', key); addEventListener('hashchange', close);
     document.body.appendChild(shell); step();
   }
 
@@ -164,9 +164,9 @@
       let sx = null; card.addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, { passive: true });
       card.addEventListener('touchend', e => { if (sx == null || list.length < 2) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 60) { idx = (idx + (dx < 0 ? 1 : -1) + list.length) % list.length; draw(); } });
     };
-    const close = () => { stop(); shell.classList.add('out'); setTimeout(() => shell.remove(), 260); document.removeEventListener('keydown', keys); if (!opts.readOnly && location.hash === '#cards') V.cards($('#app')); };
+    const close = (e) => { stop(); shell.classList.add('out'); setTimeout(() => shell.remove(), 260); document.removeEventListener('keydown', keys); removeEventListener('hashchange', close); if (!e && !opts.readOnly && location.hash === '#cards') V.cards($('#app')); };
     const keys = e => { if (e.key === 'Escape') close(); if (list.length > 1 && e.key === 'ArrowRight') { idx = (idx + 1) % list.length; draw(); } if (list.length > 1 && e.key === 'ArrowLeft') { idx = (idx - 1 + list.length) % list.length; draw(); } };
-    document.addEventListener('keydown', keys);
+    document.addEventListener('keydown', keys); addEventListener('hashchange', close);
     shell.addEventListener('click', e => { if (e.target === shell) close(); });
     document.body.appendChild(shell); draw(); shell.querySelector('.fc-x').focus();
   }

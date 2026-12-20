@@ -5,7 +5,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fungal Roots Sri Lanka</title>
 <meta name="theme-color" content="#0e2619">
-<meta name="description" content="Record and map the fungi of Sri Lanka. Photograph a find, pin where it grows, and get it verified by the Fungal Roots team.">
+<meta name="description" content="Record and map the fungi and mushrooms of Sri Lanka. Photograph a find, pin where it grows, and get it verified by the Fungal Roots team. In English, Sinhala and Tamil.">
+<meta name="keywords" content="Sri Lanka fungi, Sri Lanka mushrooms, mycology Sri Lanka, fungi map, citizen science, funga, හතු, දිලීර, ශ්‍රී ලංකාවේ හතු, காளான், பூஞ்சை, இலங்கை காளான்கள்">
+<link rel="alternate" hreflang="en" href="https://fungalroots.com/">
+<link rel="alternate" hreflang="si" href="https://fungalroots.com/?lang=si">
+<link rel="alternate" hreflang="ta" href="https://fungalroots.com/?lang=ta">
+<link rel="alternate" hreflang="x-default" href="https://fungalroots.com/">
+<meta property="og:locale" content="en_GB">
+<meta property="og:locale:alternate" content="si_LK">
+<meta property="og:locale:alternate" content="ta_LK">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
@@ -55,6 +63,7 @@
   <nav class="tabs" id="tabs" aria-label="Main"></nav>
   <div class="nav-r">
     <span class="netpill" id="net" hidden><i></i>Offline</span>
+    <div class="langnav" id="langNav"></div>
     <a class="bell" id="bell" href="#inbox" hidden aria-label="Notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><i id="bellN" hidden></i></a>
     <div class="role" id="role">
       <button type="button" aria-haspopup="true" aria-expanded="false" id="roleBtn"><span class="dot" id="roleDot">V</span><span class="lbl" id="roleLbl">Visitor</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button>
@@ -80,6 +89,7 @@
 <script src="vendor/maplibre-gl.js" defer></script>
 <script src="vendor/frtiles.js" defer></script>
 <script src="js/core.js" defer></script>
+<script src="js/i18n.js" defer></script>
 <script src="js/api.js" defer></script>
 <script src="js/data.js" defer></script>
 <script src="js/maps.js" defer></script>
