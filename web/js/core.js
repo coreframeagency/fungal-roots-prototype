@@ -326,7 +326,7 @@ window.FR = (function () {
     if (FR.forceTone) dark = FR.forceTone === 'dark';
     else if (FR.heroEl) { const r = FR.heroEl.getBoundingClientRect(); dark = r.bottom > 90; }
     nav.classList.toggle('dark', dark); nav.classList.toggle('light', !dark);
-    FR.$('#navlogo').src = dark ? 'img/mark-white.png' : 'img/mark-green.png';
+    FR.$('#navlogo').src = dark || document.documentElement.dataset.theme === 'dark' ? 'img/mark-white.png' : 'img/mark-green.png';
   };
   window.addEventListener('scroll', FR.tone, { passive: true });
 

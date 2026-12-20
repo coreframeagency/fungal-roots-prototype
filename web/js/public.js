@@ -29,9 +29,12 @@
     const xs = FLOOR.map(f => f[1] * 10);
     const thread = (a, b, k) => `<path pathLength="1" style="--d:${(k * .12).toFixed(2)}s" d="M${a} 4 C${a + 20} ${24 + (k % 3) * 8} ${b - 20} ${20 + ((k + 1) % 3) * 9} ${b} 4"/>`;
     const roots = xs.map((x, k) => `<path class="rt" pathLength="1" style="--d:${(k * .12 + .3).toFixed(2)}s" d="M${x} 4 l${k % 2 ? 9 : -9} ${14 + (k % 3) * 6}"/>`).join('');
-    return `<svg class="ff-ground" viewBox="0 0 1000 60" preserveAspectRatio="none"><path class="gl" d="M0 4 Q250 1 500 4 T1000 4"/>${xs.slice(1).map((b, k) => thread(xs[k], b, k)).join('')}${roots}</svg>` +
+    const threads = xs.slice(1).map((b, k) => thread(xs[k], b, k)).join('');
+    // a second copy of the threads carries small dots of light, slowly, like nutrients moving through mycelium
+    const flow = threads.replace(/<path /g, '<path class="flow" ').replace(/--d:[\d.]+s/g, m => '--fd:' + (parseFloat(m.slice(4)) * 3).toFixed(1) + 's');
+    return `<svg class="ff-ground" viewBox="0 0 1000 60" preserveAspectRatio="none"><path class="gl" d="M0 4 Q250 1 500 4 T1000 4"/>${threads}${roots}${flow}</svg>` +
       FLOOR.map(([kind, left, h, keep], k) => { const m = SHROOMS[kind];
-        return `<div class="sh${keep ? ' keep' : ''}" style="left:${left}%;--h:${h}px;--d:${(.6 + k * .13).toFixed(2)}s;--tilt:${k % 2 ? 3 : -3}deg"><svg viewBox="${m.vb}"><g class="st">${m.st}</g><g class="cp">${m.cp}</g></svg></div>`; }).join('');
+        return `<div class="sh${keep ? ' keep' : ''}" style="left:${left}%;--h:${h}px;--d:${(.6 + k * .13).toFixed(2)}s;--tilt:${k % 2 ? 3 : -3}deg;--sw:${(6 + (k * 7) % 5).toFixed(1)}s" role="presentation"><svg viewBox="${m.vb}"><g class="st">${m.st}</g><g class="cp">${m.cp}</g></svg></div>`; }).join('');
   };
   const wireFloor = el => {
     el.classList.add('wired');
@@ -39,15 +42,22 @@
     // Checked on scroll, so a jump straight to the bottom of the page still starts it.
     const check = () => { if (!el.isConnected) return removeEventListener('scroll', check); if (el.getBoundingClientRect().top < innerHeight * .8) { el.classList.add('grow'); removeEventListener('scroll', check); } };
     addEventListener('scroll', check, { passive: true }); check();
-    el.querySelectorAll('.sh').forEach(sh => {
+    const puff = (sh, n) => { for (let i = 0; i < n; i++) { const sp = document.createElement('i'); sp.className = 'spore';
+      sp.style.cssText = `--x:${(Math.random() * 70 - 35).toFixed(0)}px;--y:${(-40 - Math.random() * 60).toFixed(0)}px;--t:${(1.4 + Math.random() * .9).toFixed(2)}s;left:${38 + Math.random() * 24}%`;
+      sh.appendChild(sp); setTimeout(() => sp.remove(), 2600); } };
+    const shs = [...el.querySelectorAll('.sh')];
+    shs.forEach(sh => {
       let last = 0;
-      sh.addEventListener('pointerenter', () => {
-        if (!el.classList.contains('grow') || Date.now() - last < 1600) return; last = Date.now();
-        for (let i = 0; i < 6; i++) { const sp = document.createElement('i'); sp.className = 'spore';
-          sp.style.cssText = `--x:${(Math.random() * 60 - 30).toFixed(0)}px;--y:${(-40 - Math.random() * 50).toFixed(0)}px;--t:${(1.4 + Math.random() * .8).toFixed(2)}s;left:${40 + Math.random() * 20}%`;
-          sh.appendChild(sp); setTimeout(() => sp.remove(), 2400); }
-      });
+      sh.addEventListener('pointerenter', () => { if (!el.classList.contains('grow') || Date.now() - last < 1600) return; last = Date.now(); puff(sh, 6); });
+      // tap or click: a little bounce and a bigger puff of spores
+      sh.addEventListener('click', () => { if (!el.classList.contains('grow')) return; sh.classList.remove('boing'); void sh.offsetWidth; sh.classList.add('boing'); puff(sh, 12); });
     });
+    // mushrooms lean gently away from the pointer as it passes over the forest floor
+    let raf = 0;
+    el.addEventListener('pointermove', e => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0;
+      shs.forEach(sh => { const r = sh.getBoundingClientRect(), dx = (r.left + r.width / 2) - e.clientX, near = Math.max(0, 1 - Math.abs(dx) / 160);
+        sh.style.setProperty('--lean', (Math.sign(dx) * near * 9).toFixed(2) + 'deg'); }); }); });
+    el.addEventListener('pointerleave', () => shs.forEach(sh => sh.style.setProperty('--lean', '0deg')));
   };
   new MutationObserver(() => document.querySelectorAll('.ff:not(.wired)').forEach(wireFloor)).observe(document.getElementById('app') || document.body, { childList: true, subtree: true });
 

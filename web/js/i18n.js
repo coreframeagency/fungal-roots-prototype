@@ -9,6 +9,9 @@
   if (asked && LANGS[asked]) { lang = asked; try { localStorage.setItem(KEY, asked); localStorage.setItem('fr-welcome', String(Date.now())); } catch (e) { } }
   if (!LANGS[lang]) lang = 'en';
   FR.lang = lang; FR.LANGS = LANGS;
+  // Dark theme preview: ?theme=dark (or ?theme=light to leave it). Kept on this device until changed.
+  const th = new URLSearchParams(location.search).get('theme');
+  try { if (th === 'dark' || th === 'light') localStorage.setItem('fr-theme', th); if (localStorage.getItem('fr-theme') === 'dark') document.documentElement.dataset.theme = 'dark'; } catch (e) { }
   document.documentElement.lang = lang;
   let dict = null, pats = [];
   // Pages for the public and recorders. Anything else (review, reports, admin) is left in English.
@@ -21,7 +24,7 @@
     for (const [re, out] of pats) { const m = k.match(re); if (m) return out.replace(/\{(\d)\}/g, (_, n) => m[+n]); }
     return null;
   };
-  const swapText = n => { const t = tr(n.nodeValue); if (t) { const lead = n.nodeValue.match(/^\s*/)[0], tail = n.nodeValue.match(/\s*$/)[0]; n.nodeValue = lead + t + tail; } };
+  const swapText = n => { const t = tr(n.nodeValue); if (t) { const lead = n.nodeValue.match(/^\s*/)[0], tail = n.nodeValue.match(/\s*$/)[0], v = lead + t + tail; if (v !== n.nodeValue) n.nodeValue = v; } }; // only write real changes, or the observer would loop
   const skip = el => el.closest('[data-noi18n],script,style,textarea,code,.fc-name b,.fc-back h3');
   function run(root) {
     if (!dict || !root) return;
@@ -34,7 +37,7 @@
     do {
       if (n.nodeType === 3) { if (!skip(n.parentElement)) swapText(n); continue; }
       if (n.nodeName === 'OPTION' && !n.hasAttribute('value')) n.setAttribute('value', n.textContent); // keep the English value the code reads
-      for (const a of ATTRS) { const v = n.getAttribute(a); if (v) { const t = tr(v); if (t) n.setAttribute(a, t); } }
+      for (const a of ATTRS) { const v = n.getAttribute(a); if (v) { const t = tr(v); if (t && t !== v) n.setAttribute(a, t); } }
     } while ((n = w.nextNode()));
   }
   FR.translate = run;
@@ -54,8 +57,8 @@
   };
   // Page title and description in the chosen language, with the words people search for.
   const META = {
-    si: ['Fungal Roots – ශ්‍රී ලංකාවේ හතු සහ දිලීර සිතියම', 'ශ්‍රී ලංකාවේ හතු සහ දිලීර ඡායාරූපගත කර, ඒවා වැඩෙන ස්ථානය සලකුණු කර, Fungal Roots කණ්ඩායම මගින් තහවුරු කරගන්න. ප්‍රජාව විසින් ගොඩනඟන දිලීර සිතියම.'],
-    ta: ['Fungal Roots – இலங்கையின் காளான்கள் மற்றும் பூஞ்சைகள் வரைபடம்', 'இலங்கையின் காளான்களையும் பூஞ்சைகளையும் புகைப்படம் எடுத்து, அவை வளரும் இடத்தைக் குறித்து, Fungal Roots குழுவால் சரிபார்த்துக்கொள்ளுங்கள். சமூகம் உருவாக்கும் பூஞ்சை வரைபடம்.']
+    si: ['Fungal Roots – ලංකාවේ හතු සහ දිලීර සිතියම', 'ලංකාවේ හතු සහ දිලීර ෆොටෝ ගහලා, හම්බවුණ තැන ලකුණු කරලා, Fungal Roots කණ්ඩායමෙන් නම තහවුරු කරගන්න. හැමෝම එකතු වෙලා හදන හතු සිතියම.'],
+    ta: ['Fungal Roots – இலங்கை காளான்கள், பூஞ்சைகள் வரைபடம்', 'இலங்கையில் காணும் காளான்களையும் பூஞ்சைகளையும் போட்டோ எடுத்து, இடத்தைக் குறித்து, Fungal Roots குழுவிடம் பெயரை உறுதிசெய்யுங்கள். எல்லோரும் சேர்ந்து உருவாக்கும் காளான் வரைபடம்.']
   };
   if (META[lang]) {
     const d = document.querySelector('meta[name=description]'); if (d) d.setAttribute('content', META[lang][1]);
@@ -74,8 +77,8 @@
       <h2 id="wlH"><span lang="en">Choose your language</span><span lang="si">භාෂාව තෝරන්න</span><span lang="ta">மொழியைத் தேர்ந்தெடுக்கவும்</span></h2>
       <div class="welcome-langs">${Object.entries(LANGS).map(([k, v]) => `<button type="button" lang="${k}" data-wl="${k}"${k === lang ? ' aria-pressed="true"' : ''}>${v}</button>`).join('')}</div>
       <p class="welcome-ck">We use one cookie to keep you signed in, and save your settings on this device. No ads, no tracking. <a href="#page-cookies">Cookies</a></p>
-      <p class="welcome-ck" lang="si">ඔබව ඇතුළු කර තබා ගැනීමට එක් කුකියක් සහ මෙම උපාංගයේ ඔබේ සැකසුම් පමණක් අපි භාවිත කරමු. දැන්වීම් හෝ ලුහුබැඳීම් නැත.</p>
-      <p class="welcome-ck" lang="ta">உங்களை உள்நுழைந்த நிலையில் வைக்க ஒரு குக்கீயையும், இந்தச் சாதனத்தில் உங்கள் அமைப்புகளையும் மட்டுமே பயன்படுத்துகிறோம். விளம்பரமோ கண்காணிப்போ இல்லை.</p>
+      <p class="welcome-ck" lang="si">ලොග් වෙලා ඉන්න එක කුකියක් සහ මේ ෆෝන් එකේ ඔබේ සෙටිංස් විතරයි අපි තියාගන්නේ. ඇඩ්ස් නෑ, ට්‍රැක් කරන්නේ නෑ.</p>
+      <p class="welcome-ck" lang="ta">லாகின் நிலைக்கு ஒரு குக்கீயும், இந்த போனில் உங்கள் செட்டிங்ஸும் மட்டுமே. விளம்பரம் இல்லை, டிராக்கிங் இல்லை.</p>
     </div>`;
     el.addEventListener('click', e => {
       const b = e.target.closest('[data-wl]'); if (!b) return;
