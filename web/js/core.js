@@ -371,7 +371,7 @@ window.FR = (function () {
     if (r === 'visitor') { FR.afterSignIn = location.hash.slice(1); location.hash = 'signin'; return false; }
     if (FR.me && FR.me.mustChangePassword) { location.hash = 'password'; return false; }
     if ((role === 'staff' && r !== 'staff') || (role === 'admin' && !FR.isAdmin)) {
-      app.innerHTML = `<section class="auth"><div class="ph"><img src="${FR.esc(FR._featured ? FR.mediaURL(FR._featured.src) : 'img/land-horton.jpg')}" alt="${FR._featured ? 'Image of the week' : 'Misty grassland at Horton Plains'}"></div><div class="f"><h1 style="font-size:clamp(36px,4vw,56px);margin:10px 0 14px">${role === 'admin' ? 'Admin only' : 'Review team only'}</h1><p class="lede">${role === 'admin' ? 'Logins and roles are managed by a Fungal Roots admin.' : 'This area is for the Fungal Roots review team. Ask an admin if you need reviewer access.'}</p><div class="row" style="margin-top:18px"><a class="btn btn-line" href="#home">Back to site</a></div></div></section>`;
+      app.innerHTML = `<section class="auth"><div class="ph"><img src="${FR.esc(FR._featured ? FR.mediaURL(FR._featured.src) : 'img/mist-tea.jpg')}" alt="${FR._featured ? 'Image of the week' : 'Tea bushes and tall trees in hill-country mist'}"></div><div class="f"><h1 style="font-size:clamp(36px,4vw,56px);margin:10px 0 14px">${role === 'admin' ? 'Admin only' : 'Review team only'}</h1><p class="lede">${role === 'admin' ? 'Logins and roles are managed by a Fungal Roots admin.' : 'This area is for the Fungal Roots review team. Ask an admin if you need reviewer access.'}</p><div class="row" style="margin-top:18px"><a class="btn btn-line" href="#home">Back to site</a></div></div></section>`;
       return false;
     }
     return true;

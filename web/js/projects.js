@@ -7,7 +7,7 @@
   const ST = { open: ['Open', 'st-verified'], closed: ['Finished', 'st-draft'], draft: ['Draft', 'st-review'] };
   FR.openProjects = [];
   FR.loadOpenProjects = async () => { try { FR.openProjects = (await FR.api('/projects')).projects.filter(p => p.status === 'open'); } catch (e) { FR.openProjects = []; } return FR.openProjects; };
-  const cover = p => FR.mediaURL ? (FR.mediaURL(p.cover) || 'img/rainforest.jpg') : (p.cover || 'img/rainforest.jpg');
+  const cover = p => FR.mediaURL ? (FR.mediaURL(p.cover) || 'img/misty-field.jpg') : (p.cover || 'img/misty-field.jpg');
   const card = p => `<a class="pcard" href="#project-${esc(p.id)}"><span class="ph"><img src="${esc(cover(p))}" alt="" loading="lazy"><span class="chip pk">${ic(p.kind === 'foray' ? 'pin' : 'flag', 2)}${p.kind === 'foray' ? 'Foray' : 'Project'}</span></span>
     <span class="pc-in"><span class="chip ${ST[p.status][1]}">${ST[p.status][0]}</span><b>${esc(p.title)}</b>${p.summary ? `<span class="small">${esc(p.summary)}</span>` : ''}<span class="meta"><span>${ic('cal')}${when(p)}</span>${p.district ? `<span>${ic('pin')}${esc(p.district)}</span>` : ''}<span>${ic('mush')}${p.records} find${p.records === 1 ? '' : 's'}</span></span></span></a>`;
 
@@ -52,7 +52,7 @@
 
   const slug = t => t.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'project';
   function editor(p) {
-    const isNew = !p; p = p || { kind: 'project', status: 'open', cover: 'img/rainforest.jpg' };
+    const isNew = !p; p = p || { kind: 'project', status: 'open', cover: 'img/misty-field.jpg' };
     const dists = FR.districts.features.map(f => f.properties.name).sort();
     FR.dialog(`<h3>${isNew ? 'New project' : 'Edit project'}</h3>
       <div class="field" style="margin-top:12px"><label for="pjT">Title</label><input class="input" id="pjT" maxlength="120" value="${esc(p.title || '')}"></div>

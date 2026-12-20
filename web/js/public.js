@@ -680,11 +680,11 @@
     if (location.hash.slice(1) !== 'about') return;
     const A = FR.aboutData; if (!A) { app.innerHTML = `<section class="page-top"><div class="wrap"><div class="empty">${ic('info')}<b>Could not load this page</b>Check your connection and try again.</div></div></section>`; return; }
     const join = FR.me ? `<a class="btn btn-ochre" href="#record">${ic('plus', 2)}Record a find</a>` : FR.site.signupMode === 'closed' ? '' : `<a class="btn btn-ochre" href="#signup">${ic('user', 2)}Join Fungal Roots</a>`;
-    app.innerHTML = `<section class="art-hero ab-hero" id="hero"><img src="img/land-knuckles.jpg" alt="Forested peaks of the Knuckles range"><div class="in"><h1>${esc(A.title).replace(' – ', '&nbsp;– ')}</h1><p class="dek ab-tag">${A.tagline.map(esc).join('<br>')}</p></div></section>
+    app.innerHTML = `<section class="art-hero ab-hero" id="hero"><img src="img/hill-country.jpg" alt="Forested hills of Sri Lanka’s central highlands"><div class="in"><h1>${esc(A.title).replace(' – ', '&nbsp;– ')}</h1><p class="dek ab-tag">${A.tagline.map(esc).join('<br>')}</p></div></section>
 
     <section class="band grain paper"><div class="wrap ab-split">
       <div><h2>${esc(A.about.heading)}</h2><p class="ab-lead">${esc(A.about.lead)}</p>${A.about.body.map(t => `<p>${esc(t)}</p>`).join('')}</div>
-      <figure class="ab-fig"><img src="img/hands.jpg" alt="Hands holding wild mushrooms found on a walk" loading="lazy"><figcaption>Every record starts with someone who stopped to look</figcaption></figure>
+      <figure class="ab-fig"><img src="img/hand-mushroom.jpg" alt="A hand holding a wild mushroom, soil still on its cap" loading="lazy"><figcaption>Every record starts with someone who stopped to look</figcaption></figure>
     </div></section>
 
     <section class="band tight"><div class="wrap ab-story">
@@ -699,7 +699,7 @@
       <ol class="ab-mission">${A.mission.items.map((t, i) => `<li><span class="num">${String(i + 1).padStart(2, '0')}</span><p>${esc(t)}</p></li>`).join('')}</ol>
     </div></section>
 
-    <section class="ab-vision on-dark"><img src="img/aerial-forest.jpg" alt="" loading="lazy"><div class="wrap"><h2>${esc(A.vision.heading)}</h2><p class="ab-statement">${esc(A.vision.statement)}</p><p class="ab-vbody">${esc(A.vision.body)}</p></div></section>
+    <section class="ab-vision on-dark"><img src="img/canopy.jpg" alt="" loading="lazy"><div class="wrap"><h2>${esc(A.vision.heading)}</h2><p class="ab-statement">${esc(A.vision.statement)}</p><p class="ab-vbody">${esc(A.vision.body)}</p></div></section>
 
     <section class="band"><div class="wrap">
       <h2 style="margin-bottom:32px">${esc(A.values.heading)}</h2>
