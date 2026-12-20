@@ -217,7 +217,7 @@ window.FR = (function () {
   const TABS = {
     visitor: [['explore', 'Explore', 'map'], ['species', 'Species', 'mush'], ['projects', 'Projects', 'flag'], ['stories', 'Stories', 'book'], ['about', 'About', 'info']],
     contributor: [['explore', 'Explore', 'map'], ['species', 'Species', 'mush'], ['projects', 'Projects', 'flag'], ['stories', 'Stories', 'book'], ['about', 'About', 'info'], '|', ['mine', 'My finds', 'list'], ['profile', 'Profile', 'user']],
-    staff: [['explore', 'Explore', 'map'], ['species', 'Species', 'mush'], ['projects', 'Projects', 'flag'], ['stories', 'Stories', 'book'], '|', ['review', 'Review', 'shield'], ['dashboard', 'Research', 'chart'], ['reports', 'Reports', 'file'], ['cms', 'Blog', 'edit'], ['users', 'Users', 'users']]
+    staff: [['explore', 'Explore', 'map'], ['species', 'Species', 'mush'], ['projects', 'Projects', 'flag'], ['stories', 'Stories', 'book'], '|', ['review', 'Review', 'shield'], ['team', 'Inbox', 'chat'], ['dashboard', 'Research', 'chart'], ['reports', 'Reports', 'file'], ['cms', 'Blog', 'edit'], ['users', 'Users', 'users']]
   };
   const MTABS = {
     visitor: [['home', 'Home', 'home'], ['explore', 'Explore', 'map'], 'rec', ['stories', 'Stories', 'book'], ['signin', 'Sign in', 'user']],
@@ -261,7 +261,7 @@ window.FR = (function () {
     FR.paintDot();
     FR.$('#roleMenu').innerHTML = me
       ? `<div class="mh">${FR.esc(me.name)}<span class="d" style="display:block;text-transform:none;letter-spacing:0;font-weight:500">${FR.esc(me.email)} · ${me.role === 'admin' ? 'Admin' : me.role === 'reviewer' ? 'Reviewer' : 'Contributor'}</span></div>`
-        + (r === 'contributor' ? `<a href="#mine">${FR.ic('list')}My finds</a><a href="#cards">${FR.ic('star')}Field cards</a><a href="#profile">${FR.ic('user')}Profile</a>` : `<a href="#review">${FR.ic('shield')}Review queue</a><a href="#cards">${FR.ic('star')}Field cards</a>`)
+        + (r === 'contributor' ? `<a href="#mine">${FR.ic('list')}My finds</a><a href="#cards">${FR.ic('star')}Field cards</a><a href="#messages">${FR.ic('chat')}Messages</a><a href="#profile">${FR.ic('user')}Profile</a>` : `<a href="#review">${FR.ic('shield')}Review queue</a><a href="#team">${FR.ic('chat')}Team inbox</a><a href="#cards">${FR.ic('star')}Field cards</a>`)
         + (FR.isAdmin ? `<a href="#users">${FR.ic('users')}Users and logins</a>` : '')
         + `<button data-avatar="1">${FR.ic('camera')}Profile picture</button><a href="#password">${FR.ic('lock')}Change password</a><button data-signout="1">${FR.ic('logout')}Sign out</button>`
       : `<a href="#signin">${FR.ic('user')}Sign in</a>${canJoin ? `<a href="#signup">${FR.ic('plus')}Create an account</a>` : ''}<a href="#about">${FR.ic('info')}About Fungal Roots</a>`;
@@ -271,8 +271,8 @@ window.FR = (function () {
   };
   const DESC = { cards: 'Your collection of species cards', inbox: 'News about your finds', contact: 'Questions and partnerships', home: 'Start here', explore: 'Map of sightings', species: 'Fungi profiles', stories: 'Field notes and how-tos', about: 'Who we are', brand: 'Logo, colour and type', mine: 'Your record of finds', profile: 'Account and privacy', review: 'Verify sightings', dashboard: 'Charts and coverage', reports: 'Build and export reports', signin: 'Record and follow your finds' };
   DESC.compare = 'Two districts side by side'; DESC.projects = 'Surveys, walks and forays'; DESC.cms = 'Write and edit stories'; DESC.users = 'Create and manage logins';
-  const MMENU = { visitor: ['home', 'explore', 'compare', 'species', 'projects', 'stories', 'about', 'signin'], contributor: ['home', 'explore', 'mine', 'cards', 'profile', 'projects', 'compare', 'species', 'stories'], staff: ['review', 'dashboard', 'reports', 'cms', 'users', 'profile', 'explore', 'projects', 'compare', 'species'] };
-  const LBL = { cards: ['Field cards', 'star'], inbox: ['Notifications', 'bell'], contact: ['Contact', 'mail'], recorder: ['Recorder', 'user'], home: ['Home', 'home'], signin: ['Sign in', 'user'], signup: ['Join', 'user'], compare: ['Compare districts', 'vs'] };
+  const MMENU = { visitor: ['home', 'explore', 'compare', 'species', 'projects', 'stories', 'about', 'signin'], contributor: ['home', 'explore', 'mine', 'cards', 'messages', 'profile', 'projects', 'compare', 'species', 'stories'], staff: ['review', 'team', 'dashboard', 'reports', 'cms', 'users', 'profile', 'explore', 'projects', 'compare', 'species'] };
+  const LBL = { messages: ['Messages', 'chat'], team: ['Team inbox', 'chat'], conv: ['Conversation', 'chat'], cards: ['Field cards', 'star'], inbox: ['Notifications', 'bell'], contact: ['Contact', 'mail'], recorder: ['Recorder', 'user'], home: ['Home', 'home'], signin: ['Sign in', 'user'], signup: ['Join', 'user'], compare: ['Compare districts', 'vs'] };
   Object.values(TABS).flat().forEach(t => { if (Array.isArray(t)) LBL[t[0]] = [t[1], t[2]]; });
   FR.renderMenu = (cur) => {
     const r = FR.st.role;

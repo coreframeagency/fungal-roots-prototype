@@ -517,7 +517,30 @@
 "Take three photos of each find:": "ஒவ்வொரு கண்டுபிடிப்புக்கும் மூன்று போட்டோக்கள் எடுங்கள்:",
 "1. The top of the cap.": "1. தொப்பியின் மேற்பகுதி.",
 "2. The underside, showing gills, pores or teeth.": "2. செவுள்கள், துளைகள் அல்லது பற்கள் தெரியும் அடிப்பகுதி.",
-"3. Where it grows: the log, soil, leaf litter or tree around it.": "3. அது வளரும் இடம்: சுற்றியுள்ள மரக்கட்டை, மண், இலைக் குப்பை அல்லது மரம்."
+"3. Where it grows: the log, soil, leaf litter or tree around it.": "3. அது வளரும் இடம்: சுற்றியுள்ள மரக்கட்டை, மண், இலைக் குப்பை அல்லது மரம்.",
+"Messages": "மெசேஜ்கள்",
+"New message": "புதிய மெசேஜ்",
+"Your conversations": "உங்கள் உரையாடல்கள்",
+"Ask the Fungal Roots team anything: an identification, a record, a foray, your account. We reply here.": "Fungal Roots குழுவிடம் எதையும் கேளுங்கள்: காளானின் பெயர், ஒரு பதிவு, களப்பயணம், உங்கள் கணக்கு. இங்கேயே பதில் சொல்வோம்.",
+"Subject": "தலைப்பு",
+"Help with an identification": "பெயர் கண்டுபிடிக்க உதவி",
+"One of my records": "என் பதிவு ஒன்று பற்றி",
+"No messages yet": "இன்னும் மெசேஜ் இல்லை",
+"Start one when you have a question for the team.": "குழுவிடம் கேட்க ஏதாவது இருந்தால் மெசேஜ் அனுப்புங்கள்.",
+"Ask the team about this find": "இந்தப் பதிவு பற்றி குழுவிடம் கேளுங்கள்",
+"Questions?": "கேள்விகள் உள்ளதா?",
+"Message the team": "குழுவுக்கு மெசேஜ் அனுப்புங்கள்",
+"You are signed in": "நீங்கள் லாகின் செய்துள்ளீர்கள்",
+"Message the team directly and follow the conversation in Messages.": "குழுவுக்கு நேரடியாக மெசேஜ் அனுப்பி, உரையாடலை \"மெசேஜ்கள்\" இல் பாருங்கள்.",
+"Write a reply": "பதில் எழுதுங்கள்",
+"Your reply": "உங்கள் பதில்",
+"Replying reopens this conversation.": "பதில் அனுப்பினால் இந்த உரையாடல் மீண்டும் திறக்கும்.",
+"Conversation not found": "உரையாடல் கிடைக்கவில்லை",
+"Back to messages": "மெசேஜ்களுக்குத் திரும்பு",
+"Talk with the team": "குழுவுடன் பேசுங்கள்",
+"Closed": "மூடப்பட்டது",
+"Open": "திறந்துள்ளது",
+"Topic": "எதைப் பற்றி"
 },
 "patterns": [
 [
@@ -575,6 +598,14 @@
 [
 "The recorder answered on (FR-\\d+)",
 "{1} இல் பதிவு செய்தவர் பதில் அனுப்பினார்"
+],
+[
+"The Fungal Roots team replied: (.+)",
+"Fungal Roots குழு பதில் அனுப்பியது: {1}"
+],
+[
+"You · (.+)",
+"நீங்கள் · {1}"
 ],
 [
 "(\\d+) min ago",

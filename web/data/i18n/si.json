@@ -517,7 +517,30 @@
 "Take three photos of each find:": "එක් එක් හොයාගැනීම වලට ෆොටෝ තුනක් ගන්න:",
 "1. The top of the cap.": "1. තොප්පියේ ඉහළ කොටස.",
 "2. The underside, showing gills, pores or teeth.": "2. කරමල්, සිදුරු හෝ දත් පෙනෙන යට පැත්ත.",
-"3. Where it grows: the log, soil, leaf litter or tree around it.": "3. එය වැඩෙන තැන: අවට ඇති කඳ, පස, කොළ රොඩු හෝ ගස."
+"3. Where it grows: the log, soil, leaf litter or tree around it.": "3. එය වැඩෙන තැන: අවට ඇති කඳ, පස, කොළ රොඩු හෝ ගස.",
+"Messages": "මැසේජ්",
+"New message": "අලුත් මැසේජ් එකක්",
+"Your conversations": "ඔබේ කතාබහ",
+"Ask the Fungal Roots team anything: an identification, a record, a foray, your account. We reply here.": "Fungal Roots කණ්ඩායමෙන් ඕන දෙයක් අහන්න: හතුවක නම, වාර්තාවක්, චාරිකාවක්, ඔබේ ගිණුම. අපි මෙතනින්ම උත්තර දෙනවා.",
+"Subject": "මාතෘකාව",
+"Help with an identification": "නම හොයාගන්න උදව්",
+"One of my records": "මගේ වාර්තාවක් ගැන",
+"No messages yet": "තාම මැසේජ් නෑ",
+"Start one when you have a question for the team.": "කණ්ඩායමෙන් මොනවා හරි අහන්න ඕන නම් මැසේජ් එකක් දාන්න.",
+"Ask the team about this find": "මේ හතුව ගැන කණ්ඩායමෙන් අහන්න",
+"Questions?": "ප්‍රශ්න තියෙනවද?",
+"Message the team": "කණ්ඩායමට මැසේජ් කරන්න",
+"You are signed in": "ඔබ ලොග් වෙලා ඉන්නේ",
+"Message the team directly and follow the conversation in Messages.": "කණ්ඩායමට කෙලින්ම මැසේජ් කරලා, කතාබහ \"මැසේජ්\" එකෙන් බලාගන්න.",
+"Write a reply": "උත්තරයක් ලියන්න",
+"Your reply": "ඔබේ උත්තරය",
+"Replying reopens this conversation.": "උත්තරයක් දැම්මොත් මේ කතාබහ ආයෙත් open වෙනවා.",
+"Conversation not found": "කතාබහ හම්බවුණේ නෑ",
+"Back to messages": "මැසේජ් වලට ආපහු",
+"Talk with the team": "කණ්ඩායමත් එක්ක කතා කරන්න",
+"Closed": "වහලා",
+"Open": "විවෘතයි",
+"Topic": "මොකක් ගැනද"
 },
 "patterns": [
 [
@@ -575,6 +598,14 @@
 [
 "The recorder answered on (FR-\\d+)",
 "{1} සඳහා සටහන් කළ අය පිළිතුරු දුන්නා"
+],
+[
+"The Fungal Roots team replied: (.+)",
+"Fungal Roots කණ්ඩායම උත්තර දුන්නා: {1}"
+],
+[
+"You · (.+)",
+"ඔබ · {1}"
 ],
 [
 "(\\d+) min ago",

@@ -1,7 +1,7 @@
 /* Fungal Roots — notifications about your records, and the public contact form. */
 (function (FR) {
   const { ic, esc, $ } = FR, V = FR.views;
-  const KIND = { verified: ['shield', 'ok'], evidence: ['camera', 'ask'], needs_info: ['chat', 'ask'], question: ['chat', 'ask'], reply: ['mail', 'info'], rejected: ['x', 'no'], duplicate: ['copy', 'info'], assigned: ['list', 'info'] };
+  const KIND = { verified: ['shield', 'ok'], evidence: ['camera', 'ask'], needs_info: ['chat', 'ask'], question: ['chat', 'ask'], reply: ['mail', 'info'], rejected: ['x', 'no'], duplicate: ['copy', 'info'], assigned: ['list', 'info'], message: ['chat', 'info'] };
   const ago = d => {
     const s = (Date.now() - new Date(d)) / 1000;
     if (s < 60) return 'Just now'; if (s < 3600) return Math.floor(s / 60) + ' min ago'; if (s < 86400) return Math.floor(s / 3600) + ' h ago';
@@ -33,7 +33,7 @@
     await FR.refreshNotes();
     const items = FR.notes.items || [];
     $('#nList').innerHTML = items.length ? `<ol class="nlist">${items.map(n => { const k = KIND[n.kind] || ['info', 'info'];
-      return `<li class="${n.read ? '' : 'new'}"><a href="#obs-${esc(n.code || '')}"><span class="nic ${k[1]}">${ic(k[0], 2)}</span><span class="nt"><b>${esc(n.title)}</b>${n.body ? `<span>${esc(n.body)}</span>` : ''}<small>${ago(n.at)}</small></span>${n.read ? '' : '<i class="ndot" aria-label="New"></i>'}</a></li>`; }).join('')}</ol>`
+      return `<li class="${n.read ? '' : 'new'}"><a href="#${n.link ? esc(n.link) : 'obs-' + esc(n.code || '')}"><span class="nic ${k[1]}">${ic(k[0], 2)}</span><span class="nt"><b>${esc(n.title)}</b>${n.body ? `<span>${esc(n.body)}</span>` : ''}<small>${ago(n.at)}</small></span>${n.read ? '' : '<i class="ndot" aria-label="New"></i>'}</a></li>`; }).join('')}</ol>`
       : `<div class="empty">${ic('bell')}<b>Nothing yet</b>When a reviewer verifies one of your finds or asks a question, it shows up here.</div>`;
     if (FR.notes.unread) { try { await FR.api('/me/notifications/read', { method: 'POST', body: {} }); } catch (e) { } FR.notes.unread = 0; $('#bellN').hidden = true; }
   };
@@ -44,6 +44,7 @@
     app.innerHTML = `<section class="page-top grain paper"><div class="wrap narrow">
       <h1>Contact us</h1><p class="lede">Questions about recording, your account, research or partnerships. We usually reply within a few working days.</p>
       <div class="callout warn" style="margin:24px 0">${ic('alert')}<span>If someone may have eaten a wild mushroom, don’t write to us: call <b>1990</b> for an ambulance or go to the nearest hospital. <a href="#page-mushroom-safety">Mushroom safety</a></span></div>
+      ${FR.me ? `<div class="panel" style="margin:0 0 24px"><h3 style="margin-top:0">You are signed in</h3><p class="small" style="margin:0 0 12px">Message the team directly and follow the conversation in Messages.</p><a class="btn btn-ochre" href="#messages-new">${ic('chat', 2)}Message the team</a></div>` : ''}
       <form id="cf" class="cform" novalidate>
         <div class="field"><label for="cn">Your name</label><input class="input" id="cn" autocomplete="name" maxlength="120" value="${esc(FR.me ? FR.me.name : '')}"></div>
         <div class="field"><label for="ce">Email address</label><input class="input" id="ce" type="email" inputmode="email" autocomplete="email" maxlength="254" value="${esc(FR.me ? FR.me.email : '')}"></div>

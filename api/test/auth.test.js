@@ -678,6 +678,36 @@ test('field cards: unlocked on verification, rarity, firsts, showcase, public pa
   assert.equal((await call('/api/me/cards')).status, 401);
 });
 
+test('messages between people and the team', async () => {
+  const pw = await hashPassword('Field-notes-2026');
+  await q("insert into users (email,name,role,password_hash,must_change_password) values ('ms1@fr.lk','Mala Silva','contributor',$1,false),('ms2@fr.lk','Other Person','contributor',$1,false),('msa@fr.lk','Team Admin','admin',$1,false),('msr@fr.lk','Rev Plain','reviewer',$1,false)", [pw]);
+  const me = (await login('ms1@fr.lk', 'Field-notes-2026')).json.token, other = (await login('ms2@fr.lk', 'Field-notes-2026')).json.token, ad = (await login('msa@fr.lk', 'Field-notes-2026')).json.token, rv = (await login('msr@fr.lk', 'Field-notes-2026')).json.token;
+  assert.equal((await call('/api/me/conversations', { method: 'POST', token: me, body: { subject: 'Hi', body: '' } })).status, 400);
+  const c = (await call('/api/me/conversations', { method: 'POST', token: me, body: { subject: 'Can I join a foray?', topic: 'general', body: 'Is there a walk in Kandy next month?' } })).json.conversation;
+  assert.ok(c.id);
+  // the admin hears about it; another person cannot see it
+  assert.match((await call('/api/me/notifications', { token: ad })).json.items[0].title, /New message from Mala S\./);
+  assert.equal((await call('/api/conversations/' + c.id, { token: other })).status, 404);
+  assert.equal((await call('/api/team/conversations', { token: other })).status, 403);
+  const inbox = (await call('/api/team/conversations', { token: ad })).json;
+  assert.ok(inbox.conversations.some(x => x.id === c.id && x.unread && x.person === 'Mala Silva'));
+  assert.equal((await call('/api/team/conversations', { token: rv })).status, 200); // reviewers can answer too
+  // the team replies; the person gets a notice and sees "Fungal Roots team"
+  assert.equal((await call(`/api/conversations/${c.id}/messages`, { method: 'POST', token: ad, body: { text: 'Yes, on 14 February in Udawattakele.' } })).status, 201);
+  const n = (await call('/api/me/notifications', { token: me })).json.items[0];
+  assert.equal(n.kind, 'message'); assert.equal(n.link, 'conv-' + c.id);
+  assert.equal((await call('/api/me/conversations', { token: me })).json.conversations[0].unread, true);
+  const thread = (await call('/api/conversations/' + c.id, { token: me })).json;
+  assert.equal(thread.messages.length, 2); assert.match(thread.messages[1].by, /^Fungal Roots team/); assert.equal(thread.messages[0].by, 'You');
+  assert.equal((await call('/api/me/conversations', { token: me })).json.conversations[0].unread, false);
+  // closing, then a reply from the person reopens it
+  await call(`/api/team/conversations/${c.id}/close`, { method: 'POST', token: ad });
+  assert.equal((await call('/api/team/conversations?status=closed', { token: ad })).json.conversations.length, 1);
+  await call(`/api/conversations/${c.id}/messages`, { method: 'POST', token: me, body: { text: 'Thank you!' } });
+  assert.equal((await call('/api/conversations/' + c.id, { token: ad })).json.conversation.status, 'open');
+  assert.equal((await call('/api/me/conversations')).status, 401);
+});
+
 test('security headers and API caching', async () => {
   const r = await fetch(base + '/api/health');
   assert.match(r.headers.get('content-security-policy'), /default-src 'self'/);

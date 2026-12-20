@@ -11,6 +11,7 @@ import { accessApi } from './access.js';
 import { contentApi } from './content.js';
 import { notifyApi } from './notify.js';
 import { cardsApi } from './cards.js';
+import { messagesApi } from './messages.js';
 import { packsApi, userOut, issueTicket } from './packs.js';
 import { checkPasswordStrength, hashPassword, hashToken, isEmail, tempPassword, verifyPassword } from './security.js';
 
@@ -308,6 +309,7 @@ api.use(contentApi); // before the admin router: reviewers edit stories too
 api.use(packsApi);
 api.use(notifyApi);
 api.use(cardsApi);
+api.use(messagesApi);
 api.use('/admin', admin);
 api.use(obsApi);
 api.use(taxaApi);

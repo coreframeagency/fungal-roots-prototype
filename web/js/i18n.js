@@ -15,7 +15,7 @@
   document.documentElement.lang = lang;
   let dict = null, pats = [];
   // Pages for the public and recorders. Anything else (review, reports, admin) is left in English.
-  const PUBLIC = new Set(['home', 'explore', 'obs', 'compare', 'species', 'sp', 'stories', 'story', 'projects', 'project', 'about', 'page', 'signin', 'signup', 'contact', 'record', 'mine', 'sent', 'ai', 'cards', 'profile', 'inbox', 'recorder', 'invite']);
+  const PUBLIC = new Set(['home', 'explore', 'obs', 'compare', 'species', 'sp', 'stories', 'story', 'projects', 'project', 'about', 'page', 'signin', 'signup', 'contact', 'record', 'mine', 'sent', 'ai', 'cards', 'profile', 'inbox', 'recorder', 'invite', 'messages', 'conv']);
   const routeKey = () => { const h = location.hash.slice(1) || 'home', i = h.indexOf('-'); return i > 0 ? h.slice(0, i) : h; };
   const ATTRS = ['placeholder', 'aria-label', 'title', 'alt'];
   const tr = s => {

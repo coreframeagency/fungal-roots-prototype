@@ -453,7 +453,7 @@
           <div>${ic('tree')}<dt>Habitat</dt><dd>${esc(o.habitat)}</dd></div>
           <div>${ic(FR.SUB_IC[o.substrate] || 'log')}<dt>Growing on</dt><dd>${esc(o.substrate)}</dd></div>
           <div>${ic('gps')}<dt>GPS accuracy</dt><dd>${o.acc ? '±' + esc(o.acc) + ' m' : 'Not recorded'}</dd></div>
-          <div>${ic('user')}<dt>Observed by</dt><dd>${o.byHandle ? `<a href="#recorder-${esc(o.byHandle)}">${esc(o.by)}</a>` : esc(o.by || 'Contributor')}</dd></div>
+          ${FR.me && FR.myObs().some(x => x.id === o.id) ? `<div>${ic('chat')}<dt>Questions?</dt><dd><a href="#messages-new-${esc(o.id)}">Ask the team about this find</a></dd></div>` : ''}<div>${ic('user')}<dt>Observed by</dt><dd>${o.byHandle ? `<a href="#recorder-${esc(o.byHandle)}">${esc(o.by)}</a>` : esc(o.by || 'Contributor')}</dd></div>
         </dl>
         ${o.mine && ['evidence', 'needs_info'].includes(o.status) ? `<div class="askbox" id="askbox"><h3>${ic(o.status === 'evidence' ? 'camera' : 'info', 2)}${o.status === 'evidence' ? 'The review team asked for more photos' : 'The review team asked a question'}</h3>
           ${o.note ? `<p class="ask-q">${esc(o.note)}</p>` : ''}

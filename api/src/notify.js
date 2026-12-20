@@ -38,9 +38,9 @@ export async function notifyReply(code, fromId) {
 }
 
 notifyApi.get('/me/notifications', requireAuth, wrap(async (req, res) => {
-  const { rows } = await q('select id, kind, obs_code, title, body, created_at, read_at from notifications where user_id = $1 order by created_at desc limit 50', [req.user.id]);
+  const { rows } = await q('select id, kind, obs_code, link, title, body, created_at, read_at from notifications where user_id = $1 order by created_at desc limit 50', [req.user.id]);
   const unread = (await q('select count(*)::int n from notifications where user_id = $1 and read_at is null', [req.user.id])).rows[0].n;
-  res.json({ unread, items: rows.map(r => ({ id: r.id, kind: r.kind, code: r.obs_code, title: r.title, body: r.body, at: r.created_at, read: !!r.read_at })) });
+  res.json({ unread, items: rows.map(r => ({ id: r.id, kind: r.kind, code: r.obs_code, link: r.link, title: r.title, body: r.body, at: r.created_at, read: !!r.read_at })) });
 }));
 
 notifyApi.post('/me/notifications/read', requireAuth, wrap(async (req, res) => {
@@ -81,7 +81,7 @@ notifyApi.post('/admin/contact/:id/done', requireRole('admin'), wrap(async (req,
 const escH = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export async function sendNoticeEmails() {
   if (!emailReady()) return 0;
-  const { rows } = await q(`select n.id, n.user_id, n.title, n.body, n.obs_code, u.email, u.name, u.prefs from notifications n join users u on u.id = n.user_id
+  const { rows } = await q(`select n.id, n.user_id, n.title, n.body, n.obs_code, n.link, u.email, u.name, u.prefs from notifications n join users u on u.id = n.user_id
     where n.emailed_at is null and n.read_at is null and n.created_at < now() - interval '5 minutes' and n.created_at > now() - interval '3 days' and u.active order by n.created_at limit 500`);
   const by = new Map();
   for (const r of rows) { if (r.prefs?.emailNotify === false) continue; if (!by.has(r.user_id)) by.set(r.user_id, []); by.get(r.user_id).push(r); }
@@ -90,9 +90,9 @@ export async function sendNoticeEmails() {
   for (const list of by.values()) {
     const u = list[0], first = (u.name || '').split(' ')[0];
     const subject = list.length === 1 ? list[0].title : `${list.length} updates on your Fungal Roots records`;
-    const items = list.map(n => `<p style="margin:0 0 16px"><a href="${base}/#obs-${encodeURIComponent(n.obs_code || '')}" style="color:#1f4a33;font-weight:600">${escH(n.title)}</a>${n.body ? `<br><span style="color:#555">${escH(n.body)}</span>` : ''}</p>`).join('');
+    const items = list.map(n => `<p style="margin:0 0 16px"><a href="${base}/#${n.link ? encodeURIComponent(n.link) : 'obs-' + encodeURIComponent(n.obs_code || '')}" style="color:#1f4a33;font-weight:600">${escH(n.title)}</a>${n.body ? `<br><span style="color:#555">${escH(n.body)}</span>` : ''}</p>`).join('');
     const html = `<div style="font-family:system-ui,sans-serif;font-size:15px;line-height:1.5;color:#132019;max-width:520px"><p>Hi ${escH(first)},</p>${items}<p style="color:#777;font-size:13px">You get these emails because you record finds on Fungal Roots. Turn them off in Profile.</p></div>`;
-    const text = `Hi ${first},\n\n` + list.map(n => `${n.title}\n${n.body}\n${base}/#obs-${n.obs_code || ''}`).join('\n\n') + '\n\nTurn these emails off in Profile.';
+    const text = `Hi ${first},\n\n` + list.map(n => `${n.title}\n${n.body}\n${base}/#${n.link || 'obs-' + (n.obs_code || '')}`).join('\n\n') + '\n\nTurn these emails off in Profile.';
     try { await sendEmail(u.email, subject, html, text); await q('update notifications set emailed_at = now() where id = any($1)', [list.map(n => n.id)]); sent++; }
     catch (e) { console.error('notice email', e.message); }
   }
