@@ -1,0 +1,43 @@
+# Builds the self-hosted street map for Sri Lanka from the Protomaps daily world build
+# and commits it to web/tiles/sri-lanka.pmtiles. Run it by hand when the map needs refreshing.
+name: Map tiles
+on:
+  workflow_dispatch:
+    inputs:
+      maxzoom:
+        description: Most detailed zoom level (14 shows streets and buildings)
+        default: '14'
+permissions:
+  contents: write
+jobs:
+  tiles:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the pmtiles tool
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release download -R protomaps/go-pmtiles -p '*Linux_x86_64.tar.gz' -O pmtiles.tgz
+          tar xzf pmtiles.tgz pmtiles && ./pmtiles version
+      - name: Find the newest world build
+        id: src
+        run: |
+          for i in 0 1 2 3 4 5 6 7 8 9 10; do
+            d=$(date -u -d "-$i day" +%Y%m%d)
+            if curl -sfI "https://build.protomaps.com/$d.pmtiles" >/dev/null; then echo "url=https://build.protomaps.com/$d.pmtiles" >> "$GITHUB_OUTPUT"; echo "Using $d"; exit 0; fi
+          done
+          echo "No recent build found" && exit 1
+      - name: Cut out Sri Lanka
+        run: |
+          mkdir -p web/tiles
+          ./pmtiles extract "${{ steps.src.outputs.url }}" web/tiles/sri-lanka.pmtiles --bbox=79.4,5.8,82.1,9.95 --maxzoom=${{ inputs.maxzoom }}
+          ls -la web/tiles
+          size=$(stat -c%s web/tiles/sri-lanka.pmtiles)
+          if [ "$size" -gt 95000000 ]; then echo "Too large for git ($size bytes). Run again with a lower maxzoom."; exit 1; fi
+      - name: Commit
+        run: |
+          git config user.name "fungal-roots-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add web/tiles/sri-lanka.pmtiles
+          git commit -m "Street map tiles for Sri Lanka (maxzoom ${{ inputs.maxzoom }})" || echo "No change"
+          git push
