@@ -66,7 +66,7 @@
     const load = async () => {
       try { roles = (await FR.api('/admin/roles')).roles; staff = (await FR.api('/admin/staff')).staff; } catch (e) { }
       try { users = (await FR.api('/admin/users')).users; try { help = (await FR.api('/admin/help')).requests; } catch (e) { help = []; } try { msgs = (await FR.api('/admin/contact')).messages; } catch (e) { msgs = []; } try { joins = (await FR.api('/admin/join-requests')).requests; } catch (e) { joins = []; } const pn = users.filter(u => u.approval === 'pending').length + help.length + msgs.length + joins.length; $('#reqN').hidden = !pn; $('#reqN').textContent = pn; draw(); }
-      catch (x) { $('#ub').innerHTML = `<tr><td colspan="6"><div class="empty" style="padding:32px">${ic('alert')}<b>Users could not load</b>${esc(x.message)}</div></td></tr>`; }
+      catch (x) { $('#ub').innerHTML = `<tr><td colspan="6"><div class="empty" style="padding:32px">${ic('alert')}<b>Users could not load</b>${esc(x.message)}<div style="margin-top:16px"><button class="btn btn-line btn-sm" id="retryU">Try again</button></div></div></td></tr>`; const r = $('#retryU'); if (r) r.onclick = () => load(); }
     };
     const draw = () => {
       const count = k => users.filter(u => u.active && u.role === k).length; const approved = users.filter(u => u.approval === 'approved');
@@ -410,6 +410,8 @@
       const b = e.target.closest('.atab'); if (!b) return; const t = b.dataset.t;
       $$('#at .atab').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); });
       $('#tabLogins').hidden = t !== 'logins'; $('#addU').hidden = t !== 'logins'; body().hidden = t === 'logins'; body().onclick = null;
+      const TT = { logins: 'Users and logins', requests: 'Requests', activity: 'Activity', invites: 'Invites', species: 'Species', deleted: 'Removed finds', roles: 'Roles', emails: 'Email reports', settings: 'Settings', health: 'System' };
+      const h = $('.staff-top h1'); if (h) h.textContent = TT[t] || 'Admin'; document.title = (TT[t] || 'Admin') + ' · ' + (FR.siteName || 'Fungal Roots Sri Lanka');
       if (t !== 'logins') tabs[t]();
     });
     load();

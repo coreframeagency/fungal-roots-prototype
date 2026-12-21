@@ -37,14 +37,16 @@ export function buildApp() {
 
   // Per-address limits. The tests run from one address, so they get far more room.
   const slack = process.env.NODE_ENV === 'test' ? 100 : 1;
-  app.use('/api', limiter({ windowMs: 60e3, max: 300 * slack }));
-  app.use('/api/auth/login', limiter({ windowMs: 10 * 60e3, max: 30 * slack, message: 'Too many sign-in attempts. Wait a few minutes.' }));
+  app.use('/api', limiter({ windowMs: 60e3, max: 1000 * slack }));
+  app.use('/api/auth/login', limiter({ windowMs: 10 * 60e3, max: 60 * slack, message: 'Too many sign-in attempts. Wait a few minutes.' }));
   app.use('/api/auth/change-password', limiter({ windowMs: 10 * 60e3, max: 20 * slack }));
   app.use('/api', (req, res, next) => loadUser(req, res, next).catch(next), api);
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found.' }));
   app.use((err, _req, res, _next) => {
     if (err && err.type === 'entity.too.large') return res.status(413).json({ error: 'That upload is too large.' });
     if (err && err.type === 'entity.parse.failed') return res.status(400).json({ error: 'The request could not be read.' });
+    // A malformed id or a stray control character is the caller's mistake, not a server fault.
+    if (err && ['22P02', '22021', '22003'].includes(err.code)) return res.status(404).json({ error: 'Not found.' });
     console.error(err);
     res.status(500).json({ error: 'Something went wrong on our side.' });
   });

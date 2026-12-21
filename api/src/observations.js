@@ -28,7 +28,7 @@ const isStaff = u => !!(u && u.perms && (u.perms.review || u.perms.reports));
 // rounded to about 5 km, unless the recorder allowed exact and the species is not sensitive.
 const shape = (r, me) => {
   const staff = isStaff(me), mine = !!me && me.id === r.user_id;
-  const showExact = staff || mine || (r.exact && !r.sensitive);
+  const showExact = staff || mine || (r.exact && !r.sensitive && r.status === 'verified');
   return {
     id: r.code, sp: r.species || null, ai: r.ai_alts || [], conf: r.conf || null, status: r.status,
     date: new Date(r.observed_at).toISOString().slice(0, 10), place: r.place || '', district: r.district || '',

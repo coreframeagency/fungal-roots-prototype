@@ -94,7 +94,9 @@ test('the last active admin cannot be removed', async () => {
 
 test('eight wrong passwords lock the account, bad inputs are refused', async () => {
   for (let i = 0; i < 8; i++) assert.equal((await login('boss@fr.lk', 'wrong-pass-' + i)).status, 401);
-  assert.equal((await login('boss@fr.lk', 'Better-pass-2026')).status, 429);
+  assert.equal((await login('boss@fr.lk', 'still-wrong')).status, 429); // locked: wrong guesses are turned away
+  assert.equal((await login('boss@fr.lk', 'Better-pass-2026')).status, 200); // but the real owner is never locked out
+  assert.equal((await call('/api/admin/users/abc', { method: 'PATCH', body: {} })).status, 401); // signed out first
   assert.equal((await login('nobody@example.com', 'x')).status, 401);
   assert.equal((await call('/api/auth/login', { method: 'POST', body: {} })).status, 401);
   assert.equal((await call('/api/admin/users')).status, 401);
@@ -277,6 +279,8 @@ test('observations: create, location privacy, review rules, soft delete', async 
 
   // exact only goes public when the recorder allowed it and the species is not sensitive
   const ex = (await call('/api/observations', { method: 'POST', token: rec, body: { ...rec0, clientId: 'draft-2', exact: true } })).json.observation;
+  assert.equal((await call('/api/observations')).json.observations.find(x => x.id === ex.id).approx, true); // not shown exact until a reviewer has checked the species
+  await call(`/api/observations/${ex.id}/review`, { method: 'PATCH', token: rev, body: { status: 'verified', sp: 'pleurotus', sensitive: false } });
   assert.equal((await call('/api/observations')).json.observations.find(x => x.id === ex.id).approx, false);
   await call(`/api/observations/${ex.id}/review`, { method: 'PATCH', token: rev, body: { status: 'verified', sp: 'pleurotus', sensitive: true } });
   assert.equal((await call('/api/observations')).json.observations.find(x => x.id === ex.id).approx, true);

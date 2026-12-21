@@ -53,8 +53,10 @@ api.post('/auth/login', wrap(async (req, res) => {
   const { rows } = await q('select * from users where lower(email) = lower($1)', [email]);
   const u = rows[0];
   if (!u) { await verifyPassword(password, 'scrypt$AAAAAAAAAAAAAAAAAAAAAA==$' + 'A'.repeat(86) + '=='); return bad(); }
-  if (u.locked_until && u.locked_until > new Date()) return res.status(429).json({ error: 'Too many attempts. Try again in a few minutes.' });
+  const locked = u.locked_until && u.locked_until > new Date();
   const pwOk = await verifyPassword(password, u.password_hash);
+  // A lock slows guessing, but it never turns away the real owner: a wrong password while locked is refused, the right one is let in.
+  if (locked && !pwOk) return res.status(429).json({ error: 'Too many attempts. Try again in a few minutes.' });
   if (pwOk && u.approval === 'pending') return res.status(403).json({ error: 'Your request is waiting for approval. You will be able to sign in once an admin approves it.', code: 'pending_approval' });
   if (pwOk && u.approval === 'rejected') return res.status(403).json({ error: 'This request was not approved. Contact the Fungal Roots team.', code: 'rejected' });
   if (!u.active || !pwOk) {

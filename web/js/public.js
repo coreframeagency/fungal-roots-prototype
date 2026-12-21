@@ -315,7 +315,7 @@
     const layersOpen = open => { el('layers').classList.toggle('open', open); el('lBtn').setAttribute('aria-expanded', open); };
     /* Desktop: the Layers box collapses to a small pill and remembers how it was left. */
     const LKEY = 'fr-layers-box';
-    const lget = () => { try { return localStorage.getItem(LKEY) === 'closed'; } catch (e) { return false; } };
+    const lget = () => { try { return localStorage.getItem(LKEY) !== 'open'; } catch (e) { return true; } };
     const lcollapse = closed => { el('ltr').classList.toggle('lclosed', closed); el('lPill').setAttribute('aria-expanded', !closed); try { localStorage.setItem(LKEY, closed ? 'closed' : 'open'); } catch (e) { } if (map) setTimeout(() => map.resize(), 260); };
     el('ltr').classList.toggle('lclosed', lget()); el('lPill').setAttribute('aria-expanded', !lget());
     el('lcX').onclick = () => { if (mob()) layersOpen(false); else { lcollapse(true); el('lPill').focus(); } };
@@ -381,10 +381,12 @@
     renderList(); tlLabel();
     el('mapc').classList.add('paper-map');
     const seeHandler = e => { const b = e.target.closest('[data-see3d]'); if (!b || !map) return; e.preventDefault(); const o = FR.get(b.dataset.see3d); if (!o) return; el('z3').setAttribute('aria-pressed', 'true'); FR.see3D(map, o); };
-    FR.glMap(el('mapc'), { theme: 'paper', pad: matchMedia('(max-width:860px)').matches ? 20 : 60 }).then(m => {
+    const dk = document.documentElement.dataset.theme === 'dark';
+    FR.glMap(el('mapc'), { theme: dk ? 'night' : 'paper', pad: matchMedia('(max-width:860px)').matches ? 20 : 60 }).then(m => {
       el('mload').remove();
       if (!m) { el('mapc').classList.add('offline-map'); drawSvg(); note('Showing the offline map. Interactive 3D needs WebGL.'); el('zi').onclick = () => el('mapc').zoom && el('mapc').zoom(.8); el('zo').onclick = () => el('mapc').zoom && el('mapc').zoom(1.25); el('zr').onclick = drawSvg; const nogl = () => note('This view needs WebGL, which this browser has turned off.', 3000); $$('#layers .ltile, #tourB, #zme').forEach(b => b.onclick = nogl); return; }
       map = m; FR.cleanup.push(() => { try { map.remove(); } catch (e) { } });
+      if (dk) { $$('.stylesw button').forEach(x => x.setAttribute('aria-pressed', x.dataset.th === 'night')); el('mapc').classList.remove('paper-map'); }
       FR.fitCountry(map);
       let fitTimer;
       const fitOnResize = () => { clearTimeout(fitTimer); fitTimer = setTimeout(() => { map.resize(); FR.fitCountry(map); }, 100); };

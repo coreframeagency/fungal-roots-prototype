@@ -80,11 +80,16 @@ export const requireAuth = (req, res, next) =>
   req.user ? next() : res.status(401).json({ error: 'Sign in required.' });
 
 // Admin counts as a reviewer. A forced password change blocks everything else.
-export const requireRole = (...roles) => (req, res, next) => {
-  if (!req.user) return res.status(401).json({ error: 'Sign in required.' });
-  if (req.user.must_change_password) return res.status(403).json({ error: 'Change your temporary password first.', code: 'must_change_password' });
-  const ok = roles.includes(req.user.role) || (req.user.role === 'admin' && roles.includes('reviewer'));
-  return ok ? next() : res.status(403).json({ error: 'Not allowed for your role.' });
+export const requireRole = (...roles) => async (req, res, next) => {
+  try {
+    if (!req.user) return res.status(401).json({ error: 'Sign in required.' });
+    if (req.user.must_change_password) return res.status(403).json({ error: 'Change your temporary password first.', code: 'must_change_password' });
+    const ok = roles.includes(req.user.role) || (req.user.role === 'admin' && roles.includes('reviewer'));
+    if (!ok) return res.status(403).json({ error: 'Not allowed for your role.' });
+    // Staff routes honour the "require two-step for staff" setting the same way requirePerm does.
+    if (req.user.role !== 'contributor' && !req.user.totp_enabled && await require2fa()) return res.status(403).json({ error: 'Set up two-step sign-in in your profile first.', code: 'twofa_required' });
+    next();
+  } catch (e) { next(e); }
 };
 
 export const audit = (actorId, action, targetId, detail = {}) =>
