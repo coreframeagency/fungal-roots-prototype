@@ -14,6 +14,8 @@ on:
   push:
     branches: [main, feature/phase-1-backend]
     paths: ['mobile/**', 'web/**', '.github/workflows/android.yml']
+permissions:
+  contents: write
 concurrency:
   group: android-${{ github.ref }}
   cancel-in-progress: true
@@ -46,6 +48,14 @@ jobs:
           name: fungal-roots-debug-${{ env.VERSION_NAME }}
           path: mobile/android/app/build/outputs/apk/debug/*.apk
           retention-days: 30
+      - name: Publish the debug APK as a release download (one tap on a phone)
+        working-directory: mobile/android
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          cp app/build/outputs/apk/debug/*.apk "$RUNNER_TEMP/fungal-roots-debug.apk"
+          gh release delete debug-latest --yes --cleanup-tag -R "$GITHUB_REPOSITORY" || true
+          gh release create debug-latest "$RUNNER_TEMP/fungal-roots-debug.apk" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "Debug app $VERSION_NAME" --notes "Test build for phones. Talks to $API_BASE. Not the Play Store version."
       - name: Signed release (Play Store)
         if: ${{ env.HAS_KEY == 'true' }}
         working-directory: mobile/android
