@@ -25,8 +25,8 @@ jobs:
     timeout-minutes: 40
     defaults: { run: { working-directory: mobile } }
     env:
-      # Until fungalroots.com is live, builds talk to the staging server. Set the API_BASE variable to switch.
-      API_BASE: ${{ inputs.api_base || vars.API_BASE || 'https://fungal-roots-staging.onrender.com' }}
+      # Until fungalroots.com is live, builds talk to the production server on Render. Set the API_BASE variable to switch.
+      API_BASE: ${{ inputs.api_base || vars.API_BASE || 'https://fungal-roots.onrender.com' }}
       VERSION_CODE: ${{ github.run_number }}
       VERSION_NAME: 1.0.${{ github.run_number }}
       HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
