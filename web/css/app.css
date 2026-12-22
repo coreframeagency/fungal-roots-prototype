@@ -2315,3 +2315,31 @@ footer.ft a,.legal-links a,.auth-links a,.form-note a,.lede a,.small a{display:i
 .nav.dark #langBtn,.nav.dark .ibtn,.nav.dark .nav-i{color:#fff}
 .nav.dark .ibtn{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.22)}
 .nav.dark #langBtn:hover,.nav.dark .ibtn:hover{background:rgba(255,255,255,.16)}
+
+
+/* Footer: fewer columns, more air. Legal links and the copyright sit in one quiet base row. */
+footer.ft{padding:0 0 calc(48px + var(--tabh))}
+.ff{margin-bottom:96px}
+footer.ft .ft-top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:96px;align-items:start}
+footer.ft .ft-brand>img{display:block;width:auto;height:96px;margin:0 0 24px}
+footer.ft .ft-brand p{margin:0;max-width:32ch;font-size:15px;line-height:1.65;color:rgba(246,241,230,.72)}
+footer.ft .ft-brand .ft-mail{margin-top:24px;min-height:44px}
+footer.ft .ft-brand .ft-badges{margin-top:24px;gap:16px 24px}
+footer.ft .ft-brand .sbadge img{height:40px;margin:0}
+footer.ft .ft-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:48px}
+footer.ft h4{margin:0 0 16px;font-size:14px;font-weight:600;letter-spacing:0;color:rgba(246,241,230,.5)}
+footer.ft .ft-nav a{display:flex;align-items:center;min-height:44px;margin:0;padding:0;font-size:15px;line-height:1.4;opacity:.86}
+footer.ft .ft-nav a:hover,footer.ft .ft-legal a:hover{opacity:1}
+footer.ft .ft-base{display:grid;gap:16px;margin-top:96px;padding-top:32px;border-top:1px solid rgba(255,255,255,.1)}
+footer.ft .ft-note{margin:0;max-width:64ch;font-size:13px;line-height:1.65;color:rgba(246,241,230,.6)}
+footer.ft .ft-legal{display:flex;flex-wrap:wrap;align-items:center;gap:0 32px;font-size:14px}
+footer.ft .ft-legal span{color:rgba(246,241,230,.6)}
+footer.ft .ft-legal a{display:inline-flex;align-items:center;min-height:44px;margin:0;padding:0;font-size:14px;opacity:.72}
+footer.ft .ft-credit{margin:0;font-size:12px;color:rgba(246,241,230,.45)}
+@media (max-width:860px){
+  .ff{margin-bottom:64px}
+  footer.ft .ft-top{grid-template-columns:1fr;gap:48px}
+  footer.ft .ft-nav{grid-template-columns:repeat(2,minmax(0,1fr));gap:48px 24px}
+  footer.ft .ft-base{margin-top:64px}
+  footer.ft .ft-legal{gap:0 24px}
+}
