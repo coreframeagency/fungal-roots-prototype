@@ -44,7 +44,7 @@ Everything is under `/api`. The website signs in with a cookie; the apps send a 
 
 | Method and path | Purpose |
 |---|---|
-| `GET /health` | Service and database check |
+| `GET /health` | Service check; queries the database only until it first answers after a start |
 | `GET /config` | Map sources, sign-up switch, banner, contact email |
 | `GET /observations` | All sightings (rounded points for the public) |
 | `GET /observations/:code` | One sighting; history for the recorder and staff |
