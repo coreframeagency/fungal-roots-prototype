@@ -27,7 +27,13 @@ const wrap = fn => (req, res, next) => fn(req, res, next).catch(next);
 
 export const api = Router();
 
-api.get('/health', wrap(async (_req, res) => { await q('select 1'); res.json({ ok: true }); }));
+/* Render calls this every few seconds. Querying on each call kept the Neon compute from ever suspending,
+   so it asks the database only until it has answered once in this process. */
+let databaseSeen = false;
+api.get('/health', wrap(async (_req, res) => {
+  if (!databaseSeen) { await q('select 1'); databaseSeen = true; }
+  res.json({ ok: true });
+}));
 
 /* Public map settings. Map keys are meant to be public; restrict each one to our domains in its provider's dashboard. */
 api.get('/config', wrap(async (_req, res) => {
